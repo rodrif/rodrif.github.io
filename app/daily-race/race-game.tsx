@@ -22,12 +22,39 @@ function readNames(value: string) {
   return [...new Set(value.split(/[\n,;]+/).map((name) => name.trim()).filter(Boolean))];
 }
 
+function buildRaceKeyframes(laneOrder: string[], finishOrder: string[]) {
+  const checkpoints = [14, 30, 46, 62, 76, 88];
+  const checkpointRanks = checkpoints.map((_, checkpointIndex) =>
+    shuffle(laneOrder).reduce<Record<string, number>>((positions, name, place) => {
+      const startingPoint = [9, 19, 31, 43, 54, 64][checkpointIndex];
+      const spread = [16, 19, 21, 21, 17, 9][checkpointIndex];
+      positions[name] = startingPoint + (laneOrder.length === 1 ? 0 : (place / (laneOrder.length - 1)) * spread);
+      return positions;
+    }, {}),
+  );
+
+  return laneOrder.map((driver, laneIndex) => {
+    let lastProgress = 0;
+    const frames = checkpoints.map((checkpoint, checkpointIndex) => {
+      const candidate = checkpointRanks[checkpointIndex][driver] ?? lastProgress + 3;
+      lastProgress = Math.min(73, Math.max(lastProgress + 2, candidate));
+      return `${checkpoint}% { left: ${lastProgress.toFixed(1)}%; }`;
+    });
+    const rank = finishOrder.indexOf(driver);
+    const finishPosition = 78 + ((laneOrder.length - 1 - rank) / Math.max(1, laneOrder.length - 1)) * 10;
+    frames.push(`100% { left: ${finishPosition.toFixed(1)}%; }`);
+    return `@keyframes race-car-${laneIndex} { 0% { left: 0%; transform: translateX(0) rotate(0); } ${frames.join(" ")} }`;
+  }).join("\n");
+}
+
 export default function DailyRace() {
   const [text, setText] = useState(EXAMPLE_NAMES.join("\n"));
   const [saved, setSaved] = useState(false);
   const [status, setStatus] = useState<RaceStatus>("ready");
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [order, setOrder] = useState<string[]>([]);
+  const [laneOrder, setLaneOrder] = useState<string[]>([]);
+  const [raceKeyframes, setRaceKeyframes] = useState("");
   const names = useMemo(() => readNames(text), [text]);
 
   useEffect(() => {
@@ -49,7 +76,11 @@ export default function DailyRace() {
 
   function startRace() {
     if (names.length < 2) return;
-    setOrder(shuffle(names));
+    const finishOrder = shuffle(names);
+    const startingLanes = shuffle(names);
+    setOrder(finishOrder);
+    setLaneOrder(startingLanes);
+    setRaceKeyframes(buildRaceKeyframes(startingLanes, finishOrder));
     setElapsedSeconds(0);
     setStatus("racing");
   }
@@ -57,6 +88,8 @@ export default function DailyRace() {
   function resetRace() {
     setStatus("ready");
     setOrder([]);
+    setLaneOrder([]);
+    setRaceKeyframes("");
     setElapsedSeconds(0);
   }
 
@@ -113,27 +146,31 @@ export default function DailyRace() {
             </div>
           ) : (
             <div className={`track ${status === "finished" ? "track-finished" : ""}`}>
+              <style>{raceKeyframes}</style>
               <div className="track-labels"><span>BOXES</span><span>META</span></div>
               <div className="finish-line" aria-hidden="true" />
-              {sortedOrder.map((name, index) => {
-                const duration = sortedOrder.length === 1 ? 12 : 7 + (index / (sortedOrder.length - 1)) * 7;
-                const finishPosition = 73 + Math.min(index, 13) * 1.45;
+              {laneOrder.map((name, index) => {
+                const rank = sortedOrder.indexOf(name);
+                const duration = sortedOrder.length === 1 ? 18 : 15 + (rank / (sortedOrder.length - 1)) * 7;
+                const finishPosition = 78 + ((sortedOrder.length - 1 - rank) / Math.max(1, sortedOrder.length - 1)) * 10;
                 return (
                   <div className="track-lane" key={`${name}-${index}`}>
                     <span className="lane-name" title={name}>{name}</span>
                     <span
                       className={`racer ${status === "racing" ? "racer-moving" : ""}`}
                       onAnimationEnd={() => {
-                        if (index === sortedOrder.length - 1) setStatus("finished");
+                        if (rank === sortedOrder.length - 1) setStatus("finished");
                       }}
                       style={{
                         "--finish": `${finishPosition}%`,
                         "--duration": `${duration}s`,
                         "--lane": "0s",
+                        animationName: `race-car-${index}`,
+                        animationTimingFunction: "linear",
                       } as CSSProperties}
                     >{CARS[index % CARS.length]}</span>
                     <span className="lane-stripe" />
-                    {status === "finished" && <span className="finish-rank">{String(index + 1).padStart(2, "0")}</span>}
+                    {status === "finished" && <span className="finish-rank">{String(rank + 1).padStart(2, "0")}</span>}
                   </div>
                 );
               })}
