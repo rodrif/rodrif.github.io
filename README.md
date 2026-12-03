@@ -34,3 +34,13 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+
+# posibles tecnologias
+
+Tailwind: define los colores, tamaños, espacios y distribución del panel.
+Radix: gestiona los menús y selectores interactivos.
+shadcn: proporciona las tarjetas, botones, tablas y formularios.
+Sonner: muestra un mensaje cuando guardás una venta.
+date-fns: permite seleccionar y calcular períodos.
+Recharts: dibuja el gráfico de ventas mensuales.
