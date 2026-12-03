@@ -44,3 +44,6 @@ shadcn: proporciona las tarjetas, botones, tablas y formularios.
 Sonner: muestra un mensaje cuando guardás una venta.
 date-fns: permite seleccionar y calcular períodos.
 Recharts: dibuja el gráfico de ventas mensuales.
+
+# dns
+https://dash.cloudflare.com/d7ce31f6e20d77c5a6365386e0fe2a82/facundorodriguez.com.ar
