@@ -228,6 +228,7 @@
 .modalForm { display: flex; flex-direction: column; gap: 13px; padding-top: 17px; }
 .modalForm label { display: flex; min-width: 0; flex-direction: column; gap: 6px; color: #59606d; font-size: 9px; font-weight: 650; }
 .modalForm input, .modalForm select { width: 100%; height: 38px; padding: 0 10px; border: 1px solid #e6e8ed; border-radius: 7px; outline: 0; background: #fff; color: #3e4450; font: inherit; font-size: 10px; }
+.modalForm [data-slot="select-trigger"] { width: 100%; height: 38px; justify-content: space-between; padding: 0 10px; border: 1px solid #e6e8ed; border-radius: 7px; background: #fff; color: #3e4450; font: inherit; font-size: 10px; box-shadow: none; }
 .modalForm input:focus, .modalForm select:focus { border-color: #a99ade; box-shadow: 0 0 0 3px rgba(114,86,216,.08); }
 .modalForm input::placeholder { color: #b0b4bc; }
 .formRow { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }

@@ -1,6 +1,14 @@
 "use client";
 
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
+import { toast } from "sonner";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Card } from "@/components/ui/card";
+import { Toaster } from "@/components/ui/sonner";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import styles from "./app.module.css";
 
 type Section = "dashboard" | "reservations" | "people" | "events" | "services";
@@ -109,8 +117,13 @@ function initialsFor(name: string) {
 
 function formatDate(date: string) {
   if (!date) return "Fecha a definir";
-  return new Date(`${date}T12:00:00`).toLocaleDateString("es-AR", { weekday: "short", day: "2-digit", month: "short" }).replace(/\./g, "");
+  return format(new Date(`${date}T12:00:00`), "EEE, dd MMM", { locale: es }).replace(/\./g, "");
 }
+
+const weeklyReservations = [
+  { day: "Lun", value: 48 }, { day: "Mar", value: 72 }, { day: "Mié", value: 59 },
+  { day: "Jue", value: 88 }, { day: "Vie", value: 66 }, { day: "Sáb", value: 39 }, { day: "Dom", value: 22 },
+];
 
 function Status({ children }: { children: ReservationStatus | "Activa" | "Nueva" }) {
   const className = children === "Confirmada" || children === "Activa" ? styles.statusPositive : children === "Pendiente" || children === "Nueva" ? styles.statusPending : styles.statusMuted;
@@ -129,7 +142,6 @@ export default function ManagementApp() {
   const [formDetail, setFormDetail] = useState("");
   const [formDate, setFormDate] = useState("");
   const [formTime, setFormTime] = useState("");
-  const [toast, setToast] = useState("");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const visibleReservations = useMemo(() => reservations.filter((item) => {
@@ -150,8 +162,7 @@ export default function ManagementApp() {
   }
 
   function notify(message: string) {
-    setToast(message);
-    window.setTimeout(() => setToast(""), 2800);
+    toast(message);
   }
 
   function submitForm(event: FormEvent<HTMLFormElement>) {
@@ -244,11 +255,11 @@ export default function ManagementApp() {
             </section>
 
             <div className={styles.dashboardGrid}>
-              <section className={`${styles.panel} ${styles.agendaPanel}`}>
+              <Card className={`${styles.panel} ${styles.agendaPanel}`}>
                 <div className={styles.panelHeader}><div><div className={styles.panelEyebrow}>MIÉRCOLES · 12 JUN</div><h2>Agenda de hoy</h2></div><button className={styles.textLink} onClick={() => selectSection("reservations")}>Ver agenda <Icon name="arrow" size={15} /></button></div>
                 <div className={styles.tableWrap}><table className={styles.dataTable}><thead><tr><th>PERSONA</th><th>SERVICIO</th><th>HORARIO</th><th>ESTADO</th><th /></tr></thead><tbody>{reservations.slice(0, 4).map((item) => <tr key={item.id}><td><div className={styles.personCell}><span className={`${styles.avatar} ${styles[`avatar_${item.color}`]}`}>{item.initials}</span><strong>{item.name}</strong></div></td><td className={styles.detailCell}>{item.detail}</td><td><span className={styles.timeCell}><Icon name="clock" size={14} />{item.time}</span></td><td><button className={styles.statusButton} onClick={() => toggleStatus(item.id)} aria-label={`Cambiar estado de ${item.name}`}><Status>{item.status}</Status></button></td><td><button className={styles.rowMenu} onClick={() => notify(`Reserva de ${item.name}`)} aria-label={`Más opciones para ${item.name}`}><Icon name="dots" size={17} /></button></td></tr>)}</tbody></table></div>
                 <button className={styles.panelFooter} onClick={() => selectSection("reservations")}>Ver todas las reservas <Icon name="arrow" size={15} /></button>
-              </section>
+              </Card>
 
               <section className={`${styles.panel} ${styles.eventsPanel}`}>
                 <div className={styles.panelHeader}><div><div className={styles.panelEyebrow}>AGENDA</div><h2>Próximos eventos</h2></div><button className={styles.roundButton} onClick={() => openModal("event")} aria-label="Crear evento"><Icon name="plus" size={17} /></button></div>
@@ -256,12 +267,20 @@ export default function ManagementApp() {
                 <button className={styles.panelFooter} onClick={() => selectSection("events")}>Ir al calendario <Icon name="arrow" size={15} /></button>
               </section>
 
-              <section className={`${styles.panel} ${styles.chartPanel}`}>
+              <Card className={`${styles.panel} ${styles.chartPanel}`}>
                 <div className={styles.panelHeader}><div><div className={styles.panelEyebrow}>ACTIVIDAD</div><h2>Reservas esta semana</h2></div><button className={styles.periodButton} onClick={() => notify("Mostrando los últimos 7 días.")}>Últimos 7 días <Icon name="chevron" size={14} /></button></div>
                 <div className={styles.chartArea} aria-label="Gráfico de reservas por día">
-                  {[{ day: "Lun", value: 48 }, { day: "Mar", value: 72 }, { day: "Mié", value: 59 }, { day: "Jue", value: 88 }, { day: "Vie", value: 66 }, { day: "Sáb", value: 39 }, { day: "Dom", value: 22 }].map((bar) => <div className={styles.chartColumn} key={bar.day}><span>{bar.value}</span><div className={styles.barTrack}><i style={{ height: `${bar.value}%` }} /></div><small>{bar.day}</small></div>)}
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={weeklyReservations} margin={{ top: 8, right: 4, left: -24, bottom: 0 }}>
+                      <CartesianGrid vertical={false} stroke="#f0f1f4" />
+                      <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: "#9298a3" }} />
+                      <YAxis hide />
+                      <Tooltip cursor={{ fill: "#f7f6fb" }} contentStyle={{ borderRadius: 9, borderColor: "#ececf1", fontSize: 12 }} />
+                      <Bar dataKey="value" name="Reservas" fill="#b9addf" activeBar={{ fill: "#7056d2" }} radius={[5, 5, 1, 1]} maxBarSize={25} />
+                    </BarChart>
+                  </ResponsiveContainer>
                 </div>
-              </section>
+              </Card>
 
               <section className={`${styles.panel} ${styles.quickPanel}`}>
                 <div className={styles.panelHeader}><div><div className={styles.panelEyebrow}>ACCESO RÁPIDO</div><h2>¿Qué necesitás hacer?</h2></div></div>
@@ -287,20 +306,20 @@ export default function ManagementApp() {
         </div>
       </main>
 
-      {modal && <div className={styles.modalBackdrop} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setModal(null); }}>
-        <section className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="modal-title">
-          <div className={styles.modalHead}><div><div className={styles.panelEyebrow}>MI ORGANIZACIÓN</div><h2 id="modal-title">{modal === "reservation" ? "Nueva reserva" : modal === "person" ? "Agregar persona" : "Crear evento"}</h2></div><button className={styles.iconButton} onClick={() => setModal(null)} aria-label="Cerrar"><Icon name="close" /></button></div>
+      <Dialog open={Boolean(modal)} onOpenChange={(open) => { if (!open) setModal(null); }}>
+        {modal && <DialogContent className={styles.modal} showCloseButton={false}>
+          <div className={styles.modalHead}><div><div className={styles.panelEyebrow}>MI ORGANIZACIÓN</div><DialogTitle id="modal-title">{modal === "reservation" ? "Nueva reserva" : modal === "person" ? "Agregar persona" : "Crear evento"}</DialogTitle></div><button className={styles.iconButton} onClick={() => setModal(null)} aria-label="Cerrar"><Icon name="close" /></button></div>
           <form onSubmit={submitForm} className={styles.modalForm}>
             <label>{modal === "event" ? "Nombre del evento" : "Nombre completo"}<input required autoFocus value={formName} onChange={(event) => setFormName(event.target.value)} placeholder={modal === "event" ? "Ej. Taller de bienestar" : "Ej. Alex González"} /></label>
             <label>{modal === "reservation" ? "Servicio o actividad" : modal === "person" ? "Tipo de persona" : "Categoría"}
-              {modal === "person" ? <select value={formDetail} onChange={(event) => setFormDetail(event.target.value)}><option value="">Seleccionar tipo</option><option>Paciente</option><option>Cliente</option><option>Socio</option><option>Otro</option></select> : <input value={formDetail} onChange={(event) => setFormDetail(event.target.value)} placeholder={modal === "reservation" ? "Ej. Consulta individual" : "Ej. Taller"} />}
+              {modal === "person" ? <Select value={formDetail} onValueChange={setFormDetail}><SelectTrigger className={styles.formSelect}><SelectValue placeholder="Seleccionar tipo" /></SelectTrigger><SelectContent><SelectItem value="Paciente">Paciente</SelectItem><SelectItem value="Cliente">Cliente</SelectItem><SelectItem value="Socio">Socio</SelectItem><SelectItem value="Otro">Otro</SelectItem></SelectContent></Select> : <input value={formDetail} onChange={(event) => setFormDetail(event.target.value)} placeholder={modal === "reservation" ? "Ej. Consulta individual" : "Ej. Taller"} />}
             </label>
             {modal !== "person" && <div className={styles.formRow}><label>Fecha<input type="date" required value={formDate} onChange={(event) => setFormDate(event.target.value)} /></label><label>Horario<input type="time" value={formTime} onChange={(event) => setFormTime(event.target.value)} /></label></div>}
             <div className={styles.modalActions}><button type="button" className={styles.secondaryButton} onClick={() => setModal(null)}>Cancelar</button><button type="submit" className={styles.primaryButton}><Icon name="plus" size={16} />{modal === "reservation" ? "Crear reserva" : modal === "person" ? "Agregar persona" : "Crear evento"}</button></div>
           </form>
-        </section>
-      </div>}
-      {toast && <div className={styles.toast} role="status"><span><Icon name="check" size={16} /></span>{toast}</div>}
+        </DialogContent>}
+      </Dialog>
+      <Toaster position="bottom-right" />
     </div>
   );
 }
