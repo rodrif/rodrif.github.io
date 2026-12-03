@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { toast } from "sonner";
@@ -136,6 +136,7 @@ export default function ManagementApp() {
   const [people, setPeople] = useState(initialPeople);
   const [events, setEvents] = useState(initialEvents);
   const [search, setSearch] = useState("");
+  const [chartReady, setChartReady] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"Todas" | ReservationStatus>("Todas");
   const [modal, setModal] = useState<ModalKind | null>(null);
   const [formName, setFormName] = useState("");
@@ -152,6 +153,8 @@ export default function ManagementApp() {
   const visibleEvents = useMemo(() => events.filter((item) => `${item.title} ${item.category}`.toLowerCase().includes(search.toLowerCase())), [events, search]);
 
   const title = navItems.find((item) => item.id === section)?.label ?? "Inicio";
+
+  useEffect(() => setChartReady(true), []);
 
   function openModal(kind: ModalKind) {
     setModal(kind);
@@ -270,7 +273,7 @@ export default function ManagementApp() {
               <Card className={`${styles.panel} ${styles.chartPanel}`}>
                 <div className={styles.panelHeader}><div><div className={styles.panelEyebrow}>ACTIVIDAD</div><h2>Reservas esta semana</h2></div><button className={styles.periodButton} onClick={() => notify("Mostrando los últimos 7 días.")}>Últimos 7 días <Icon name="chevron" size={14} /></button></div>
                 <div className={styles.chartArea} aria-label="Gráfico de reservas por día">
-                  <ResponsiveContainer width="100%" height="100%">
+                  {chartReady && <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={126} initialDimension={{ width: 500, height: 126 }}>
                     <BarChart data={weeklyReservations} margin={{ top: 8, right: 4, left: -24, bottom: 0 }}>
                       <CartesianGrid vertical={false} stroke="#f0f1f4" />
                       <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: "#9298a3" }} />
@@ -278,7 +281,7 @@ export default function ManagementApp() {
                       <Tooltip cursor={{ fill: "#f7f6fb" }} contentStyle={{ borderRadius: 9, borderColor: "#ececf1", fontSize: 12 }} />
                       <Bar dataKey="value" name="Reservas" fill="#b9addf" activeBar={{ fill: "#7056d2" }} radius={[5, 5, 1, 1]} maxBarSize={25} />
                     </BarChart>
-                  </ResponsiveContainer>
+                  </ResponsiveContainer>}
                 </div>
               </Card>
 
