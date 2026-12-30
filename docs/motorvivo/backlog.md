@@ -25,8 +25,8 @@ Roles: Facundo es Product Owner (prioriza y acepta); Devin desarrolla.
 |--------|----------------------|--------|
 | 1 | Portada, mapa de secciones y lección 2.1 "El ciclo de 4 tiempos" completa | Terminado |
 | 2 | Lección 2.2 "Las piezas del motor" y progreso guardado | Terminado |
-| 3 | Lección 2.3 "Cilindrada y compresión" | En revisión |
-| 4 | Lecciones 2.4 "Par y potencia" y 2.5 "Cuántos cilindros" | Pendiente |
+| 3 | Lección 2.3 "Cilindrada y compresión" | Terminado |
+| 4 | Lecciones 2.4 "Par y potencia" y 2.5 "Cuántos cilindros" | En revisión |
 | 5 | Caso final de la sección 2 y prueba con 3 a 5 personas (MVP) | Pendiente |
 | 6 en adelante | Una sección por sprint: 1, 3, 4, 5, 6, 7, 8, 9, 10, 11 y 12 | Pendiente |
 
@@ -60,9 +60,19 @@ Una lección está completada cuando se responde el cuestionario y se resuelve e
 | Historia | Criterio de aceptación |
 |----------|------------------------|
 | Como alumno, cambio las medidas | Muevo diámetro, carrera, cámara y cilindros y veo el dibujo y los números |
-| Como alumno, resuelvo retos | Tres objetivos que se marcan al cumplirse |
+| Como alumno, resuelvo retos | Tres objetivos que se marcan al comprobarlos |
 | Como alumno, compruebo y diagnostico | 5 preguntas y el caso de detonación en tres pasos |
 | Como equipo, no releemos el libro | Las páginas usadas quedan anotadas en docs/libro |
+
+## Sprint 4
+
+| Historia | Criterio de aceptación |
+|----------|------------------------|
+| Como alumno, leo las curvas de par y potencia | Elijo motor y régimen y veo el par, la potencia y la zona útil en el gráfico |
+| Como alumno, resuelvo retos de par | Tres objetivos que se marcan al comprobarlos |
+| Como alumno, comparo disposiciones de cilindros | Elijo cada disposición y veo el encendido, el balanceo y las vibraciones |
+| Como alumno, sigo el orden de encendido | Animo el cigüeñal y la línea de tiempo muestra cuándo explota cada cilindro |
+| Como alumno, compruebo y diagnostico | 5 preguntas y un caso de taller en dos pasos en cada lección |
 
 ## Ideas para más adelante
 

@@ -10,3 +10,5 @@ Notas propias de M. Arias-Paz, *Motocicletas*, 32.ª edición, para redactar y r
 |---------|------|----------|-----------|
 | [01-ciclo-y-piezas.md](01-ciclo-y-piezas.md) | Ciclo de 4 tiempos y piezas | 34-39 | 2.1, 2.2 |
 | [02-cilindrada-compresion.md](02-cilindrada-compresion.md) | Cilindrada, compresión, cámaras y par | 64-69 | 2.3, 2.4 |
+| [03-par-potencia.md](03-par-potencia.md) | Potencia, curvas y zona útil | 69-72 | 2.4 |
+| [04-cilindros-y-equilibrado.md](04-cilindros-y-equilibrado.md) | Equilibrado y número de cilindros | 72-85 | 2.5 |

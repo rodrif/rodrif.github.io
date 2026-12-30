@@ -5,11 +5,15 @@ import { sections } from "../../content";
 import { CycleLesson } from "../../_components/cycle-lesson";
 import { PiezasLesson } from "../../_components/piezas-lesson";
 import { CilindradaLesson } from "../../_components/cilindrada-lesson";
+import { ParLesson } from "../../_components/par-lesson";
+import { CilindrosLesson } from "../../_components/cilindros-lesson";
 
 const lessonViews: Record<string, ComponentType> = {
   ciclo: CycleLesson,
   piezas: PiezasLesson,
   cilindrada: CilindradaLesson,
+  "par-potencia": ParLesson,
+  cilindros: CilindrosLesson,
 };
 
 export const dynamicParams = false;

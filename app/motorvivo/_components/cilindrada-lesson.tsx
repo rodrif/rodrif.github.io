@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Circle, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   challenges,
@@ -18,6 +18,7 @@ import {
   workshopCase,
   type Engine,
 } from "../content-cilindrada";
+import { Challenges } from "./challenges";
 import { CylinderDrawing } from "./cylinder-drawing";
 import { LessonShell } from "./lesson-shell";
 
@@ -30,14 +31,8 @@ const controlKeys: ControlKey[] = ["bore", "stroke", "chamber"];
 function CylinderLab() {
   const [engine, setEngine] = useState<Engine>(initialEngine);
   const [pistonUp, setPistonUp] = useState(true);
-  const [met, setMet] = useState(() => challenges.map(() => false));
   const { unit, total, ratio } = measure(engine);
   const form = shape(engine);
-
-  const update = (next: Engine) => {
-    setEngine(next);
-    setMet((prev) => prev.map((m, i) => m || challenges[i].done(next)));
-  };
 
   return (
     <div className="grid gap-6 md:grid-cols-2 md:items-start">
@@ -77,7 +72,7 @@ function CylinderLab() {
                 max={control.max}
                 step={control.step}
                 value={engine[key]}
-                onChange={(e) => update({ ...engine, [key]: Number(e.target.value) })}
+                onChange={(e) => setEngine({ ...engine, [key]: Number(e.target.value) })}
                 className="w-full accent-slate-800"
               />
             </label>
@@ -91,14 +86,14 @@ function CylinderLab() {
                 key={n}
                 variant={engine.cylinders === n ? "default" : "outline"}
                 aria-pressed={engine.cylinders === n}
-                onClick={() => update({ ...engine, cylinders: n })}
+                onClick={() => setEngine({ ...engine, cylinders: n })}
               >
                 {n === 1 ? "1 cilindro" : `${n} cilindros`}
               </Button>
             ))}
           </div>
         </fieldset>
-        <Button variant="outline" onClick={() => update(initialEngine)}>
+        <Button variant="outline" onClick={() => setEngine(initialEngine)}>
           <RotateCcw />
           Restablecer medidas
         </Button>
@@ -125,24 +120,7 @@ function CylinderLab() {
         <p className="text-sm leading-relaxed text-slate-600">{ratioNote}</p>
       </div>
 
-      <div className="min-w-0 space-y-3 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-        <h3 className="text-lg font-semibold">Desafíos</h3>
-        <ol className="space-y-3 text-sm">
-          {challenges.map((challenge, index) => (
-            <li key={challenge.text} className="flex items-start gap-2">
-              {met[index] ? (
-                <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-emerald-700" />
-              ) : (
-                <Circle aria-hidden className="mt-0.5 size-4 shrink-0 text-slate-400" />
-              )}
-              <span>
-                <strong className="font-semibold">{met[index] ? "Logrado: " : "Pendiente: "}</strong>
-                {challenge.text}
-              </span>
-            </li>
-          ))}
-        </ol>
-      </div>
+      <Challenges challenges={challenges} state={engine} />
     </div>
   );
 }
