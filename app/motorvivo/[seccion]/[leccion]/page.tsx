@@ -36,8 +36,14 @@ import { EmbragueLesson } from "../../_components/embrague-lesson";
 import { CajaLesson } from "../../_components/caja-lesson";
 import { CadenaLesson } from "../../_components/cadena-lesson";
 import { ArranqueLesson } from "../../_components/arranque-lesson";
+import { GeometriaLesson } from "../../_components/geometria-lesson";
+import { HorquillaLesson } from "../../_components/horquilla-lesson";
+import { TraseraLesson } from "../../_components/trasera-lesson";
 
 const lessonViews: Record<string, ComponentType> = {
+  geometria: GeometriaLesson,
+  horquilla: HorquillaLesson,
+  trasera: TraseraLesson,
   embrague: EmbragueLesson,
   caja: CajaLesson,
   cadena: CadenaLesson,

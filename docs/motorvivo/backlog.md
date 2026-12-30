@@ -37,8 +37,10 @@ Roles: Facundo es Product Owner (prioriza y acepta); Devin desarrolla.
 | 12 | Sección 7, parte 2: inyección y emisiones | Terminado |
 | 13 | Sección 8 "Electricidad", parte 1: circuitos, batería y carga | Terminado |
 | 14 | Sección 8, parte 2: encendido y luces | Terminado |
-| 15 | Sección 9 "Transmisión" | En revisión |
-| 16 en adelante | Una sección por sprint: 10, 11 y 12 | Pendiente |
+| 15 | Sección 9 "Transmisión" | Terminado |
+| 16 | Sección 10, parte 1: chasis y suspensión | En revisión |
+| 17 | Sección 10, parte 2: ruedas, frenos y ABS | Pendiente |
+| 18 en adelante | Una sección por sprint: 11 y 12 | Pendiente |
 
 Las secciones grandes (7, 8 y 10) probablemente se dividan en dos sprints al detallarlas.
 
@@ -181,6 +183,15 @@ Una lección está completada cuando se responde el cuestionario y se resuelve e
 | Como alumno, uso el cambio | Cambio marcha, régimen y piñones y veo velocidad y par |
 | Como alumno, regulo la cadena | Dejo la holgura dentro del valor de ejemplo |
 | Como alumno, sigo el arranque | Pulso el botón y veo qué llega a moverse |
+| Como alumno, compruebo y diagnostico | 5 preguntas y un caso en cada lección |
+
+## Sprint 16
+
+| Historia | Criterio de aceptación |
+|----------|------------------------|
+| Como alumno, entiendo la geometría | Cambio cotas y veo agilidad o estabilidad |
+| Como alumno, veo trabajar la horquilla | Freno, cambio ajustes y veo el hundimiento |
+| Como alumno, regulo la trasera | Ajusto precarga y rebote según la carga |
 | Como alumno, compruebo y diagnostico | 5 preguntas y un caso en cada lección |
 
 ## Ideas para más adelante

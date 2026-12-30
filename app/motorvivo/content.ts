@@ -106,7 +106,18 @@ export const sections: Section[] = [
       { slug: "arranque", title: "El arranque", summary: "El primer giro.", available: true },
     ],
   },
-  { slug: "chasis-y-frenos", title: "Chasis, suspensión y frenos", summary: "Geometría, horquilla, ruedas y frenos." },
+  {
+    slug: "chasis-y-frenos",
+    title: "Chasis, suspensión y frenos",
+    summary: "Geometría, horquilla, ruedas y frenos.",
+    lessons: [
+      { slug: "geometria", title: "Chasis y geometría", summary: "Ágil o estable.", available: true },
+      { slug: "horquilla", title: "La horquilla", summary: "Suspensión delantera.", available: true },
+      { slug: "trasera", title: "Suspensión trasera", summary: "Precarga y rebote.", available: true },
+      { slug: "ruedas", title: "Ruedas y neumáticos", summary: "El contacto con el piso." },
+      { slug: "frenos", title: "Frenos y ABS", summary: "Detenerse con control." },
+    ],
+  },
   { slug: "taller", title: "Taller y mantenimiento", summary: "Plan periódico y herramientas." },
   { slug: "diagnostico", title: "Diagnóstico de fallas", summary: "No arranca, recalienta, humea, no carga." },
 ];

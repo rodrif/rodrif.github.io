@@ -22,3 +22,4 @@ Notas propias de M. Arias-Paz, *Motocicletas*, 32.ª edición, para redactar y r
 | [11-electricidad.md](11-electricidad.md) | Componentes, carga y batería | 383 en adelante | 8.1-8.3 |
 | [12-encendido-luces.md](12-encendido-luces.md) | Encendido, bujías y luces | 436-467 | 8.4, 8.5 |
 | [13-transmision.md](13-transmision.md) | Embrague, cambio y transmisión final | 485-523 | 9.x |
+| [14-chasis-suspension.md](14-chasis-suspension.md) | Bastidor y suspensiones | 545-591 | 10.1-10.3 |
