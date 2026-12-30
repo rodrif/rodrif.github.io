@@ -25,8 +25,12 @@ import { EngraseLesson } from "../../_components/engrase-lesson";
 import { CambioLesson } from "../../_components/cambio-lesson";
 import { MezclaLesson } from "../../_components/mezcla-lesson";
 import { CarburadorLesson } from "../../_components/carburador-lesson";
+import { InyeccionLesson } from "../../_components/inyeccion-lesson";
+import { EmisionesLesson } from "../../_components/emisiones-lesson";
 
 const lessonViews: Record<string, ComponentType> = {
+  inyeccion: InyeccionLesson,
+  emisiones: EmisionesLesson,
   mezcla: MezclaLesson,
   carburador: CarburadorLesson,
   aceites: AceitesLesson,

@@ -18,3 +18,4 @@ Notas propias de M. Arias-Paz, *Motocicletas*, 32.ª edición, para redactar y r
 | [07-refrigeracion.md](07-refrigeracion.md) | Aire, líquido y aceite | 236 en adelante | 5.x |
 | [08-lubricacion.md](08-lubricacion.md) | Funciones, aceites y sistemas de engrase | 260-295 | 6.x |
 | [09-carburacion.md](09-carburacion.md) | Mezcla y carburador | 311 en adelante | 7.x |
+| [10-inyeccion-emisiones.md](10-inyeccion-emisiones.md) | Inyección y emisiones, con actualización | 338-369 | 7.3, 7.4 |

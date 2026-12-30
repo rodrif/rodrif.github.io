@@ -79,8 +79,8 @@ export const sections: Section[] = [
     lessons: [
       { slug: "mezcla", title: "La mezcla", summary: "Aire y nafta en su punto.", available: true },
       { slug: "carburador", title: "El carburador", summary: "Venturi y circuitos.", available: true },
-      { slug: "inyeccion", title: "Inyección electrónica", summary: "Sensores y central." },
-      { slug: "emisiones", title: "Emisiones", summary: "Lo que sale por el escape." },
+      { slug: "inyeccion", title: "Inyección electrónica", summary: "Sensores y central.", available: true },
+      { slug: "emisiones", title: "Emisiones", summary: "Lo que sale por el escape.", available: true },
     ],
   },
   { slug: "electricidad", title: "Electricidad", summary: "Carga, batería, encendido y luces." },
