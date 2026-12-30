@@ -30,8 +30,12 @@ import { EmisionesLesson } from "../../_components/emisiones-lesson";
 import { CircuitoLesson } from "../../_components/circuito-lesson";
 import { BateriaLesson } from "../../_components/bateria-lesson";
 import { CargaLesson } from "../../_components/carga-lesson";
+import { EncendidoLesson } from "../../_components/encendido-lesson";
+import { LucesLesson } from "../../_components/luces-lesson";
 
 const lessonViews: Record<string, ComponentType> = {
+  encendido: EncendidoLesson,
+  luces: LucesLesson,
   circuito: CircuitoLesson,
   bateria: BateriaLesson,
   carga: CargaLesson,
