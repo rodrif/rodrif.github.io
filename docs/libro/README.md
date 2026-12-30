@@ -1,0 +1,12 @@
+# Notas del libro
+
+Notas propias de M. Arias-Paz, *Motocicletas*, 32.ª edición, para redactar y revisar las lecciones sin releer el escaneo. No son una transcripción: el libro tiene derechos de autor y este repositorio es público.
+
+- "Impresa" es el número de página del libro. Cada página del PDF trae dos: la página `p` del PDF contiene las impresas `2p-2` y `2p-1`.
+- El texto extraído del PDF tiene demasiado ruido: hay que leer las páginas como imagen (`pdftoppm -r 110 -png -f <p> -l <p>`).
+- Lo que se sume desde fuera del libro se marca como **(fuera del libro)**.
+
+| Archivo | Tema | Impresas | Lecciones |
+|---------|------|----------|-----------|
+| [01-ciclo-y-piezas.md](01-ciclo-y-piezas.md) | Ciclo de 4 tiempos y piezas | 34-39 | 2.1, 2.2 |
+| [02-cilindrada-compresion.md](02-cilindrada-compresion.md) | Cilindrada, compresión, cámaras y par | 64-69 | 2.3, 2.4 |

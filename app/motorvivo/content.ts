@@ -17,7 +17,7 @@ export const sections: Section[] = [
     lessons: [
       { slug: "ciclo", title: "El ciclo de 4 tiempos", summary: "Cómo la nafta se convierte en giro.", available: true },
       { slug: "piezas", title: "Las piezas del motor", summary: "Qué es y qué hace cada una.", available: true },
-      { slug: "cilindrada", title: "Cilindrada y compresión", summary: "Las medidas que definen un motor." },
+      { slug: "cilindrada", title: "Cilindrada y compresión", summary: "Las medidas que definen un motor.", available: true },
       { slug: "par-potencia", title: "Par y potencia", summary: "Cómo leer las curvas." },
       { slug: "cilindros", title: "Cuántos cilindros", summary: "Disposiciones y equilibrado." },
     ],
@@ -50,7 +50,7 @@ export const strokes = [
     text: "Con las dos válvulas cerradas, el pistón sube y aprieta la mezcla en la cámara de combustión.",
   },
   {
-    name: "Explosión",
+    name: "Combustión",
     piston: "Baja",
     intake: "Cerrada",
     exhaust: "Cerrada",
@@ -91,8 +91,8 @@ export const theory: { title: string; paragraphs: string[] }[] = [
   {
     title: "Los cuatro tiempos",
     paragraphs: [
-      "El ciclo se completa en cuatro carreras: admisión, compresión, explosión y escape. Son dos vueltas del cigüeñal, 720°, y después todo vuelve a empezar.",
-      "Solo la explosión produce trabajo. En los otros tres tiempos el motor sigue girando gracias a la energía acumulada en el volante de inercia y, si tiene varios cilindros, al empuje de los demás.",
+      "El ciclo se completa en cuatro carreras: admisión, compresión, combustión y escape. Son dos vueltas del cigüeñal, 720°, y después todo vuelve a empezar.",
+      "Solo la combustión produce trabajo. Muchos la llaman \"explosión\", pero la mezcla se quema de forma progresiva. En los otros tres tiempos el motor sigue girando gracias a la energía acumulada en el volante de inercia y, si tiene varios cilindros, al empuje de los demás.",
     ],
   },
 ];
@@ -122,7 +122,7 @@ export const quiz: Question[] = [
     options: [
       { text: "Admisión", feedback: "En la admisión el pistón baja, pero lo arrastra el cigüeñal." },
       { text: "Compresión", feedback: "Comprimir consume energía." },
-      { text: "Explosión", correct: true, feedback: "La presión de los gases empuja el pistón. El volante de inercia guarda energía para los otros tres tiempos." },
+      { text: "Combustión", correct: true, feedback: "La presión de los gases empuja el pistón. El volante de inercia guarda energía para los otros tres tiempos." },
     ],
   },
   {

@@ -4,10 +4,12 @@ import { notFound } from "next/navigation";
 import { sections } from "../../content";
 import { CycleLesson } from "../../_components/cycle-lesson";
 import { PiezasLesson } from "../../_components/piezas-lesson";
+import { CilindradaLesson } from "../../_components/cilindrada-lesson";
 
 const lessonViews: Record<string, ComponentType> = {
   ciclo: CycleLesson,
   piezas: PiezasLesson,
+  cilindrada: CilindradaLesson,
 };
 
 export const dynamicParams = false;
