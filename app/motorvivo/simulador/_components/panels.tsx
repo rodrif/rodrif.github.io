@@ -195,7 +195,7 @@ export function DeliveryPanel({
           </Button>
           {state === "refused" && (
             <p role="status" className="rounded-lg bg-rose-50 p-3 text-sm leading-relaxed text-rose-900 ring-1 ring-rose-200">
-              Todavía no: no arranca bien en todas las condiciones, o quedó algo desconectado.
+              Todavía no: algo no funciona bien o quedó desconectado. Probá arranque, frenos, giros y bocina.
             </p>
           )}
         </>
@@ -242,5 +242,82 @@ export function LogPanel({ entries }: { entries: string[] }) {
         </ol>
       )}
     </details>
+  );
+}
+
+export function LightsRow({
+  bike,
+  onKey,
+  onBrakeFront,
+  onBrakeRear,
+  onTurn,
+  onHorn,
+}: {
+  bike: BikeState;
+  onKey: () => void;
+  onBrakeFront: () => void;
+  onBrakeRear: () => void;
+  onTurn: (turn: BikeState["turn"]) => void;
+  onHorn: () => void;
+}) {
+  const on = "border-slate-900 bg-slate-900 text-white hover:bg-slate-800";
+  const off = "bg-white text-slate-900";
+  const turns: { id: BikeState["turn"]; label: string }[] = [
+    { id: "izquierda", label: "Giro izq." },
+    { id: "centro", label: "Sin giro" },
+    { id: "derecha", label: "Giro der." },
+  ];
+  return (
+    <section aria-label="Luces y bocina" className="grid grid-cols-2 gap-2 rounded-xl bg-white p-2 shadow-sm ring-1 ring-slate-200 md:flex md:items-center">
+      <Button variant="outline" aria-pressed={bike.key} onClick={onKey} className={`h-auto min-h-9 flex-1 whitespace-normal px-2 py-1 leading-tight ${bike.key ? on : off}`}>
+        Llave: {bike.key ? "ON" : "OFF"}
+      </Button>
+      <Button variant="outline" aria-pressed={bike.brakeFront} onClick={onBrakeFront} className={`h-auto min-h-9 flex-1 whitespace-normal px-2 py-1 leading-tight ${bike.brakeFront ? on : off}`}>
+        Freno delantero: {bike.brakeFront ? "apretado" : "suelto"}
+      </Button>
+      <Button variant="outline" aria-pressed={bike.brakeRear} onClick={onBrakeRear} className={`h-auto min-h-9 flex-1 whitespace-normal px-2 py-1 leading-tight ${bike.brakeRear ? on : off}`}>
+        Freno trasero: {bike.brakeRear ? "pisado" : "suelto"}
+      </Button>
+      <div role="group" aria-label="Giro" className="col-span-2 flex flex-[1.6] gap-1">
+        {turns.map((t) => (
+          <Button key={t.id} variant="outline" aria-pressed={bike.turn === t.id} onClick={() => onTurn(t.id)} className={`h-auto min-h-9 flex-1 whitespace-normal px-1 py-1 text-xs leading-tight sm:text-sm ${bike.turn === t.id ? on : off}`}>
+            {t.label}
+          </Button>
+        ))}
+      </div>
+      <Button variant="outline" aria-pressed={bike.horn} onClick={onHorn} className={`h-auto min-h-9 flex-1 whitespace-normal px-2 py-1 leading-tight ${bike.horn ? on : off}`}>
+        Bocina: {bike.horn ? "pulsada" : "suelta"}
+      </Button>
+    </section>
+  );
+}
+
+const LAMP_NAMES = { giroDI: "delantero izq.", giroDD: "delantero der.", giroTI: "trasero izq.", giroTD: "trasero der." } as const;
+
+export function LightsStatus({
+  stable,
+  notice,
+}: {
+  stable: { stop: string; turns: Record<keyof typeof LAMP_NAMES, string>; horn: string; fastBlink: boolean; turn: BikeState["turn"] };
+  notice: string | null;
+}) {
+  const lit = (Object.keys(LAMP_NAMES) as (keyof typeof LAMP_NAMES)[]).filter((k) => stable.turns[k] !== "apagada");
+  const blink = stable.turn === "centro" ? null : stable.fastBlink ? "parpadea rápido" : "parpadea";
+  return (
+    <div className="space-y-2">
+      <ul className="flex flex-wrap gap-x-6 gap-y-1 rounded-lg bg-white px-4 py-3 text-sm font-semibold shadow-sm ring-1 ring-slate-200">
+        <li>Luz de freno: {stable.stop}</li>
+        <li>
+          Giros: {lit.length === 0 ? "apagados" : lit.map((k) => `${LAMP_NAMES[k]}${stable.turns[k] === "débil" ? " (débil)" : ""}`).join(", ")}
+          {blink && lit.length > 0 ? `, ${blink}` : ""}
+        </li>
+        <li>Bocina: {stable.horn}</li>
+      </ul>
+      {notice && (
+        <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm font-semibold text-rose-900 ring-1 ring-rose-200">
+          {notice}
+        </p>
+      )}
+    </div>
   );
 }

@@ -8,13 +8,14 @@ import { invoice } from "./costs.ts";
 const on = (fault, extra = {}) => applyFuses({ ...newBike(fault), key: true, ...extra });
 const press = (fault, extra = {}) => on(fault, { start: true, ...extra });
 const volts = (s, red, black = "masa") => measure(s, "V", red, black).value;
+const start = (s) => (({ relay, lamp, motor }) => ({ relay, lamp, motor }))(observe(s));
 const near = (value, expected, margin = 0.2) => assert.ok(Math.abs(value - expected) <= margin, `${value} no está cerca de ${expected}`);
 
 test("moto sana", () => {
   near(volts(newBike(null), "bateria.+", "bateria.-"), 13.0);
   assert.equal(on(null).blown.length, 0);
-  assert.deepEqual(observe(on(null)), { relay: false, lamp: true, motor: "quieto" });
-  assert.deepEqual(observe(press(null)), { relay: true, lamp: true, motor: "gira" });
+  assert.deepEqual(start(on(null)), { relay: false, lamp: true, motor: "quieto" });
+  assert.deepEqual(start(press(null)), { relay: true, lamp: true, motor: "gira" });
   const cranking = volts(press(null), "bateria.+", "bateria.-");
   assert.ok(cranking > 9.6 && cranking < 11.8, `tensión al arrancar: ${cranking}`);
 });
@@ -54,10 +55,10 @@ test("síntoma y medición de cada falla", () => {
   assert.notEqual(observe(press("bateria")).motor, "gira");
   assert.ok(volts(press("bateria"), "bateria.+", "bateria.-") < 9);
 
-  assert.deepEqual(observe(press("contacto")), { relay: true, lamp: true, motor: "quieto" });
+  assert.deepEqual(start(press("contacto")), { relay: true, lamp: true, motor: "quieto" });
   assert.ok(volts(press("contacto"), "rele.B", "rele.M") > 11);
 
-  assert.deepEqual(observe(press("escobillas")), { relay: true, lamp: true, motor: "quieto" });
+  assert.deepEqual(start(press("escobillas")), { relay: true, lamp: true, motor: "quieto" });
   assert.ok(volts(press("escobillas"), "motor.+") > 12);
 
   assert.equal(observe(press("boton")).relay, false);
@@ -96,4 +97,50 @@ test("cada falla se resuelve solo con su reparación", () => {
 
 test("factura: medir y cambiar un fusible", () => {
   assert.deepEqual(invoice([{ kind: "medir" }, { kind: "pieza", part: "fusible15" }]), { minutes: 3, labour: 6, materials: 3, total: 9 });
+});
+
+const left = { turn: "izquierda" };
+const right = { turn: "derecha" };
+const turns = (s) => Object.values(observe(s).turns).join();
+
+test("luces y bocina sanas", () => {
+  assert.equal(observe(on(null, { brakeFront: true })).stop, "encendida");
+  assert.equal(observe(on(null, { brakeRear: true })).stop, "encendida");
+  assert.equal(turns(on(null, left)), "encendida,apagada,encendida,apagada");
+  assert.equal(turns(on(null, right)), "apagada,encendida,apagada,encendida");
+  assert.equal(turns(on(null, { ...left, flash: false })), "apagada,apagada,apagada,apagada");
+  assert.equal(observe(on(null, left)).turnLamp, "encendida");
+  assert.equal(observe(on(null, left)).fastBlink, false);
+  assert.equal(observe(on(null, { horn: true })).horn, "suena");
+  /* Todo junto no quema fusibles. */
+  assert.deepEqual(on(null, { ...left, horn: true, brakeFront: true, brakeRear: true, start: true }).blown, []);
+});
+
+test("fallas de luces y bocina", () => {
+  assert.equal(observe(on("freno-delantero", { brakeFront: true })).stop, "apagada");
+  assert.equal(observe(on("freno-delantero", { brakeRear: true })).stop, "encendida");
+
+  near(volts(on("filamento", { brakeRear: true }), "stop.F", "stop.G"), 12.8, 0.3);
+  assert.equal(measure({ ...newBike("filamento"), unplugged: ["stop"] }, "Ω", "stop.F", "stop.G").reason, "abierto");
+  assert.ok(measure({ ...newBike(null), unplugged: ["stop"] }, "Ω", "stop.F", "stop.G").value < 1.5);
+
+  near(volts(on("fusible-giros"), "fusible5.1"), 13);
+  near(volts(on("fusible-giros"), "fusible5.2"), 0, 0.05);
+
+  near(volts(on("destellador", left), "destellador.B", "destellador.E"), 13);
+  near(volts(on("destellador", left), "destellador.L"), 0, 0.05);
+
+  assert.equal(observe(on("lampara-giro", right)).fastBlink, true);
+  assert.equal(observe(on("lampara-giro", left)).fastBlink, false);
+  assert.ok(volts(on("lampara-giro", right), "giroTD.1", "giroTD.2") > 12);
+  assert.equal(observe(on("cable-giro", left)).fastBlink, true);
+  near(volts(on("cable-giro", left), "giroTI.1"), 0, 0.05);
+
+  assert.equal(observe(on("bocina", { horn: true })).horn, "suena apenas");
+  assert.ok(volts(on("bocina", { horn: true }), "botonBocina.BAT3", "botonBocina.HO") > 9);
+
+  const braking = observe(on("masa-trasera", { brakeRear: true }));
+  assert.notEqual(braking.stop, "apagada");
+  assert.equal(Object.values(braking.turns).includes("débil"), true);
+  assert.ok(volts(on("masa-trasera", { brakeRear: true }), "stop.G") > 3);
 });

@@ -18,6 +18,19 @@ export const partCosts: Record<PartId, { price: number; minutes: number }> = {
   neutro: { price: 35, minutes: 25 },
   testigo: { price: 5, minutes: 15 },
   motor: { price: 350, minutes: 30 },
+  fusible5: { price: 3, minutes: 2 },
+  frenoDel: { price: 20, minutes: 10 },
+  frenoTras: { price: 20, minutes: 15 },
+  stop: { price: 5, minutes: 10 },
+  destellador: { price: 45, minutes: 15 },
+  conmutador: { price: 80, minutes: 30 },
+  giroDI: { price: 4, minutes: 5 },
+  giroDD: { price: 4, minutes: 5 },
+  giroTI: { price: 4, minutes: 5 },
+  giroTD: { price: 4, minutes: 5 },
+  testigoGiro: { price: 5, minutes: 15 },
+  botonBocina: { price: 40, minutes: 20 },
+  bocina: { price: 60, minutes: 15 },
 };
 
 export type Item = { kind: "medir" | "desconectar" } | { kind: "pieza"; part: PartId } | { kind: "cable" };

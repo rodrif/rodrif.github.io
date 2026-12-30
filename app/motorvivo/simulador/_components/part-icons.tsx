@@ -8,7 +8,14 @@ export type IconState = {
   start: boolean;
   clutch: boolean;
   blown: boolean;
+  glow?: "apagada" | "débil" | "encendida";
+  flash?: boolean;
+  turn?: "izquierda" | "centro" | "derecha";
+  pressed?: boolean;
+  horn?: "callada" | "suena apenas" | "suena";
 };
+
+const GLOW_OPACITY = { apagada: 0.12, débil: 0.5, encendida: 1 } as const;
 
 const INK = "#0f172a";
 const LINE = "#334155";
@@ -37,6 +44,7 @@ export function PartIcon({ part, state }: { part: PartId; state: IconState }) {
       );
     case "fusible15":
     case "fusible10":
+    case "fusible5":
       return (
         <g aria-hidden>
           <rect x={14} y={0} width={12} height={5} fill="#94a3b8" stroke={LINE} />
@@ -103,6 +111,85 @@ export function PartIcon({ part, state }: { part: PartId; state: IconState }) {
           <rect x={24} y={20} width={14} height={9} rx={2} fill="#e2e8f0" stroke={LINE} />
           <circle cx={10} cy={18} r={4} fill={INK} />
           <line x1={10} y1={18} x2={tip.x} y2={tip.y} stroke={INK} strokeWidth={3} strokeLinecap="round" />
+        </g>
+      );
+    }
+    case "stop": {
+      const g = state.glow ?? "apagada";
+      return (
+        <g aria-hidden>
+          <rect x={2} y={4} width={36} height={28} rx={6} fill="#e2e8f0" stroke={LINE} strokeWidth={1.5} />
+          <circle cx={20} cy={18} r={12} fill="#dc2626" opacity={GLOW_OPACITY[g]} stroke="#7f1d1d" strokeWidth={1.2} />
+        </g>
+      );
+    }
+    case "giroDI":
+    case "giroDD":
+    case "giroTI":
+    case "giroTD": {
+      const g = state.glow ?? "apagada";
+      return (
+        <g aria-hidden>
+          <circle cx={20} cy={18} r={13} fill="#e2e8f0" stroke={LINE} strokeWidth={1.5} />
+          <circle cx={20} cy={18} r={10} fill="#f59e0b" opacity={GLOW_OPACITY[g]} stroke="#92400e" strokeWidth={1.2} />
+        </g>
+      );
+    }
+    case "testigoGiro": {
+      const g = state.glow ?? "apagada";
+      return (
+        <g aria-hidden>
+          <circle cx={20} cy={18} r={11} fill="#e2e8f0" stroke={LINE} strokeWidth={1.5} />
+          <circle cx={20} cy={18} r={7} fill="#22c55e" opacity={GLOW_OPACITY[g]} stroke="#14532d" strokeWidth={1} />
+        </g>
+      );
+    }
+    case "frenoDel":
+    case "frenoTras": {
+      const tip = state.pressed ? { x: 34, y: 26 } : { x: 34, y: 14 };
+      return (
+        <g aria-hidden>
+          <rect x={4} y={18} width={14} height={14} rx={2} fill="#e2e8f0" stroke={LINE} />
+          <circle cx={10} cy={25} r={3} fill={INK} />
+          <line x1={10} y1={25} x2={tip.x} y2={tip.y} stroke={INK} strokeWidth={3} strokeLinecap="round" />
+        </g>
+      );
+    }
+    case "destellador": {
+      const arm = state.flash ? 9 : 17;
+      return (
+        <g aria-hidden>
+          <rect x={6} y={4} width={28} height={28} rx={3} fill="#fde68a" stroke={LINE} strokeWidth={1.5} />
+          <path d="M11 9 L15 12 L11 15 L15 18 L11 21 L15 24 L11 27" fill="none" stroke={LINE} strokeWidth={1.2} />
+          <line x1={22} y1={arm} x2={30} y2={state.flash ? 9 : 17} stroke={INK} strokeWidth={2.5} strokeLinecap="round" />
+        </g>
+      );
+    }
+    case "conmutador": {
+      const angle = state.turn === "izquierda" ? -40 : state.turn === "derecha" ? 40 : 0;
+      const rad = (angle * Math.PI) / 180;
+      return (
+        <g aria-hidden>
+          <circle cx={20} cy={20} r={15} fill="#e2e8f0" stroke={LINE} strokeWidth={1.8} />
+          <line x1={20} y1={20} x2={20 + 11 * Math.sin(rad)} y2={20 - 11 * Math.cos(rad)} stroke={INK} strokeWidth={3} strokeLinecap="round" />
+          <circle cx={20} cy={20} r={2.5} fill={INK} />
+        </g>
+      );
+    }
+    case "botonBocina":
+      return (
+        <g aria-hidden>
+          <circle cx={20} cy={22} r={14} fill="#e2e8f0" stroke={LINE} strokeWidth={1.8} />
+          <circle cx={20} cy={state.pressed ? 19 : 15} r={9} fill={state.pressed ? "#7c2d12" : "#f97316"} stroke="#7c2d12" strokeWidth={1.5} />
+        </g>
+      );
+    case "bocina": {
+      const arcs = state.horn === "suena" ? 2 : state.horn === "suena apenas" ? 1 : 0;
+      return (
+        <g aria-hidden>
+          <path d="M6 12 L16 12 L28 4 L28 32 L16 24 L6 24 Z" fill="#cbd5e1" stroke={LINE} strokeWidth={1.5} strokeLinejoin="round" />
+          {arcs >= 1 && <path d="M32 12 Q35 18 32 24" fill="none" stroke="#0f172a" strokeWidth={2} strokeLinecap="round" />}
+          {arcs >= 2 && <path d="M35 9 Q39 18 35 27" fill="none" stroke="#0f172a" strokeWidth={2} strokeLinecap="round" />}
         </g>
       );
     }

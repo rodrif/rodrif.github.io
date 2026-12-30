@@ -233,5 +233,5 @@ Plan completo en [plan-simulador.md](plan-simulador.md).
 | Etapa | Estado |
 |-------|--------|
 | 1. Banco de pruebas: circuito de arranque | Terminado |
-| 2.1. Moto 3D, primer plano y factura | En revisión |
-| 2.2. Freno, giros y bocina | Pendiente |
+| 2.1. Moto 3D, primer plano y factura | Terminado |
+| 2.2. Freno, giros y bocina | En revisión |

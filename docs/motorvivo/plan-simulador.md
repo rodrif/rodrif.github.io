@@ -2,7 +2,7 @@
 
 Simulador de diagnóstico: llega una moto con una orden de trabajo, el alumno investiga con instrumentos, saca, desconecta y cambia piezas, repara y entrega. Referencia: [Electude Simulator](https://simulator.electude.com/sim/help/EN.html). Se toma la forma de trabajo; el diseño, los dibujos y los casos son propios.
 
-Estado: aprobado. Etapa 1 terminada. Entrega 2.1 en revisión.
+Estado: aprobado. Etapa 1 terminada. Etapa 2 en revisión.
 
 ## Decisiones
 
@@ -61,9 +61,12 @@ Modelo 3D candidato: [Mid Poly Motorcycle](https://sketchfab.com/3d-models/mid-p
 | Fusibles | Principal 15 A; secundarios 10 A y 5 A | 18-1 |
 | Testigo de punto muerto | 12 V – 3 W | 18-1 |
 | Circuito de arranque y colores | Diagrama tipo ES | 19-2 |
+| Freno 21/5 W, giros 16 W, testigos 3 W | | 18-1 |
+| Circuito de freno, giros y bocina, con colores | Diagrama tipo ES | 19-2 |
+| Prueba del relé de giros y de la bocina | | 18-15, 18-16 |
 | Orden de diagnóstico y pruebas del relé y del diodo | | 17-2, 17-12, 17-13 |
 
-Son de práctica, porque no figuran en lo leído: resistencias de la bobina del relé, del motor de arranque y de los contactos, y corriente de arranque.
+Son de práctica, porque no figuran en lo leído: resistencias de la bobina del relé, del motor de arranque y de los contactos, corriente de arranque y consumo de la bocina. También el parpadeo rápido con una lámpara menos y la unión de las masas de atrás en un solo cable.
 
 ## Riesgos
 

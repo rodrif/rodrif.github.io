@@ -1,16 +1,18 @@
 import { useRef } from "react";
-import { GROUND, connectors, parts, wires, type PartId } from "../circuit.ts";
-import { pointName, type BikeState } from "../bike.ts";
-import { BOARD, boxes } from "../board-layout.ts";
+import { GROUND, connectors, parts, wires, type PartId, type System } from "../circuit.ts";
+import { pointName, type BikeState, type observe } from "../bike.ts";
+
+type Observed = ReturnType<typeof observe>;
+import { boards, type BoardLayout } from "../board-layout.ts";
 import { PartIcon } from "./part-icons.tsx";
-import { METER_PORT, focusViewBox, type Positions, type Pt, wirePoints, wrap } from "./geometry.ts";
+import { focusViewBox, meterPort, type Positions, type Pt, wirePoints, wrap } from "./geometry.ts";
 
 export type Selection = { kind: "part"; id: PartId } | { kind: "wire"; id: string } | null;
 export type Color = "red" | "black";
 
 export type BoardProps = {
   bike: BikeState;
-  status: { relay: boolean; lamp: boolean; motor: "quieto" | "lento" | "gira" };
+  status: Observed;
   pos: Positions;
   probes: Record<Color, string | null>;
   tips: Record<Color, Pt | null>;
@@ -24,16 +26,31 @@ export type BoardProps = {
   onDragMove: (x: number, y: number) => void;
   onDragEnd: () => void;
   focus?: PartId | null;
+  system?: System;
 };
 
 const INK = "#0f172a";
+
+function iconGlow(part: PartId, status: Observed) {
+  if (part === "stop") return status.stop;
+  if (part === "testigoGiro") return status.turnLamp;
+  if (part === "giroDI" || part === "giroDD" || part === "giroTI" || part === "giroTD") return status.turns[part];
+  return undefined;
+}
+
+function pressedOf(part: PartId, bike: BikeState) {
+  if (part === "frenoDel") return bike.brakeFront;
+  if (part === "frenoTras") return bike.brakeRear;
+  if (part === "botonBocina") return bike.horn;
+  return undefined;
+}
 const LINE = "#334155";
 const ICON_W = 40;
 const ICON_H = 36;
 
 /* Nombre arriba y dibujo debajo cuando el conector está abajo; al revés cuando está arriba. */
-function boxArt(part: PartId) {
-  const box = boxes[part];
+function boxArt(part: PartId, layout: BoardLayout) {
+  const box = layout.boxes[part]!;
   const name = parts[part].name;
   if (part === "fusible15") {
     const lines = wrap(name, 9);
@@ -62,6 +79,8 @@ function boxArt(part: PartId) {
 }
 
 export function Board(p: BoardProps) {
+  const L = boards[p.system ?? "arranque"];
+  const METER_PORT = meterPort(L);
   const svgRef = useRef<SVGSVGElement>(null);
   const toBoard = (clientX: number, clientY: number): Pt => {
     const svg = svgRef.current;
@@ -79,7 +98,7 @@ export function Board(p: BoardProps) {
   return (
     <svg
       ref={svgRef}
-      viewBox={p.focus ? focusViewBox(p.focus, p.pos) : `0 0 ${BOARD.width} ${BOARD.height}`}
+      viewBox={p.focus ? focusViewBox(p.focus, p.pos, 40, L) : `0 0 ${L.width} ${L.height}`}
       role="group"
       aria-label="Tablero del circuito de arranque"
       className={p.focus ? "block h-auto max-h-[420px] w-full select-none" : "block h-auto w-full min-w-[900px] select-none md:min-w-0"}
@@ -90,25 +109,25 @@ export function Board(p: BoardProps) {
       onPointerUp={() => p.onDragEnd()}
       onPointerLeave={() => p.onDragEnd()}
     >
-      <rect x={0} y={0} width={BOARD.width} height={BOARD.height} rx={18} fill="#f8fafc" />
+      <rect x={0} y={0} width={L.width} height={L.height} rx={18} fill="#f8fafc" />
 
       {/* Uniones internas del relé: van por debajo de su carcasa. */}
       {wires
-        .filter((w) => w.internal)
+        .filter((w) => w.internal && L.paths[w.id])
         .map((w) => (
-          <Wire key={w.id} id={w.id} pos={p.pos} selected={p.selection?.kind === "wire" && p.selection.id === w.id} onSelect={p.onSelectWire} />
+          <Wire key={w.id} id={w.id} pos={p.pos} layout={L} selected={p.selection?.kind === "wire" && p.selection.id === w.id} onSelect={p.onSelectWire} />
         ))}
 
-      {(Object.keys(boxes) as PartId[]).map((part) => {
-        const box = boxes[part];
+      {(Object.keys(L.boxes) as PartId[]).map((part) => {
+        const box = L.boxes[part]!;
         const selected = p.selection?.kind === "part" && p.selection.id === part;
-        const art = boxArt(part);
+        const art = boxArt(part, L);
         const lamp = part === "testigo" && p.status.lamp;
         return (
           <g key={part} role="button" tabIndex={0} aria-label={parts[part].name} onClick={() => p.onSelectPart(part)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && p.onSelectPart(part)} style={{ cursor: "pointer" }}>
             <rect x={box.x} y={box.y} width={box.w} height={box.h} rx={8} fill={lamp ? "#fefce8" : "#ffffff"} stroke={selected ? "#2563eb" : LINE} strokeWidth={selected ? 4 : 2} />
             <g transform={`translate(${art.icon.x}, ${art.icon.y}) scale(${art.icon.scale})`}>
-              <PartIcon part={part} state={{ relay: p.status.relay, lamp: p.status.lamp, motor: p.status.motor, key: p.bike.key, start: p.bike.start, clutch: p.bike.clutch, blown: p.bike.blown.includes(part) }} />
+              <PartIcon part={part} state={{ relay: p.status.relay, lamp: p.status.lamp, motor: p.status.motor, key: p.bike.key, start: p.bike.start, clutch: p.bike.clutch, blown: p.bike.blown.includes(part), glow: iconGlow(part, p.status), flash: p.bike.flash, turn: p.bike.turn, pressed: pressedOf(part, p.bike), horn: p.status.horn }} />
             </g>
             {art.labels.map((label, i) => (
               <text key={i} x={label.x} y={label.y} textAnchor={label.anchor} fontSize={14} fontWeight={700} fill={INK}>
@@ -119,15 +138,16 @@ export function Board(p: BoardProps) {
         );
       })}
 
-      <line x1={40} y1={BOARD.chassisY} x2={1160} y2={BOARD.chassisY} stroke="#475569" strokeWidth={8} strokeLinecap="round" />
-      <text x={40} y={BOARD.chassisY + 28} fontSize={15} fontWeight={700} fill={INK}>
+      <line x1={40} y1={L.chassisY} x2={L.width - 40} y2={L.chassisY} stroke="#475569" strokeWidth={8} strokeLinecap="round" />
+      <text x={40} y={L.chassisY + 28} fontSize={15} fontWeight={700} fill={INK}>
         Masa (chasis)
       </text>
-      <line x1={630} y1={boxes.motor.y + boxes.motor.h} x2={630} y2={BOARD.chassisY} stroke="#475569" strokeWidth={5} />
-      <line x1={1080} y1={boxes.neutro.y + boxes.neutro.h} x2={1080} y2={BOARD.chassisY} stroke="#475569" strokeWidth={5} />
+      {L.boxes.motor && <line x1={630} y1={L.boxes.motor.y + L.boxes.motor.h} x2={630} y2={L.chassisY} stroke="#475569" strokeWidth={5} />}
+      {L.boxes.neutro && <line x1={1080} y1={L.boxes.neutro.y + L.boxes.neutro.h} x2={1080} y2={L.chassisY} stroke="#475569" strokeWidth={5} />}
 
       {connectors.map((c) => {
-        const box = boxes[c.part];
+        const box = L.boxes[c.part];
+        if (!box) return null;
         const top = box.side === "top";
         const edge = top ? box.y : box.y + box.h;
         const loomY = p.pos[`${c.part}.${c.pins[0]}~`].y;
@@ -152,10 +172,33 @@ export function Board(p: BoardProps) {
         );
       })}
 
+      {p.system === "luces" && <circle cx={685} cy={412} r={6} fill={INK} />}
+
+      {connectors.map((c) => {
+        const box = L.boxes[c.part];
+        if (!box) return null;
+        return c.pins.map((pin) => {
+          const node = `${c.part}.${pin}`;
+          const used = wires.some((w) => L.paths[w.id] && (w.from.replace("*", "") === node || w.to.replace("*", "") === node));
+          if (used) return null;
+          const loom = p.pos[`${c.part}.${pin}~`];
+          const up = box.side === "top";
+          const end = { x: loom.x, y: loom.y + (up ? -20 : 20) };
+          return (
+            <g key={`stub-${node}`}>
+              <line x1={loom.x} y1={loom.y} x2={end.x} y2={end.y} stroke={LINE} strokeWidth={3} strokeLinecap="round" />
+              <text x={end.x} y={up ? end.y - 6 : end.y + 16} textAnchor="middle" fontSize={12} fill={INK}>
+                a otro circuito
+              </text>
+            </g>
+          );
+        });
+      })}
+
       {wires
-        .filter((w) => !w.internal)
+        .filter((w) => !w.internal && L.paths[w.id])
         .map((w) => (
-          <Wire key={w.id} id={w.id} pos={p.pos} selected={p.selection?.kind === "wire" && p.selection.id === w.id} onSelect={p.onSelectWire} />
+          <Wire key={w.id} id={w.id} pos={p.pos} layout={L} selected={p.selection?.kind === "wire" && p.selection.id === w.id} onSelect={p.onSelectWire} />
         ))}
 
       {pinPoints.map((point) => (
@@ -167,7 +210,7 @@ export function Board(p: BoardProps) {
       {p.focus &&
         Object.keys(parts[p.focus].pins).map((pin, i) => {
           const loom = p.pos[`${p.focus}.${pin}~`];
-          const y = loom.y + (boxes[p.focus!].side === "top" ? -16 : 16);
+          const y = loom.y + (L.boxes[p.focus!]!.side === "top" ? -16 : 16);
           return (
             <g key={`numero-${pin}`} pointerEvents="none">
               <circle cx={loom.x + 15} cy={y} r={9} fill="#0f172a" stroke="#ffffff" strokeWidth={2} />
@@ -258,10 +301,10 @@ function Pin({ point, at, active, onPin, onHover }: { point: string; at: Pt; act
   );
 }
 
-function Wire({ id, pos, selected, onSelect }: { id: string; pos: Positions; selected: boolean; onSelect: (id: string) => void }) {
+function Wire({ id, pos, layout, selected, onSelect }: { id: string; pos: Positions; layout: BoardLayout; selected: boolean; onSelect: (id: string) => void }) {
   const wire = wires.find((w) => w.id === id);
   if (!wire) return null;
-  const pts = wirePoints(id, pos);
+  const pts = wirePoints(id, pos, layout);
   const d = pts.map((q) => `${q.x},${q.y}`).join(" ");
   const width = wire.heavy ? 10 : 6;
   const [base, stripe] = wire.colors;

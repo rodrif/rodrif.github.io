@@ -1,19 +1,20 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { saveLessonProgress, useProgress } from "../../_components/progress";
 import { useReducedMotion } from "../../_components/use-reduced-motion";
 import { applyFuses, delivers, measure, newBike, observe, pointName, repairWire, replacePart, type BikeState, type Mode } from "../bike.ts";
 import { cases } from "../cases.ts";
-import { connectors, faults, GROUND, parts, wires, type PartId } from "../circuit.ts";
+import { connectors, faults, GROUND, parts, wires, type PartId, type System } from "../circuit.ts";
+import { boards } from "../board-layout.ts";
 import { costNote, invoice, type Item } from "../costs.ts";
 import { modelCredit, spots } from "../bike-view.ts";
 import { Board, type Color, type Selection } from "./board.tsx";
 import { nearestPoint, pointPositions, type Pt } from "./geometry.ts";
 import { Toolbar, displayFor } from "./meter.tsx";
-import { ControlRow, DeliveryPanel, InvoicePanel, LogPanel, SelectionPanel, StatusStrip } from "./panels.tsx";
+import { ControlRow, DeliveryPanel, InvoicePanel, LightsRow, LightsStatus, LogPanel, SelectionPanel, StatusStrip } from "./panels.tsx";
 
 const BikeScene = dynamic(() => import("./bike-scene.tsx"), { ssr: false, loading: () => <p className="flex h-full items-center justify-center text-sm text-slate-600">Cargando la moto…</p> });
 
@@ -98,16 +99,66 @@ export function Simulator() {
   const [delivery, setDelivery] = useState<"idle" | "refused" | "done">("idle");
   const [drag, setDrag] = useState<Drag | null>(null);
   const [view, setView] = useState<View>("moto");
+  const [system, setSystem] = useState<System>("arranque");
+  const layout = boards[system];
   const [seeInside, setSeeInside] = useState(true);
   const [resetKey, setResetKey] = useState(0);
   const best = useSyncExternalStore(subscribeBest, readBestSnapshot, () => EMPTY_BEST);
 
-  const pos = useMemo(() => pointPositions(bike.unplugged), [bike.unplugged]);
+  const pos = useMemo(() => pointPositions(bike.unplugged, layout), [bike.unplugged, layout]);
+  const stable = useMemo(() => observe({ ...bike, flash: true }), [bike]);
+  const [soundOn, setSoundOn] = useState(false);
+  const audioRef = useRef<{ ctx: AudioContext; gain: GainNode } | null>(null);
+  const toggleSound = () => {
+    const current = audioRef.current;
+    if (soundOn) {
+      current?.ctx.close();
+      audioRef.current = null;
+    } else if (!current) {
+      const ctx = new AudioContext();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = 420;
+      gain.gain.value = 0;
+      osc.connect(gain).connect(ctx.destination);
+      osc.start();
+      audioRef.current = { ctx, gain };
+    }
+    setSoundOn((v) => !v);
+  };
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const level = !bike.horn ? 0 : stable.horn === "suena" ? 0.08 : stable.horn === "suena apenas" ? 0.012 : 0;
+    audio.gain.gain.value = soundOn ? level : 0;
+  }, [soundOn, bike.horn, stable.horn]);
+  useEffect(() => {
+    return () => {
+      audioRef.current?.ctx.close();
+      audioRef.current = null;
+    };
+  }, []);
+  const bikeRef = useRef(bike);
+  useEffect(() => {
+    bikeRef.current = bike;
+  });
+  /* El parpadeo solo alterna `flash`: no toca entrega, avisos, registro ni factura. */
+  useEffect(() => {
+    if (reduced || !bike.key || bike.turn === "centro") return;
+    const id = window.setInterval(() => {
+      const b = bikeRef.current;
+      const next = applyFuses({ ...b, flash: !b.flash });
+      if (next.blown.length > b.blown.length) setNotice("Se quemó un fusible.");
+      bikeRef.current = next;
+      setBike(next);
+    }, stable.fastBlink ? 176 : 353);
+    return () => window.clearInterval(id);
+  }, [reduced, bike.key, bike.turn, stable.fastBlink]);
   const status = useMemo(() => observe(bike), [bike]);
   const reading = useMemo(() => (probes.red && probes.black ? measure(bike, mode, probes.red, probes.black) : null), [bike, mode, probes]);
   const shown = displayFor(reading, mode);
   const bill = useMemo(() => invoice(items), [items]);
-  const sceneStatus = useMemo(() => ({ ...status, key: bike.key, start: bike.start, clutch: bike.clutch, neutral: bike.neutral, blown: bike.blown }), [status, bike]);
+  const sceneStatus = useMemo(() => ({ ...status, key: bike.key, start: bike.start, clutch: bike.clutch, neutral: bike.neutral, blown: bike.blown, flash: bike.flash, turn: bike.turn, brakeFront: bike.brakeFront, brakeRear: bike.brakeRear }), [status, bike]);
   const selectedPart = selection?.kind === "part" ? selection.id : null;
 
   useEffect(() => {
@@ -149,8 +200,23 @@ export function Simulator() {
   const pick = (id: string) => {
     const c = cases.find((x) => x.id === id) ?? cases[0];
     setCaseId(c.id);
+    setSystem(c.system);
     resetAll(c);
   };
+
+  /* Los controles momentáneos del sistema que se deja se sueltan; la llave se conserva. */
+  const switchSystem = (next: System) => {
+    if (next === system) return;
+    const released: Partial<BikeState> = system === "arranque" ? { start: false } : { horn: false, brakeFront: false, brakeRear: false };
+    setSystem(next);
+    if (selection?.kind === "part" && !boards[next].boxes[selection.id]) setSelection(null);
+    if (selection?.kind === "wire" && !boards[next].paths[selection.id]) setSelection(null);
+    update({ ...bike, ...released });
+  };
+  const toggleFront = () => update({ ...bike, brakeFront: !bike.brakeFront });
+  const toggleRear = () => update({ ...bike, brakeRear: !bike.brakeRear });
+  const setTurn = (turn: BikeState["turn"]) => update({ ...bike, turn, flash: true });
+  const toggleHorn = () => update({ ...bike, horn: !bike.horn });
 
   const pickRandom = () => {
     const others = cases.filter((c) => c.id !== caseId);
@@ -167,7 +233,7 @@ export function Simulator() {
     setDelivery("idle");
   };
 
-  const toggleKey = () => update({ ...bike, key: !bike.key });
+  const toggleKey = () => update({ ...bike, key: !bike.key, flash: true });
   const toggleStart = () => update({ ...bike, start: !bike.start });
   const toggleClutch = () => update({ ...bike, clutch: !bike.clutch });
   const toggleNeutral = () => update({ ...bike, neutral: !bike.neutral });
@@ -210,7 +276,7 @@ export function Simulator() {
         setPlacements((p) => [...p, key]);
         setItems((i) => [...i, { kind: "medir" }]);
       }
-      const value = displayFor(measure(bike, mode, next.red, next.black), mode).main;
+      const value = displayFor(measure({ ...bike, flash: true }, mode, next.red, next.black), mode).main;
       setLog((l) => [...l, `Medí entre ${pointName(next.red!)} y ${pointName(next.black!)}: ${value}`]);
     }
   };
@@ -251,6 +317,7 @@ export function Simulator() {
   const readout = hover ? pointName(hover) : (shown.hint ?? (armed ? ARMED_HINT[armed] : (readoutHint ?? namesLine ?? IDLE_HINT)));
 
   const boardProps = {
+    system,
     bike,
     status,
     pos,
@@ -281,13 +348,24 @@ export function Simulator() {
           Casos
         </h2>
         <div className="flex flex-wrap gap-2">
-          {cases.map((c) => (
-            <Button key={c.id} variant={c.id === caseId ? "default" : "outline"} aria-pressed={c.id === caseId} onClick={() => pick(c.id)} className="h-auto min-h-10 py-2">
-              Caso {c.id}
-              {solved(c.id) && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-900">Resuelto</span>}
-              {best[c.id] !== undefined && <span className="ml-2 text-xs font-semibold">Mejor: {best[c.id]} créditos</span>}
-            </Button>
-          ))}
+        </div>
+        {(["arranque", "luces"] as System[]).map((sys) => (
+          <div key={sys} className="space-y-2">
+            <p className="text-sm font-semibold text-slate-700">{sys === "arranque" ? "Arranque (1–8)" : "Luces y bocina (9–16)"}</p>
+            <div className="flex flex-wrap gap-2">
+              {cases
+                .filter((c) => c.system === sys)
+                .map((c) => (
+                  <Button key={c.id} variant={c.id === caseId ? "default" : "outline"} aria-pressed={c.id === caseId} onClick={() => pick(c.id)} className="h-auto min-h-10 py-2">
+                    Caso {c.id}
+                    {solved(c.id) && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-900">Resuelto</span>}
+                    {best[c.id] !== undefined && <span className="ml-2 text-xs font-semibold">Mejor: {best[c.id]} créditos</span>}
+                  </Button>
+                ))}
+            </div>
+          </div>
+        ))}
+        <div>
           <Button variant="outline" onClick={pickRandom} className="h-auto min-h-10 py-2">
             Caso al azar
           </Button>
@@ -302,9 +380,25 @@ export function Simulator() {
         <Toolbar mode={mode} onMode={setMode} armed={armed} onArm={arm} onRetire={retire} reading={reading} readout={readout} />
       </div>
       <div className="z-20 bg-slate-50 pb-2 md:sticky md:top-[108px]">
-        <ControlRow bike={bike} onKey={toggleKey} onStart={toggleStart} onClutch={toggleClutch} onNeutral={toggleNeutral} />
+        {system === "arranque" ? (
+          <ControlRow bike={bike} onKey={toggleKey} onStart={toggleStart} onClutch={toggleClutch} onNeutral={toggleNeutral} />
+        ) : (
+          <LightsRow bike={bike} onKey={toggleKey} onBrakeFront={toggleFront} onBrakeRear={toggleRear} onTurn={setTurn} onHorn={toggleHorn} />
+        )}
       </div>
 
+      <div role="tablist" aria-label="Sistema" className="flex gap-2">
+        {(["arranque", "luces"] as System[]).map((sys) => (
+          <Button key={sys} role="tab" aria-selected={system === sys} variant={system === sys ? "default" : "outline"} onClick={() => switchSystem(sys)} className="h-10">
+            {sys === "arranque" ? "Arranque" : "Luces y bocina"}
+          </Button>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" aria-pressed={soundOn} onClick={toggleSound} className="h-10 bg-white">
+          Sonido: {soundOn ? "encendido" : "apagado"}
+        </Button>
+      </div>
       <div role="tablist" aria-label="Vista" className="flex gap-2">
         {(["moto", "circuito"] as View[]).map((v) => (
           <Button key={v} role="tab" aria-selected={view === v} variant={view === v ? "default" : "outline"} onClick={() => setView(v)} className="h-10">
@@ -318,6 +412,7 @@ export function Simulator() {
           <div className="min-w-0 space-y-3">
             <div className="relative h-[460px] overflow-hidden rounded-xl bg-slate-100 ring-1 ring-slate-200">
               <BikeScene
+                system={system}
                 selected={selectedPart}
                 hovered={hoverPart}
                 seeInside={seeInside}
@@ -380,7 +475,7 @@ export function Simulator() {
           </section>
 
           <ul aria-label="Piezas" className="grid content-start gap-2 sm:grid-cols-2">
-            {PART_IDS.map((id) => (
+            {PART_IDS.filter((id) => layout.boxes[id]).map((id) => (
               <li key={id}>
                 <Button variant="outline" aria-pressed={selectedPart === id} onClick={() => selectPart(id)} className="h-auto w-full flex-col items-start gap-0 whitespace-normal py-2 text-left">
                   <span className="font-semibold">{parts[id].name}</span>
@@ -396,7 +491,11 @@ export function Simulator() {
         </section>
       )}
 
-      <StatusStrip status={status} notice={notice} />
+      {system === "arranque" ? (
+        <StatusStrip status={status} notice={notice} />
+      ) : (
+        <LightsStatus stable={{ stop: stable.stop, turns: stable.turns, horn: stable.horn, fastBlink: stable.fastBlink, turn: bike.turn }} notice={notice} />
+      )}
 
       <div className="grid gap-6 md:grid-cols-2">
         <SelectionPanel bike={bike} selection={selection} feedback={feedback} onUnplug={unplug} onPlug={plug} onReplace={replace} onRepairWire={repair} />

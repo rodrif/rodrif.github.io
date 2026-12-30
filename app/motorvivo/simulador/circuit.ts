@@ -1,5 +1,8 @@
-/* Circuito de arranque de una 150 genérica con arranque eléctrico. Los valores sin manual son de práctica. */
-export type PartId = "bateria" | "rele" | "fusible15" | "llave" | "fusible10" | "boton" | "embrague" | "diodo" | "neutro" | "testigo" | "motor";
+/* Circuitos de arranque, freno, giros y bocina de una 150 genérica con arranque eléctrico. Los valores sin manual son de práctica. */
+export type PartId = "bateria" | "rele" | "fusible15" | "llave" | "fusible10" | "boton" | "embrague" | "diodo" | "neutro" | "testigo" | "motor"
+  | "fusible5" | "frenoDel" | "frenoTras" | "stop" | "destellador" | "conmutador" | "giroDI" | "giroDD" | "giroTI" | "giroTD" | "testigoGiro" | "botonBocina" | "bocina";
+
+export type System = "arranque" | "luces";
 
 export const parts: Record<PartId, { name: string; pins: Record<string, string>; note: string }> = {
   bateria: { name: "Batería", pins: { "+": "Positivo", "-": "Negativo" }, note: "12 V – 6 Ah" },
@@ -13,9 +16,24 @@ export const parts: Record<PartId, { name: string; pins: Record<string, string>;
   neutro: { name: "Interruptor de punto muerto", pins: { 1: "Verde claro/Rojo" }, note: "Une el cable a masa en punto muerto" },
   testigo: { name: "Testigo de punto muerto", pins: { 1: "Negro", 2: "Verde claro/Rojo" }, note: "12 V – 3 W" },
   motor: { name: "Motor de arranque", pins: { "+": "Cable de potencia" }, note: "Su carcasa es la masa" },
+  fusible5: { name: "Fusible de giros", pins: { 1: "Rojo/Negro", 2: "Negro/Azul" }, note: "5 A" },
+  frenoDel: { name: "Interruptor del freno delantero", pins: { 1: "Negro", 2: "Verde/Amarillo" }, note: "Cierra al apretar la maneta" },
+  frenoTras: { name: "Interruptor del freno trasero", pins: { 1: "Negro", 2: "Verde/Amarillo" }, note: "Cierra al pisar el pedal" },
+  stop: { name: "Lámpara de freno", pins: { F: "Verde/Amarillo", G: "Verde" }, note: "12 V – 21 W. La posición (5 W) la alimenta el alternador y acá no se usa" },
+  destellador: { name: "Relé de giros", pins: { B: "Negro/Azul", L: "Gris", E: "Verde" }, note: "Conecta y corta la salida gris" },
+  conmutador: { name: "Mando de giros", pins: { I: "Naranja", C: "Gris", D: "Celeste" }, note: "Une el gris con el lado elegido" },
+  giroDI: { name: "Giro delantero izquierdo", pins: { 1: "Naranja", 2: "Verde" }, note: "12 V – 16 W" },
+  giroDD: { name: "Giro delantero derecho", pins: { 1: "Celeste", 2: "Verde" }, note: "12 V – 16 W" },
+  giroTI: { name: "Giro trasero izquierdo", pins: { 1: "Naranja", 2: "Verde" }, note: "12 V – 16 W" },
+  giroTD: { name: "Giro trasero derecho", pins: { 1: "Celeste", 2: "Verde" }, note: "12 V – 16 W" },
+  testigoGiro: { name: "Testigo de giros", pins: { 1: "Naranja", 2: "Celeste" }, note: "12 V – 3 W. Cierra su circuito por las lámparas del otro lado" },
+  botonBocina: { name: "Botón de bocina", pins: { BAT3: "Negro", HO: "Verde claro" }, note: "Une los dos cables al pulsar" },
+  bocina: { name: "Bocina", pins: { 1: "Negro", 2: "Negro/Verde" }, note: "Suena con tensión de batería entre sus terminales" },
 };
 
 export const GROUND = "masa";
+/* Unión de las masas de atrás dentro del cableado. */
+export const REAR_SPLICE = "empalme";
 
 /* Cada conector se suelta entero: sus pines quedan separados del cableado. */
 export const connectors: { id: string; part: PartId; name: string; pins: string[] }[] = [
@@ -33,6 +51,19 @@ export const connectors: { id: string; part: PartId; name: string; pins: string[
   { id: "neutro", part: "neutro", name: "Conector de punto muerto", pins: ["1"] },
   { id: "testigo", part: "testigo", name: "Conector del testigo", pins: ["1", "2"] },
   { id: "motor", part: "motor", name: "Terminal del motor de arranque", pins: ["+"] },
+  { id: "fusible5", part: "fusible5", name: "Fusible de 5 A", pins: ["1", "2"] },
+  { id: "frenoDel", part: "frenoDel", name: "Conector del freno delantero", pins: ["1", "2"] },
+  { id: "frenoTras", part: "frenoTras", name: "Conector del freno trasero", pins: ["1", "2"] },
+  { id: "stop", part: "stop", name: "Conector de la lámpara de freno", pins: ["F", "G"] },
+  { id: "destellador", part: "destellador", name: "Conector negro de 3 vías", pins: ["B", "L", "E"] },
+  { id: "conmutador", part: "conmutador", name: "Conector del mando de giros", pins: ["I", "C", "D"] },
+  { id: "giroDI", part: "giroDI", name: "Conector del giro", pins: ["1", "2"] },
+  { id: "giroDD", part: "giroDD", name: "Conector del giro", pins: ["1", "2"] },
+  { id: "giroTI", part: "giroTI", name: "Conector del giro", pins: ["1", "2"] },
+  { id: "giroTD", part: "giroTD", name: "Conector del giro", pins: ["1", "2"] },
+  { id: "testigoGiro", part: "testigoGiro", name: "Conector del testigo de giros", pins: ["1", "2"] },
+  { id: "botonBocina", part: "botonBocina", name: "Conector del botón de bocina", pins: ["BAT3", "HO"] },
+  { id: "bocina", part: "bocina", name: "Terminales de la bocina", pins: ["1", "2"] },
 ];
 
 /* `colors`: color base y, si tiene, el de la raya. */
@@ -52,9 +83,33 @@ export const wires: { id: string; from: string; to: string; name: string; colors
   { id: "verde-claro-diodo", from: "diodo.K", to: "neutro.1", name: "Verde claro/Rojo (del diodo)", colors: ["#84cc16", "#dc2626"] },
   { id: "verde-claro-testigo", from: "testigo.2", to: "neutro.1", name: "Verde claro/Rojo (del testigo)", colors: ["#84cc16", "#dc2626"] },
   { id: "verde", from: "embrague.2", to: GROUND, name: "Verde", colors: ["#15803d"] },
+  { id: "rojo-negro-5", from: "llave.BAT2", to: "fusible5.1", name: "Rojo/Negro (al fusible de giros)", colors: ["#dc2626", "#111827"] },
+  { id: "negro-freno-del", from: "fusible10.2", to: "frenoDel.1", name: "Negro (al freno delantero)", colors: ["#111827"] },
+  { id: "negro-freno-tras", from: "fusible10.2", to: "frenoTras.1", name: "Negro (al freno trasero)", colors: ["#111827"] },
+  { id: "negro-bocina", from: "fusible10.2", to: "botonBocina.BAT3", name: "Negro (al botón de bocina)", colors: ["#111827"] },
+  { id: "freno-del", from: "frenoDel.2", to: "stop.F", name: "Verde/Amarillo (del freno delantero)", colors: ["#15803d", "#facc15"] },
+  { id: "freno-tras", from: "frenoTras.2", to: "stop.F", name: "Verde/Amarillo (del freno trasero)", colors: ["#15803d", "#facc15"] },
+  { id: "negro-azul", from: "fusible5.2", to: "destellador.B", name: "Negro/Azul", colors: ["#111827", "#3b82f6"] },
+  { id: "gris", from: "destellador.L", to: "conmutador.C", name: "Gris", colors: ["#9ca3af"] },
+  { id: "verde-destellador", from: "destellador.E", to: GROUND, name: "Verde (del relé de giros)", colors: ["#15803d"] },
+  { id: "naranja-del", from: "conmutador.I", to: "giroDI.1", name: "Naranja (al giro delantero)", colors: ["#f97316"] },
+  { id: "naranja-tras", from: "conmutador.I", to: "giroTI.1", name: "Naranja (al giro trasero)", colors: ["#f97316"] },
+  { id: "naranja-testigo", from: "conmutador.I", to: "testigoGiro.1", name: "Naranja (al testigo)", colors: ["#f97316"] },
+  { id: "celeste-del", from: "conmutador.D", to: "giroDD.1", name: "Celeste (al giro delantero)", colors: ["#7dd3fc"] },
+  { id: "celeste-tras", from: "conmutador.D", to: "giroTD.1", name: "Celeste (al giro trasero)", colors: ["#7dd3fc"] },
+  { id: "celeste-testigo", from: "conmutador.D", to: "testigoGiro.2", name: "Celeste (al testigo)", colors: ["#7dd3fc"] },
+  { id: "verde-giro-di", from: "giroDI.2", to: GROUND, name: "Verde (del giro delantero izquierdo)", colors: ["#15803d"] },
+  { id: "verde-giro-dd", from: "giroDD.2", to: GROUND, name: "Verde (del giro delantero derecho)", colors: ["#15803d"] },
+  { id: "verde-stop", from: "stop.G", to: REAR_SPLICE, name: "Verde (de la lámpara de freno)", colors: ["#15803d"] },
+  { id: "verde-giro-ti", from: "giroTI.2", to: REAR_SPLICE, name: "Verde (del giro trasero izquierdo)", colors: ["#15803d"] },
+  { id: "verde-giro-td", from: "giroTD.2", to: REAR_SPLICE, name: "Verde (del giro trasero derecho)", colors: ["#15803d"] },
+  { id: "verde-trasero", from: REAR_SPLICE, to: GROUND, name: "Verde (masa común de atrás)", colors: ["#15803d"] },
+  { id: "verde-claro-bocina", from: "botonBocina.HO", to: "bocina.1", name: "Verde claro (a la bocina)", colors: ["#84cc16"] },
+  { id: "negro-verde", from: "bocina.2", to: GROUND, name: "Negro/Verde", colors: ["#111827", "#22c55e"] },
 ];
 
-export type FaultId = "fusible" | "bateria" | "contacto" | "escobillas" | "boton" | "verde-rojo" | "masa" | "corto";
+export type FaultId = "fusible" | "bateria" | "contacto" | "escobillas" | "boton" | "verde-rojo" | "masa" | "corto"
+  | "freno-delantero" | "filamento" | "fusible-giros" | "destellador" | "masa-trasera" | "bocina" | "lampara-giro" | "cable-giro";
 
 /* `fix`: pieza o cable que hay que cambiar o reparar. */
 export const faults: Record<FaultId, { fix: { part: PartId } | { wire: string }; explanation: string }> = {
@@ -66,4 +121,12 @@ export const faults: Record<FaultId, { fix: { part: PartId } | { wire: string };
   "verde-rojo": { fix: { wire: "verde-rojo-diodo" }, explanation: "El cable Verde/Rojo al diodo estaba cortado: con punto muerto la bobina no tenía masa, aunque sí con el embrague apretado." },
   masa: { fix: { wire: "negativo" }, explanation: "El cable de masa tenía demasiada resistencia y se quedaba con la tensión que necesitaba el motor." },
   corto: { fix: { wire: "amarillo-rojo" }, explanation: "El cable Amarillo/Rojo tocaba el chasis: al pulsar el arranque se quemaba el fusible de 10 A." },
+  "freno-delantero": { fix: { part: "frenoDel" }, explanation: "El interruptor de la maneta no cerraba. Con el pedal la luz encendía, así que lámpara, masa y alimentación estaban bien." },
+  filamento: { fix: { part: "stop" }, explanation: "El filamento de freno estaba cortado: llegaban tensión y masa a la lámpara, pero no encendía." },
+  "fusible-giros": { fix: { part: "fusible5" }, explanation: "El fusible de 5 A estaba cortado y el relé de giros no recibía alimentación." },
+  destellador: { fix: { part: "destellador" }, explanation: "El relé de giros tenía alimentación y masa, pero nunca entregaba tensión por el cable gris." },
+  "masa-trasera": { fix: { wire: "verde-trasero" }, explanation: "La masa común de atrás estaba cortada: la corriente volvía a través de las otras lámparas y encendían varias a media luz." },
+  bocina: { fix: { part: "botonBocina" }, explanation: "El contacto sulfatado del botón se quedaba con casi toda la tensión y a la bocina le llegaba muy poca." },
+  "lampara-giro": { fix: { part: "giroTD" }, explanation: "La lámpara del giro trasero derecho estaba quemada: le llegaba tensión y tenía masa." },
+  "cable-giro": { fix: { wire: "naranja-tras" }, explanation: "El cable naranja al giro trasero estaba cortado: la lámpara estaba sana, pero no recibía tensión." },
 };

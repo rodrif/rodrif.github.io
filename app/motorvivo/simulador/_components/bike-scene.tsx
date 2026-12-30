@@ -5,12 +5,15 @@ import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import type { PartId } from "../circuit.ts";
+import type { PartId, System } from "../circuit.ts";
+import { boards } from "../board-layout.ts";
+import type { BikeState } from "../bike.ts";
 import { spots } from "../bike-view.ts";
 
-export type SceneStatus = { relay: boolean; lamp: boolean; motor: "quieto" | "lento" | "gira"; key: boolean; start: boolean; clutch: boolean; neutral: boolean; blown: PartId[] };
+export type SceneStatus = { relay: boolean; lamp: boolean; motor: "quieto" | "lento" | "gira"; key: boolean; start: boolean; clutch: boolean; neutral: boolean; blown: PartId[]; stop?: "apagada" | "débil" | "encendida"; turns?: Partial<Record<PartId, "apagada" | "débil" | "encendida">>; turnLamp?: "apagada" | "débil" | "encendida"; horn?: string; flash?: boolean; turn?: BikeState["turn"]; brakeFront?: boolean; brakeRear?: boolean };
 
 type Props = {
+  system: System;
   selected: PartId | null;
   hovered: PartId | null;
   seeInside: boolean;
@@ -45,7 +48,7 @@ function cyl(r: number, h: number, color: string) {
   return new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 16), new THREE.MeshStandardMaterial({ color, roughness: 0.5 }));
 }
 
-const PART_SCALE: Partial<Record<PartId, number>> = { fusible15: 1.6, fusible10: 1.6, llave: 1.2, boton: 1.5, embrague: 1.7, diodo: 1.9, neutro: 1.4, testigo: 1.6 };
+const PART_SCALE: Partial<Record<PartId, number>> = { fusible15: 1.6, fusible10: 1.6, llave: 1.2, boton: 1.5, embrague: 1.7, diodo: 1.9, neutro: 1.4, testigo: 1.6, fusible5: 1.6, testigoGiro: 1.6, conmutador: 1.3, botonBocina: 1.1, frenoTras: 1.4, bocina: 1.9 };
 
 /* Si varias zonas se superponen en pantalla, gana la pieza cuyo centro está más cerca del cursor. */
 function pickPart(e: ThreeEvent<MouseEvent | PointerEvent>): PartId {
@@ -58,7 +61,34 @@ function pickPart(e: ThreeEvent<MouseEvent | PointerEvent>): PartId {
   return hits.reduce((best, o) => (offset(o) < offset(best) ? o : best)).userData.part as PartId;
 }
 
+/* Óptica redondeada de los giros. */
+function bulb(color: string) {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0, roughness: 0.3 }));
+  mesh.scale.set(0.03, 0.024, 0.026);
+  mesh.userData.lens = true;
+  return mesh;
+}
+
+/* Resplandor alrededor de una lámpara encendida. */
+function halo(color: string, radius: number) {
+  const group = new THREE.Group();
+  for (const [size, strength] of [[1, 0.16], [0.7, 0.22], [0.45, 0.35]]) {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius * size, 20, 14), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false }));
+    mesh.userData.halo = strength;
+    mesh.visible = false;
+    group.add(mesh);
+  }
+  return group;
+}
+
 /* Piezas hechas de primitivas, tamaños aproximados de una moto chica (en metros). */
+function lens(color: string, w: number, h: number, d: number) {
+  const mat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0, roughness: 0.3 });
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  mesh.userData.lens = true;
+  return mesh;
+}
+
 function buildPart(part: PartId): THREE.Group {
   const g = new THREE.Group();
   const add = (m: THREE.Object3D, x = 0, y = 0, z = 0) => {
@@ -80,6 +110,7 @@ function buildPart(part: PartId): THREE.Group {
       break;
     case "fusible15":
     case "fusible10":
+    case "fusible5":
       add(box(0.02, 0.025, 0.006, "#fbbf24"));
       add(box(0.012, 0.004, 0.008, "#9ca3af"), 0, 0.0145, 0);
       add(box(0.012, 0.004, 0.008, "#9ca3af"), 0, -0.0145, 0);
@@ -105,6 +136,43 @@ function buildPart(part: PartId): THREE.Group {
       break;
     case "testigo":
       add(new THREE.Mesh(new THREE.SphereGeometry(0.008, 16, 12), new THREE.MeshStandardMaterial({ color: "#facc15", emissive: "#000000" })));
+      break;
+    case "stop":
+      add(box(0.085, 0.05, 0.02, "#374151"), 0, 0, 0.014);
+      add(lens("#dc2626", 0.08, 0.045, 0.03));
+      add(halo("#ef4444", 0.1));
+      break;
+    case "giroDI":
+    case "giroDD":
+    case "giroTI":
+    case "giroTD":
+      add(cyl(0.012, 0.014, "#374151"), part === "giroDI" || part === "giroTI" ? -0.026 : 0.026).rotation.z = Math.PI / 2;
+      add(bulb("#f59e0b"));
+      add(halo("#fbbf24", 0.085));
+      break;
+    case "testigoGiro":
+      add(cyl(0.006, 0.008, "#374151"));
+      add(lens("#22c55e", 0.009, 0.009, 0.009), 0, 0.006, 0);
+      break;
+    case "frenoDel":
+    case "frenoTras": {
+      add(box(0.03, 0.02, 0.02, "#475569"));
+      add(box(0.04, 0.004, 0.004, "#111827"), 0.02, 0, 0);
+      break;
+    }
+    case "destellador":
+      add(box(0.05, 0.04, 0.035, "#fde68a"));
+      add(box(0.02, 0.004, 0.02, "#78350f"), 0, 0.022, 0);
+      break;
+    case "conmutador":
+      add(cyl(0.015, 0.01, "#334155"));
+      add(box(0.016, 0.004, 0.004, "#0f172a"), 0.008, 0.006, 0);
+      break;
+    case "botonBocina":
+      add(cyl(0.012, 0.012, "#f97316"));
+      break;
+    case "bocina":
+      add(cyl(0.02, 0.02, "#cbd5e1")).rotation.x = Math.PI / 2;
       break;
     case "motor": {
       add(cyl(0.03, 0.08, "#64748b")).rotation.z = Math.PI / 2;
@@ -160,6 +228,7 @@ function Scene(props: Props & { onReady: (r: { bodyMeshes: THREE.Mesh[] }) => vo
     return groups;
   }, []);
   const { onReady } = props;
+  const systemParts = useMemo(() => (Object.keys(spots) as PartId[]).filter((part) => boards[props.system].boxes[part]), [props.system]);
   const onLoaded = useCallback(
     (group: THREE.Group) => {
       group.traverse((o) => {
@@ -237,10 +306,10 @@ function Scene(props: Props & { onReady: (r: { bodyMeshes: THREE.Mesh[] }) => vo
       const g = built[part]!;
       g.traverse((o) => {
         const mesh = o as THREE.Mesh;
-        if (!mesh.isMesh) return;
+        if (!mesh.isMesh || mesh.userData.lens) return;
         const mat = mesh.material as THREE.MeshStandardMaterial;
         if (!mat.emissive) return;
-        const lit = (part === "testigo" && props.status.lamp) || (part === "fusible15" && props.status.blown.includes(part)) || (part === "fusible10" && props.status.blown.includes(part));
+        const lit = (part === "testigo" && props.status.lamp) || (part === "fusible15" && props.status.blown.includes(part)) || ((part === "fusible10" || part === "fusible5") && props.status.blown.includes(part));
         const active = props.selected === part ? 0.7 : props.hovered === part ? 0.35 : 0;
         mat.emissive.set(part === "testigo" && props.status.lamp ? "#facc15" : props.selected === part ? "#2563eb" : "#60a5fa");
         mat.emissiveIntensity = lit ? 0.9 : active;
@@ -248,6 +317,26 @@ function Scene(props: Props & { onReady: (r: { bodyMeshes: THREE.Mesh[] }) => vo
     }
     inv();
   }, [built, props.selected, props.hovered, props.status.lamp, props.status.blown, inv]);
+
+  useEffect(() => {
+    const levelOf = (part: PartId) => {
+      const g = part === "stop" ? props.status.stop : part === "testigoGiro" ? props.status.turnLamp : props.status.turns?.[part];
+      return g === "encendida" ? 1.4 : g === "débil" ? 0.5 : 0;
+    };
+    for (const part of Object.keys(built) as PartId[]) {
+      built[part]!.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        if (m.userData.halo) {
+          m.visible = levelOf(part) > 0;
+          (m.material as THREE.MeshBasicMaterial).opacity = m.userData.halo * (levelOf(part) > 1 ? 1 : 0.35);
+        }
+        if (m.userData.lens !== true) return;
+        (m.material as THREE.MeshStandardMaterial).emissiveIntensity = levelOf(part);
+      });
+    }
+    inv();
+  }, [built, props.status.stop, props.status.turns, props.status.turnLamp, inv]);
 
   useEffect(() => {
     const spin = props.status.motor === "gira" ? SPIN.gira : props.status.motor === "lento" ? SPIN.lento : 0;
@@ -276,10 +365,10 @@ function Scene(props: Props & { onReady: (r: { bodyMeshes: THREE.Mesh[] }) => vo
       </mesh>
       <Model onLoaded={onLoaded} onError={onFail} />
       {body && <primitive object={body} />}
-      {(Object.keys(built) as PartId[]).map((part) => (
+      {systemParts.map((part) => (
         <primitive key={part} object={built[part]!} />
       ))}
-      {(Object.keys(spots) as PartId[]).map((part) => (
+      {systemParts.map((part) => (
         <mesh
           key={`hit-${part}`}
           position={spots[part].at}
