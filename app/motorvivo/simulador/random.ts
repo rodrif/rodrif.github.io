@@ -1,0 +1,99 @@
+import { applyFuses, newBike, observe, type BikeState } from "./bike.ts";
+import { wires, type FaultId, type System } from "./circuit.ts";
+
+/* No se nota en ninguna prueba: el relé de giros consume tan poco que funciona igual. */
+const SILENT: FaultId[] = ["sulfato:verde-destellador"];
+
+const LAMPS = ["testigo", "testigoGiro", "stop", "giroDI", "giroDD", "giroTI", "giroTD"];
+const SWITCHES = ["llave", "boton", "embrague", "neutro", "frenoDel", "frenoTras", "botonBocina"];
+const FUSES = ["fusible15", "fusible10", "fusible5"];
+
+/* Las de los casos que no tienen equivalente entre las generadas. */
+const SPECIAL: FaultId[] = ["bateria", "contacto", "escobillas", "corto", "destellador", "bocina"];
+
+export function allFaults(): FaultId[] {
+  const loose = wires.filter((w) => !w.internal);
+  return [
+    ...loose.map((w): FaultId => `corte:${w.id}`),
+    ...loose.map((w): FaultId => `sulfato:${w.id}`),
+    ...LAMPS.map((p): FaultId => `quemada:${p}`),
+    ...SWITCHES.map((p): FaultId => `abierto:${p}`),
+    ...FUSES.map((p): FaultId => `fundido:${p}`),
+    ...SPECIAL,
+  ].filter((id) => !SILENT.includes(id));
+}
+
+/* Prueba la moto como lo haría el dueño y cuenta lo que nota. */
+function symptoms(fault: FaultId): { system: System; text: string }[] {
+  const see = (change: Partial<BikeState>) => observe(applyFuses({ ...newBike(fault), key: true, ...change }));
+  const idle = see({});
+  const crank = see({ start: true });
+  const crankClutch = see({ start: true, neutral: false, clutch: true });
+  const front = see({ brakeFront: true });
+  const rear = see({ brakeRear: true });
+  const left = see({ turn: "izquierda" });
+  const right = see({ turn: "derecha" });
+  const horn = see({ horn: true });
+  const out: { system: System; text: string }[] = [];
+  const start = (text: string) => out.push({ system: "arranque", text });
+  const light = (text: string) => out.push({ system: "luces", text });
+
+  const deadStart = crank.motor === "quieto" && crankClutch.motor === "quieto";
+  if (!idle.lamp && deadStart && horn.horn === "callada" && front.stop === "apagada" && left.turns.giroDI === "apagada") {
+    return [{ system: "arranque", text: "pongo la llave y no pasa nada de nada" }];
+  }
+  if (deadStart) start(crank.relay ? "aprieto el arranque, hace clic y no gira" : "aprieto el arranque y no se oye nada");
+  else if (crank.motor === "quieto") start("en punto muerto no arranca, pero con el embrague apretado sí");
+  else if (crankClutch.motor === "quieto") start("en punto muerto arranca, pero con un cambio puesto y el embrague apretado no");
+  else if (crank.motor === "lento" || crankClutch.motor === "lento") start("al arrancar gira muy lento");
+  if (!idle.lamp && !deadStart) start("la lucecita verde de punto muerto no prende");
+
+  const weak = [front.stop, rear.stop].includes("débil");
+  if (weak) light("la luz de freno prende muy floja");
+  else if (front.stop === "apagada" && rear.stop === "apagada") light("la luz de freno no prende nunca");
+  else if (front.stop === "apagada") light("la luz de freno prende con el pedal, pero no con la maneta");
+  else if (rear.stop === "apagada") light("la luz de freno prende con la maneta, pero no con el pedal");
+
+  const side = (o: typeof left, own: ["giroDI" | "giroDD", "giroTI" | "giroTD"]) => {
+    const [a, b] = own.map((k) => o.turns[k]);
+    const others = (["giroDI", "giroDD", "giroTI", "giroTD"] as const).filter((k) => !own.includes(k));
+    if (others.some((k) => o.turns[k] !== "apagada")) return "raro";
+    if (a === "apagada" && b === "apagada") return "nada";
+    return a === "encendida" && b === "encendida" ? "bien" : "a medias";
+  };
+  const l = side(left, ["giroDI", "giroTI"]);
+  const r = side(right, ["giroDD", "giroTD"]);
+  if (l === "nada" && r === "nada") light("no anda ningún giro");
+  else if (l === "raro" || r === "raro") light("pongo un giro y prenden también otras luces");
+  else {
+    for (const [state, name] of [[l, "izquierdo"], [r, "derecho"]]) {
+      if (state === "nada") light(`el giro ${name} no prende`);
+      if (state === "a medias") light(`el giro ${name} parpadea rapidísimo`);
+    }
+    if (l === "bien" && r === "bien" && (left.turnLamp !== "encendida" || right.turnLamp !== "encendida")) light("los giros andan, pero la luz del tablero no los marca");
+  }
+  if (horn.horn === "callada") light("la bocina no suena");
+  else if (horn.horn === "suena apenas") light("la bocina suena bajito");
+  return out;
+}
+
+/* El cliente cuenta hasta dos cosas; el resto lo tiene que descubrir el alumno. */
+export function complaintFor(fault: FaultId): { complaint: string; system: System } {
+  const found = symptoms(fault);
+  const told = found.slice(0, 2).map((s) => s.text).join(", y además ");
+  const text = told ? told[0].toUpperCase() + told.slice(1) : "Algo no anda bien, pero no sé decirte qué";
+  return { complaint: `“${text}.”`, system: found[0]?.system ?? "arranque" };
+}
+
+export type PracticeScope = "todo" | System;
+
+/* Elige una falla distinta de la anterior y del sistema pedido. */
+export function randomCase(scope: PracticeScope, previous: FaultId | null, random: () => number = Math.random) {
+  const pool = allFaults().filter((id) => id !== previous);
+  for (let i = 0; ; i++) {
+    /* Sumar `i` asegura recorrer todas aunque el azar se repita. */
+    const fault = pool[(Math.floor(random() * pool.length) + i) % pool.length];
+    const { complaint, system } = complaintFor(fault);
+    if (scope === "todo" || scope === system) return { id: "libre", system, fault, complaint };
+  }
+}

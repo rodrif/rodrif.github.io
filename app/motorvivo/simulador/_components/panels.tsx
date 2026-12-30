@@ -168,6 +168,7 @@ export function DeliveryPanel({
   unnecessary,
   total,
   best,
+  free,
   onDeliver,
   onNext,
   onRepeat,
@@ -179,6 +180,7 @@ export function DeliveryPanel({
   unnecessary: number;
   total: number;
   best: number | undefined;
+  free: boolean;
   onDeliver: () => void;
   onNext: () => void;
   onRepeat: () => void;
@@ -216,10 +218,10 @@ export function DeliveryPanel({
           </ul>
           <div className="grid grid-cols-2 gap-2">
             <Button variant="outline" onClick={onNext}>
-              Otro caso
+              {free ? "Nueva moto" : "Otro caso"}
             </Button>
             <Button variant="outline" onClick={onRepeat}>
-              Repetir
+              {free ? "Repetir esta falla" : "Repetir"}
             </Button>
           </div>
         </div>

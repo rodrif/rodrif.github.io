@@ -1,4 +1,4 @@
-import { connectors, faults, GROUND, parts, REAR_SPLICE, wires, type FaultId, type PartId } from "./circuit.ts";
+import { connectors, faultInfo, GROUND, parts, REAR_SPLICE, splitFault, wires, type FaultId, type Fix, type PartId } from "./circuit.ts";
 import { solve, type Element } from "./solver.ts";
 
 export type BikeState = {
@@ -17,6 +17,12 @@ export type BikeState = {
   fault: FaultId | null;
 };
 
+const initiallyBlown = (fault: FaultId | null): PartId[] => {
+  const generated = splitFault(fault);
+  if (generated?.kind === "fundido") return [generated.target as PartId];
+  return fault === "fusible" ? ["fusible15"] : fault === "fusible-giros" ? ["fusible5"] : [];
+};
+
 export const newBike = (fault: FaultId | null): BikeState => ({
   key: false,
   start: false,
@@ -28,7 +34,7 @@ export const newBike = (fault: FaultId | null): BikeState => ({
   horn: false,
   flash: true,
   unplugged: [],
-  blown: fault === "fusible" ? ["fusible15"] : fault === "fusible-giros" ? ["fusible5"] : [],
+  blown: initiallyBlown(fault),
   fault,
 });
 
@@ -54,8 +60,11 @@ const LAMPS: { part: PartId; pins: [string, string]; ohms: number; dead?: FaultI
   { part: "giroTD", pins: ["1", "2"], ohms: 9, dead: "lampara-giro" },
 ];
 const COLD = 0.1;
+/* Contacto sulfatado: deja medir tensión sin consumo, pero no alcanza para alimentar nada. */
+const CORRODED = 150;
+const CORRODED_HEAVY = 0.3;
 const HORN_OHMS = 6;
-const CUT: Partial<Record<FaultId, string>> = { "verde-rojo": "verde-rojo-diodo", "masa-trasera": "verde-trasero", "cable-giro": "naranja-tras" };
+const CUT: Record<string, string> = { "verde-rojo": "verde-rojo-diodo", "masa-trasera": "verde-trasero", "cable-giro": "naranja-tras" };
 
 /* Puntos de medición: `pieza.pin` es el lado de la pieza y `pieza.pin~` el del cableado. */
 const loom = (node: string) => (node === GROUND || node === REAR_SPLICE || node.endsWith("*") ? node.replace("*", "") : `${node}~`);
@@ -64,6 +73,8 @@ type Contacts = { relay: boolean; diode: boolean; flasher: boolean };
 
 function build(s: BikeState, { relay, diode, flasher }: Contacts, cold: boolean): Element[] {
   const els: Element[] = [];
+  const generated = splitFault(s.fault);
+  const hit = (kind: string, target: string) => generated?.kind === kind && generated.target === target;
   const r = (id: string, a: string, b: string, ohms: number) => els.push({ kind: "r", id, a, b, ohms });
 
   for (const c of connectors) {
@@ -71,28 +82,28 @@ function build(s: BikeState, { relay, diode, flasher }: Contacts, cold: boolean)
     for (const pin of c.pins) r(`con:${c.part}.${pin}`, `${c.part}.${pin}`, `${c.part}.${pin}~`, 0.001);
   }
   for (const w of wires) {
-    if (s.fault && CUT[s.fault] === w.id) continue;
+    if ((s.fault && CUT[s.fault] === w.id) || hit("corte", w.id)) continue;
     /* Las uniones internas del relé parten de su propio terminal, no del cableado. */
     const from = w.id === "fusible-entrada" ? w.from : loom(w.from);
-    r(`cable:${w.id}`, from, loom(w.to), s.fault === "masa" && w.id === "negativo" ? 0.25 : w.heavy ? 0.003 : 0.02);
+    r(`cable:${w.id}`, from, loom(w.to), s.fault === "masa" && w.id === "negativo" ? 0.25 : hit("sulfato", w.id) ? (w.heavy ? CORRODED_HEAVY : CORRODED) : w.heavy ? 0.003 : 0.02);
   }
   if (s.fault === "corto") r("corto", loom("rele.S+"), GROUND, 0.05);
 
   const weak = s.fault === "bateria";
   els.push({ kind: "v", id: "bateria", a: "bateria.+", b: "bateria.-", volts: weak ? 12.1 : 13, ohms: weak ? 0.15 : 0.03 });
   for (const { part } of FUSES) if (!s.blown.includes(part)) r(part, `${part}.1`, `${part}.2`, CLOSED);
-  if (s.key) r("llave", "llave.BAT1", "llave.BAT2", CLOSED);
-  if (s.start && s.fault !== "boton") r("boton", "boton.IG", "boton.ST", CLOSED);
-  if (s.clutch) r("embrague", "embrague.1", "embrague.2", CLOSED);
-  if (s.neutral) r("neutro", "neutro.1", GROUND, CLOSED);
-  for (const l of LAMPS) if (!l.dead || s.fault !== l.dead) r(l.part, `${l.part}.${l.pins[0]}`, `${l.part}.${l.pins[1]}`, l.ohms * (cold ? COLD : 1));
-  if (s.brakeFront && s.fault !== "freno-delantero") r("frenoDel", "frenoDel.1", "frenoDel.2", CLOSED);
-  if (s.brakeRear) r("frenoTras", "frenoTras.1", "frenoTras.2", CLOSED);
+  if (s.key && !hit("abierto", "llave")) r("llave", "llave.BAT1", "llave.BAT2", CLOSED);
+  if (s.start && s.fault !== "boton" && !hit("abierto", "boton")) r("boton", "boton.IG", "boton.ST", CLOSED);
+  if (s.clutch && !hit("abierto", "embrague")) r("embrague", "embrague.1", "embrague.2", CLOSED);
+  if (s.neutral && !hit("abierto", "neutro")) r("neutro", "neutro.1", GROUND, CLOSED);
+  for (const l of LAMPS) if ((!l.dead || s.fault !== l.dead) && !hit("quemada", l.part)) r(l.part, `${l.part}.${l.pins[0]}`, `${l.part}.${l.pins[1]}`, l.ohms * (cold ? COLD : 1));
+  if (s.brakeFront && s.fault !== "freno-delantero" && !hit("abierto", "frenoDel")) r("frenoDel", "frenoDel.1", "frenoDel.2", CLOSED);
+  if (s.brakeRear && !hit("abierto", "frenoTras")) r("frenoTras", "frenoTras.1", "frenoTras.2", CLOSED);
   if (s.turn !== "centro") r("conmutador", "conmutador.C", s.turn === "izquierda" ? "conmutador.I" : "conmutador.D", CLOSED);
   /* Consumo de su electrónica: sin alimentación no conduce. */
   if (!cold) r("destellador", "destellador.B", "destellador.E", 1000);
   if (flasher) r("salida-giros", "destellador.B", "destellador.L", 0.05);
-  if (s.horn) r("botonBocina", "botonBocina.BAT3", "botonBocina.HO", s.fault === "bocina" ? 25 : CLOSED);
+  if (s.horn && !hit("abierto", "botonBocina")) r("botonBocina", "botonBocina.BAT3", "botonBocina.HO", s.fault === "bocina" ? 25 : CLOSED);
   r("bocina", "bocina.1", "bocina.2", HORN_OHMS);
   r("bobina", "rele.S+", "rele.S-", 4);
   if (relay) r("contacto", "rele.B", "rele.M", s.fault === "contacto" ? 4 : 0.004);
@@ -176,9 +187,18 @@ export function measure(s: BikeState, mode: Mode, red: string, black: string): R
   return ohms > 2e6 ? { value: null, reason: "abierto" } : { value: Math.max(0, ohms) };
 }
 
-const fixes = (fault: FaultId | null, target: { part: PartId } | { wire: string }) => {
+/* Lámpara de prueba de 5 W: consume corriente, así que delata los malos contactos que el tester no ve. */
+const TEST_LAMP_OHMS = 28.8;
+export function testLamp(s: BikeState, tip: string, clip: string): Glow {
+  if (tip === clip) return "apagada";
+  const r = settle(s, [{ kind: "r", id: "lampara-prueba", a: tip, b: clip, ohms: TEST_LAMP_OHMS }]);
+  const share = Math.abs(r.amps("lampara-prueba")) / (12 / TEST_LAMP_OHMS);
+  return share > 0.75 ? "encendida" : share > 0.2 ? "débil" : "apagada";
+}
+
+const fixes = (fault: FaultId | null, target: Fix) => {
   if (!fault) return false;
-  const fix = faults[fault].fix;
+  const { fix } = faultInfo(fault);
   return "part" in fix ? "part" in target && fix.part === target.part : "wire" in target && fix.wire === target.wire;
 };
 

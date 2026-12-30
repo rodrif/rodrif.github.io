@@ -1,8 +1,10 @@
 /* node --test app/motorvivo/simulador/bike.test.mjs */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyFuses, delivers, measure, newBike, observe, repairWire, replacePart } from "./bike.ts";
-import { faults } from "./circuit.ts";
+import { applyFuses, delivers, testLamp, measure, newBike, observe, repairWire, replacePart } from "./bike.ts";
+import { faultInfo } from "./circuit.ts";
+import { cases } from "./cases.ts";
+import { allFaults, complaintFor, randomCase } from "./random.ts";
 import { invoice } from "./costs.ts";
 
 const on = (fault, extra = {}) => applyFuses({ ...newBike(fault), key: true, ...extra });
@@ -79,7 +81,8 @@ test("síntoma y medición de cada falla", () => {
 
 test("cada falla se resuelve solo con su reparación", () => {
   assert.ok(delivers(newBike(null)));
-  for (const [id, { fix }] of Object.entries(faults)) {
+  for (const { fault: id } of cases) {
+    const { fix } = faultInfo(id);
     const bike = press(id);
     assert.equal(delivers(bike), false, id);
     const wrong = replacePart(bike, "embrague");
@@ -143,4 +146,34 @@ test("fallas de luces y bocina", () => {
   assert.notEqual(braking.stop, "apagada");
   assert.equal(Object.values(braking.turns).includes("débil"), true);
   assert.ok(volts(on("masa-trasera", { brakeRear: true }), "stop.G") > 3);
+});
+
+test("fallas generadas: todas se notan, tienen queja y se arreglan", () => {
+  const ids = allFaults();
+  assert.ok(ids.length > 60, `${ids.length} fallas`);
+  for (const id of ids) {
+    const bike = newBike(id);
+    assert.equal(delivers(bike), false, id);
+    const { complaint, system } = complaintFor(id);
+    assert.ok(complaint.length > 10 && ["arranque", "luces"].includes(system), id);
+    const { fix } = faultInfo(id);
+    const { state } = "part" in fix ? replacePart(bike, fix.part) : repairWire(bike, fix.wire);
+    assert.ok(delivers(state), id);
+  }
+});
+
+test("lámpara de prueba", () => {
+  assert.equal(testLamp(on(null), "bateria.+", "masa"), "encendida");
+  assert.equal(testLamp(newBike(null), "llave.BAT2", "masa"), "apagada");
+  /* Contacto sulfatado: el tester ve tensión, la lámpara no prende. */
+  const bad = on("sulfato:negro-freno-del");
+  assert.ok(volts(bad, "frenoDel.1") > 12.5);
+  assert.equal(testLamp(bad, "frenoDel.1", "masa"), "apagada");
+  assert.equal(testLamp(on(null), "frenoDel.1", "masa"), "encendida");
+});
+
+test("el sorteo respeta el sistema y no repite", () => {
+  for (const scope of ["arranque", "luces"]) assert.equal(randomCase(scope, null, () => 0).system, scope);
+  const first = randomCase("todo", null, () => 0.5);
+  assert.notEqual(randomCase("todo", first.fault, () => 0.5).fault, first.fault);
 });

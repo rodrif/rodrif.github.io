@@ -100,7 +100,7 @@ export function Board(p: BoardProps) {
       ref={svgRef}
       viewBox={p.focus ? focusViewBox(p.focus, p.pos, 40, L) : `0 0 ${L.width} ${L.height}`}
       role="group"
-      aria-label="Tablero del circuito de arranque"
+      aria-label="Tablero del circuito"
       className={p.focus ? "block h-auto max-h-[420px] w-full select-none" : "block h-auto w-full min-w-[900px] select-none md:min-w-0"}
       onPointerMove={(e) => {
         const at = toBoard(e.clientX, e.clientY);

@@ -2,7 +2,7 @@
 
 Simulador de diagnóstico: llega una moto con una orden de trabajo, el alumno investiga con instrumentos, saca, desconecta y cambia piezas, repara y entrega. Referencia: [Electude Simulator](https://simulator.electude.com/sim/help/EN.html). Se toma la forma de trabajo; el diseño, los dibujos y los casos son propios.
 
-Estado: aprobado. Etapa 1 terminada. Etapa 2 en revisión.
+Estado: aprobado. Etapa 1 terminada. Etapa 2 terminada. Entrega 3.1 en revisión.
 
 ## Decisiones
 
@@ -37,7 +37,7 @@ Cada etapa termina en algo que se puede usar. Las etapas grandes se dividen en s
 |-------|-----------|---------------|
 | 1. Banco de pruebas | Circuito de arranque completo. Multímetro con dos puntas, desconectar, cambiar piezas y reparar cables. 8 casos | Medir se siente natural y los valores son creíbles |
 | 2. Primera moto | 2.1: moto 3D para ubicar cada pieza, primer plano para medir y factura. 2.2: freno, giros y bocina, con 3 casos o más | Alguien resuelve un caso sin ayuda |
-| 3. Banco de fallas | 10 a 15 casos, fallas al azar, lámpara de prueba, pistas e informe del recorrido | Los casos no se resuelven de memoria |
+| 3. Banco de fallas | 3.1: práctica libre con fallas al azar y lámpara de prueba. 3.2: pistas, informe del recorrido y enlace a las lecciones | Los casos no se resuelven de memoria |
 | 4. Carga y encendido | Motor en marcha, faro y luz de posición, osciloscopio, captador, CDI y bobina | Las señales se distinguen y sirven para diagnosticar |
 | 5. Inyección | Central, sensores, escáner y caja de pines | Se diagnostica un sensor sin cambiar piezas al azar |
 | 6. Mecánica | Desarme, compresión, fugas y holgura de válvulas | |
@@ -67,6 +67,12 @@ Modelo 3D candidato: [Mid Poly Motorcycle](https://sketchfab.com/3d-models/mid-p
 | Orden de diagnóstico y pruebas del relé y del diodo | | 17-2, 17-12, 17-13 |
 
 Son de práctica, porque no figuran en lo leído: resistencias de la bobina del relé, del motor de arranque y de los contactos, corriente de arranque y consumo de la bocina. También el parpadeo rápido con una lámpara menos y la unión de las masas de atrás en un solo cable.
+
+## Práctica libre
+
+`random.ts` genera las fallas a partir de los cables y las piezas: corte, contacto sulfatado, lámpara quemada, interruptor que no cierra y fusible cortado. Son 94, con 20 quejas distintas. La queja sale de probar la moto fallada, así que siempre coincide con lo que se ve. La prueba automática comprueba que cada una se note y se arregle.
+
+La lámpara de prueba (5 W) carga el circuito. Por eso delata un contacto sulfatado que el multímetro, sin consumo, muestra como sano.
 
 ## Riesgos
 

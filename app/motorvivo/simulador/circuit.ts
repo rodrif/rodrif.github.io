@@ -108,11 +108,41 @@ export const wires: { id: string; from: string; to: string; name: string; colors
   { id: "negro-verde", from: "bocina.2", to: GROUND, name: "Negro/Verde", colors: ["#111827", "#22c55e"] },
 ];
 
-export type FaultId = "fusible" | "bateria" | "contacto" | "escobillas" | "boton" | "verde-rojo" | "masa" | "corto"
+type NamedFault = "fusible" | "bateria" | "contacto" | "escobillas" | "boton" | "verde-rojo" | "masa" | "corto"
   | "freno-delantero" | "filamento" | "fusible-giros" | "destellador" | "masa-trasera" | "bocina" | "lampara-giro" | "cable-giro";
 
+/* Fallas generadas: cable cortado, contacto sulfatado en un cable, lámpara quemada, interruptor que no cierra y fusible fundido. */
+type FaultKind = "corte" | "sulfato" | "quemada" | "abierto" | "fundido";
+export type FaultId = NamedFault | `${FaultKind}:${string}`;
+export type Fix = { part: PartId } | { wire: string };
+
+export function splitFault(id: FaultId | null): { kind: FaultKind; target: string } | null {
+  if (!id?.includes(":")) return null;
+  const [kind, target] = id.split(":");
+  return { kind: kind as FaultKind, target };
+}
+
+export function faultInfo(id: FaultId): { fix: Fix; explanation: string } {
+  const generated = splitFault(id);
+  if (!generated) return faults[id as NamedFault];
+  const { kind, target } = generated;
+  if (kind === "corte" || kind === "sulfato") {
+    const name = wires.find((w) => w.id === target)!.name;
+    return {
+      fix: { wire: target },
+      explanation:
+        kind === "corte"
+          ? `Estaba cortado: ${name}. De un lado del corte había tensión o masa, y del otro no.`
+          : `Tenía un contacto sulfatado: ${name}. Sin consumo parecía sano, pero al pedirle corriente se quedaba con la tensión.`,
+    };
+  }
+  const part = target as PartId;
+  const what = kind === "quemada" ? "Lámpara quemada" : kind === "fundido" ? "Fusible cortado" : "Interruptor que no cerraba";
+  return { fix: { part }, explanation: `${what}: ${parts[part].name}.` };
+}
+
 /* `fix`: pieza o cable que hay que cambiar o reparar. */
-export const faults: Record<FaultId, { fix: { part: PartId } | { wire: string }; explanation: string }> = {
+const faults: Record<NamedFault, { fix: { part: PartId } | { wire: string }; explanation: string }> = {
   fusible: { fix: { part: "fusible15" }, explanation: "El fusible principal estaba cortado: no llegaba tensión a la llave." },
   bateria: { fix: { part: "bateria" }, explanation: "La batería se derrumbaba al pedirle corriente." },
   contacto: { fix: { part: "rele" }, explanation: "El relé hacía clic, pero su contacto quemado casi no dejaba pasar corriente al motor." },

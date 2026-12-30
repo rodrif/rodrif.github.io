@@ -5,15 +5,16 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { Button } from "@/components/ui/button";
 import { saveLessonProgress, useProgress } from "../../_components/progress";
 import { useReducedMotion } from "../../_components/use-reduced-motion";
-import { applyFuses, delivers, measure, newBike, observe, pointName, repairWire, replacePart, type BikeState, type Mode } from "../bike.ts";
+import { applyFuses, delivers, measure, newBike, observe, pointName, repairWire, replacePart, testLamp, type BikeState, type Glow, type Mode } from "../bike.ts";
 import { cases } from "../cases.ts";
-import { connectors, faults, GROUND, parts, wires, type PartId, type System } from "../circuit.ts";
+import { connectors, faultInfo, GROUND, parts, wires, type FaultId, type PartId, type System } from "../circuit.ts";
+import { randomCase, type PracticeScope } from "../random.ts";
 import { boards } from "../board-layout.ts";
 import { costNote, invoice, type Item } from "../costs.ts";
 import { modelCredit, spots } from "../bike-view.ts";
 import { Board, type Color, type Selection } from "./board.tsx";
 import { nearestPoint, pointPositions, type Pt } from "./geometry.ts";
-import { Toolbar, displayFor } from "./meter.tsx";
+import { Toolbar, displayFor, type Tool } from "./meter.tsx";
 import { ControlRow, DeliveryPanel, InvoicePanel, LightsRow, LightsStatus, LogPanel, SelectionPanel, StatusStrip } from "./panels.tsx";
 
 const BikeScene = dynamic(() => import("./bike-scene.tsx"), { ssr: false, loading: () => <p className="flex h-full items-center justify-center text-sm text-slate-600">Cargando la moto…</p> });
@@ -22,12 +23,62 @@ type Case = (typeof cases)[number];
 type Drag = { color: Color; x: number; y: number; snap: string | null };
 type Probes = Record<Color, string | null>;
 type View = "moto" | "circuito";
+type ConfirmKind = null | "new" | "giveup" | "guided" | "free";
 
 const KEY_NOTE = "Conviene cortar la llave antes de desconectar.";
 const EMPTY_PROBES: Probes = { red: null, black: null };
 const IDLE_HINT = "Pasá el cursor o usá Tab sobre un punto para ver su nombre.";
 const ARMED_HINT: Record<Color, string> = { red: "Elegí el punto para la punta roja.", black: "Elegí el punto para la punta negra." };
 const BEST_KEY = "motorvivo:sim-best";
+const PRACTICE_KEY = "motorvivo:sim-practice";
+type Practice = { solved: number; unnecessary: number; credits: number; gaveUp: number };
+const EMPTY_PRACTICE: Practice = { solved: 0, unnecessary: 0, credits: 0, gaveUp: 0 };
+const PRACTICE_EVENT = "motorvivo:sim-practice-change";
+let practiceRaw: string | null | undefined;
+let practiceCache: Practice = EMPTY_PRACTICE;
+
+function parsePractice(raw: string | null): Practice {
+  if (!raw) return EMPTY_PRACTICE;
+  try {
+    const data: unknown = JSON.parse(raw);
+    if (typeof data !== "object" || data === null || Array.isArray(data)) return EMPTY_PRACTICE;
+    const num = (k: keyof Practice) => {
+      const v = (data as Record<string, unknown>)[k];
+      return typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0;
+    };
+    return { solved: num("solved"), unnecessary: num("unnecessary"), credits: num("credits"), gaveUp: num("gaveUp") };
+  } catch {
+    return EMPTY_PRACTICE;
+  }
+}
+
+function readPracticeSnapshot(): Practice {
+  let raw: string | null = null;
+  try {
+    raw = window.localStorage.getItem(PRACTICE_KEY);
+  } catch {}
+  if (raw !== practiceRaw) {
+    practiceRaw = raw;
+    practiceCache = parsePractice(raw);
+  }
+  return practiceCache;
+}
+
+function subscribePractice(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(PRACTICE_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(PRACTICE_EVENT, onChange);
+  };
+}
+
+function writePractice(next: Practice) {
+  try {
+    window.localStorage.setItem(PRACTICE_KEY, JSON.stringify(next));
+  } catch {}
+  window.dispatchEvent(new Event(PRACTICE_EVENT));
+}
 const PART_IDS = Object.keys(spots) as PartId[];
 
 const freshBike = (c: Case) => applyFuses(newBike(c.fault));
@@ -81,11 +132,19 @@ export function Simulator() {
   const progress = useProgress();
   const reduced = useReducedMotion();
   const [caseId, setCaseId] = useState(cases[0].id);
-  const current = cases.find((c) => c.id === caseId) ?? cases[0];
+  const [bench, setBench] = useState<Case | null>(cases[0]);
+  const current = bench ?? cases[0];
+  const [modeTab, setModeTab] = useState<"guided" | "free">("guided");
+  const [scope, setScope] = useState<PracticeScope>("todo");
+  const [confirm, setConfirm] = useState<ConfirmKind>(null);
+  const [lastFault, setLastFault] = useState<FaultId | null>(null);
+  const [gaveUp, setGaveUp] = useState(false);
+  const practice = useSyncExternalStore(subscribePractice, readPracticeSnapshot, () => EMPTY_PRACTICE);
   const [bike, setBike] = useState<BikeState>(() => freshBike(cases[0]));
   const [probes, setProbes] = useState<Probes>(EMPTY_PROBES);
   const [armed, setArmed] = useState<Color | null>(null);
-  const [mode, setMode] = useState<Mode>("V");
+  const [tool, setTool] = useState<Tool>("V");
+  const mode: Mode = tool === "Ω" ? "Ω" : "V";
   const [selection, setSelection] = useState<Selection>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [hoverPart, setHoverPart] = useState<PartId | null>(null);
@@ -156,6 +215,7 @@ export function Simulator() {
   }, [reduced, bike.key, bike.turn, stable.fastBlink]);
   const status = useMemo(() => observe(bike), [bike]);
   const reading = useMemo(() => (probes.red && probes.black ? measure(bike, mode, probes.red, probes.black) : null), [bike, mode, probes]);
+  const lampState: Glow | null = useMemo(() => (tool === "Lámpara" && probes.red && probes.black ? testLamp(bike, probes.red, probes.black) : null), [bike, tool, probes]);
   const shown = displayFor(reading, mode);
   const bill = useMemo(() => invoice(items), [items]);
   const sceneStatus = useMemo(() => ({ ...status, key: bike.key, start: bike.start, clutch: bike.clutch, neutral: bike.neutral, blown: bike.blown, flash: bike.flash, turn: bike.turn, brakeFront: bike.brakeFront, brakeRear: bike.brakeRear }), [status, bike]);
@@ -179,6 +239,7 @@ export function Simulator() {
   const solved = (id: string) => progress[`sim-${id}`]?.workshop === true;
 
   const resetAll = (c: Case) => {
+    setGaveUp(false);
     setBike(freshBike(c));
     setProbes(EMPTY_PROBES);
     setArmed(null);
@@ -200,9 +261,52 @@ export function Simulator() {
   const pick = (id: string) => {
     const c = cases.find((x) => x.id === id) ?? cases[0];
     setCaseId(c.id);
+    setBench(c);
     setSystem(c.system);
     resetAll(c);
   };
+
+  const hasWork = bench !== null && log.length > 0 && delivery !== "done" && !gaveUp;
+  const dealBike = () => {
+    const c = randomCase(scope, lastFault);
+    setLastFault(c.fault);
+    setConfirm(null);
+    setBench(c);
+    setSystem(c.system);
+    resetAll(c);
+  };
+  const requestNew = () => (hasWork ? setConfirm("new") : dealBike());
+  const doSwitchMode = (m: "guided" | "free") => {
+    setConfirm(null);
+    setModeTab(m);
+    setGaveUp(false);
+    if (m === "guided") {
+      setCaseId(cases[0].id);
+      setBench(cases[0]);
+      setSystem(cases[0].system);
+      resetAll(cases[0]);
+    } else {
+      setBench(null);
+      resetAll(cases[0]);
+      setBench(null);
+    }
+  };
+  const askMode = (m: "guided" | "free") => {
+    if (m === modeTab) return;
+    if (hasWork) setConfirm(m);
+    else doSwitchMode(m);
+  };
+  const doGiveUp = () => {
+    setConfirm(null);
+    setGaveUp(true);
+    writePractice({ ...practice, gaveUp: practice.gaveUp + 1 });
+  };
+  const confirmYes = () => {
+    if (confirm === "new") dealBike();
+    else if (confirm === "giveup") doGiveUp();
+    else if (confirm === "guided" || confirm === "free") doSwitchMode(confirm);
+  };
+  const confirmText = confirm === "giveup" ? "¿Rendirse y ver la falla?" : "¿Dejar esta moto sin terminar?";
 
   /* Los controles momentáneos del sistema que se deja se sueltan; la llave se conserva. */
   const switchSystem = (next: System) => {
@@ -217,11 +321,6 @@ export function Simulator() {
   const toggleRear = () => update({ ...bike, brakeRear: !bike.brakeRear });
   const setTurn = (turn: BikeState["turn"]) => update({ ...bike, turn, flash: true });
   const toggleHorn = () => update({ ...bike, horn: !bike.horn });
-
-  const pickRandom = () => {
-    const others = cases.filter((c) => c.id !== caseId);
-    pick(others[Math.floor(Math.random() * others.length)].id);
-  };
 
   const nextCase = () => pick(cases[(cases.findIndex((c) => c.id === caseId) + 1) % cases.length].id);
 
@@ -271,13 +370,19 @@ export function Simulator() {
     setArmed(color === "red" && !next.black ? "black" : null);
     setReadoutHint(null);
     if (next.red && next.black) {
-      const key = `${next.red}|${next.black}`;
+      const lampMode = tool === "Lámpara";
+      const key = lampMode ? `lampara|${next.red}|${next.black}` : `${next.red}|${next.black}`;
       if (!placements.includes(key)) {
         setPlacements((p) => [...p, key]);
         setItems((i) => [...i, { kind: "medir" }]);
       }
-      const value = displayFor(measure({ ...bike, flash: true }, mode, next.red, next.black), mode).main;
-      setLog((l) => [...l, `Medí entre ${pointName(next.red!)} y ${pointName(next.black!)}: ${value}`]);
+      if (lampMode) {
+        const glow = testLamp({ ...bike, flash: true }, next.red, next.black);
+        setLog((l) => [...l, `Lámpara entre ${pointName(next.red!)} y ${pointName(next.black!)}: ${glow}`]);
+      } else {
+        const value = displayFor(measure({ ...bike, flash: true }, mode, next.red, next.black), mode).main;
+        setLog((l) => [...l, `Medí entre ${pointName(next.red!)} y ${pointName(next.black!)}: ${value}`]);
+      }
     }
   };
 
@@ -286,7 +391,7 @@ export function Simulator() {
     else setReadoutHint("Armá primero una punta, roja o negra, y después elegí el punto.");
   };
 
-  const arm = (color: Color) => setArmed((a) => (a === color ? null : color));
+  const arm = (color: Color) => setArmed(color);
   const retire = () => {
     setProbes(EMPTY_PROBES);
     setArmed(null);
@@ -308,6 +413,10 @@ export function Simulator() {
       return;
     }
     setDelivery("done");
+    if (modeTab === "free") {
+      writePractice({ ...practice, solved: practice.solved + 1, credits: practice.credits + bill.total, unnecessary: practice.unnecessary + changes.filter((needed) => !needed).length });
+      return;
+    }
     saveLessonProgress(`sim-${current.id}`, { workshop: true });
     const total = bill.total;
     if (best[current.id] === undefined || total < best[current.id]) writeBest({ ...best, [current.id]: total });
@@ -339,45 +448,94 @@ export function Simulator() {
       <header className="space-y-2">
         <h1 className="text-3xl font-bold tracking-tight">Simulador de diagnóstico</h1>
         <p className="max-w-3xl text-base leading-relaxed text-slate-700">
-          Medí, desconectá y repará el circuito de arranque. Cada caso tiene una falla distinta; cuando creas haberla resuelto, entregá la moto.
+          Medí, desconectá y repará. Cada moto tiene una falla distinta; cuando creas haberla resuelto, entregala.
         </p>
       </header>
 
       <section aria-labelledby="casos" className="space-y-4 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-        <h2 id="casos" className="text-lg font-semibold">
+        <div role="tablist" aria-label="Modo de práctica" className="flex flex-wrap gap-2">
+          {(["guided", "free"] as const).map((m) => (
+            <Button key={m} role="tab" aria-selected={modeTab === m} variant={modeTab === m ? "default" : "outline"} onClick={() => askMode(m)} className="h-10">
+              {m === "guided" ? "Casos guiados" : "Práctica libre"}
+            </Button>
+          ))}
+        </div>
+        <h2 id="casos" className="sr-only">
           Casos
         </h2>
-        <div className="flex flex-wrap gap-2">
-        </div>
-        {(["arranque", "luces"] as System[]).map((sys) => (
-          <div key={sys} className="space-y-2">
-            <p className="text-sm font-semibold text-slate-700">{sys === "arranque" ? "Arranque (1–8)" : "Luces y bocina (9–16)"}</p>
-            <div className="flex flex-wrap gap-2">
-              {cases
-                .filter((c) => c.system === sys)
-                .map((c) => (
-                  <Button key={c.id} variant={c.id === caseId ? "default" : "outline"} aria-pressed={c.id === caseId} onClick={() => pick(c.id)} className="h-auto min-h-10 py-2">
-                    Caso {c.id}
-                    {solved(c.id) && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-900">Resuelto</span>}
-                    {best[c.id] !== undefined && <span className="ml-2 text-xs font-semibold">Mejor: {best[c.id]} créditos</span>}
-                  </Button>
-                ))}
+        {modeTab === "guided" ? (
+          <>
+            <div className="space-y-4">
+              {(["arranque", "luces"] as System[]).map((sys) => (
+                <div key={sys} className="space-y-2">
+                  <p className="text-sm font-semibold text-slate-700">{sys === "arranque" ? "Arranque (1–8)" : "Luces y bocina (9–16)"}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {cases
+                      .filter((c) => c.system === sys)
+                      .map((c) => (
+                        <Button key={c.id} variant={c.id === caseId ? "default" : "outline"} aria-pressed={c.id === caseId} onClick={() => pick(c.id)} className="h-auto min-h-10 py-2">
+                          Caso {c.id}
+                          {solved(c.id) && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-900">Resuelto</span>}
+                          {best[c.id] !== undefined && <span className="ml-2 text-xs font-semibold">Mejor: {best[c.id]} créditos</span>}
+                        </Button>
+                      ))}
+                  </div>
+                </div>
+              ))}
             </div>
+          </>
+        ) : (
+          <div className="space-y-3">
+            <div role="group" aria-label="Alcance" className="flex flex-wrap gap-2">
+              {(["todo", "arranque", "luces"] as PracticeScope[]).map((sc) => (
+                <Button key={sc} variant={scope === sc ? "default" : "outline"} aria-pressed={scope === sc} onClick={() => setScope(sc)} className="h-10">
+                  {sc === "todo" ? "Todo" : sc === "arranque" ? "Arranque" : "Luces y bocina"}
+                </Button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button onClick={requestNew} className="h-10">
+                Nueva moto
+              </Button>
+              {bench && delivery !== "done" && !gaveUp && (
+                <Button variant="outline" onClick={() => setConfirm("giveup")} className="h-10">
+                  Rendirse y ver la falla
+                </Button>
+              )}
+            </div>
+            <p className="text-sm font-semibold text-slate-700">
+              Motos entregadas: {practice.solved} · Promedio: {practice.solved ? Math.round(practice.credits / practice.solved) : 0} créditos · Cambios sin necesidad: {practice.unnecessary}
+            </p>
+            {!bench && <p className="text-base leading-relaxed text-slate-700">Tocá “Nueva moto” para recibir una con una falla al azar.</p>}
+            {gaveUp && bench && (
+              <p role="status" className="rounded-lg bg-rose-50 p-3 text-sm leading-relaxed text-rose-900 ring-1 ring-rose-200">
+                La falla era: {faultInfo(bench.fault).explanation}
+              </p>
+            )}
           </div>
-        ))}
-        <div>
-          <Button variant="outline" onClick={pickRandom} className="h-auto min-h-10 py-2">
-            Caso al azar
-          </Button>
-        </div>
+        )}
+        {confirm && (
+          <div role="group" aria-label="Confirmar" className="flex flex-wrap items-center gap-3 rounded-lg bg-amber-50 p-3">
+            <p className="text-sm font-semibold text-amber-950">{confirm === "guided" || confirm === "free" ? "¿Dejar esta moto sin terminar?" : confirmText}</p>
+            <Button onClick={confirmYes} className="h-9">
+              Sí
+            </Button>
+            <Button variant="outline" onClick={() => setConfirm(null)} className="h-9 bg-white">
+              No
+            </Button>
+          </div>
+        )}
+{bench && (
         <div className="rounded-lg bg-amber-50 p-4">
           <p className="text-xs font-semibold tracking-wide text-amber-900 uppercase">Orden de trabajo</p>
           <p className="mt-1 text-base leading-relaxed text-amber-950">{current.complaint}</p>
         </div>
-      </section>
+)}      </section>
 
+      {bench && (
+      <>
       <div className="sticky top-0 z-30 bg-slate-50 pt-1">
-        <Toolbar mode={mode} onMode={setMode} armed={armed} onArm={arm} onRetire={retire} reading={reading} readout={readout} />
+        <Toolbar mode={tool} onMode={setTool} armed={armed} onArm={arm} onRetire={retire} reading={reading} lamp={lampState} readout={readout} probesSet={Boolean(probes.red || probes.black)} />
       </div>
       <div className="z-20 bg-slate-50 pb-2 md:sticky md:top-[108px]">
         {system === "arranque" ? (
@@ -387,6 +545,7 @@ export function Simulator() {
         )}
       </div>
 
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
       <div role="tablist" aria-label="Sistema" className="flex gap-2">
         {(["arranque", "luces"] as System[]).map((sys) => (
           <Button key={sys} role="tab" aria-selected={system === sys} variant={system === sys ? "default" : "outline"} onClick={() => switchSystem(sys)} className="h-10">
@@ -394,17 +553,16 @@ export function Simulator() {
           </Button>
         ))}
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" aria-pressed={soundOn} onClick={toggleSound} className="h-10 bg-white">
-          Sonido: {soundOn ? "encendido" : "apagado"}
-        </Button>
-      </div>
       <div role="tablist" aria-label="Vista" className="flex gap-2">
         {(["moto", "circuito"] as View[]).map((v) => (
           <Button key={v} role="tab" aria-selected={view === v} variant={view === v ? "default" : "outline"} onClick={() => setView(v)} className="h-10">
             {v === "moto" ? "Moto" : "Circuito"}
           </Button>
         ))}
+      </div>
+        <Button variant="outline" aria-pressed={soundOn} onClick={toggleSound} className="h-10 bg-white">
+          Sonido: {soundOn ? "encendido" : "apagado"}
+        </Button>
       </div>
 
       {view === "moto" ? (
@@ -503,20 +661,23 @@ export function Simulator() {
           <InvoicePanel bill={bill} note={costNote} />
           <DeliveryPanel
             state={delivery}
-            explanation={faults[current.fault].explanation}
+            explanation={faultInfo(current.fault).explanation}
             measured={placements.length}
             changed={changes.length}
             unnecessary={changes.filter((needed) => !needed).length}
             total={bill.total}
             best={best[current.id]}
+            free={modeTab === "free"}
             onDeliver={deliver}
-            onNext={nextCase}
+            onNext={modeTab === "free" ? requestNew : nextCase}
             onRepeat={() => resetAll(current)}
           />
         </div>
       </div>
 
       <LogPanel entries={log} />
+      </>
+      )}
     </div>
   );
 }
