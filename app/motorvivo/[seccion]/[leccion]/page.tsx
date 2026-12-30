@@ -39,8 +39,12 @@ import { ArranqueLesson } from "../../_components/arranque-lesson";
 import { GeometriaLesson } from "../../_components/geometria-lesson";
 import { HorquillaLesson } from "../../_components/horquilla-lesson";
 import { TraseraLesson } from "../../_components/trasera-lesson";
+import { RuedasLesson } from "../../_components/ruedas-lesson";
+import { FrenosLesson } from "../../_components/frenos-lesson";
 
 const lessonViews: Record<string, ComponentType> = {
+  ruedas: RuedasLesson,
+  frenos: FrenosLesson,
   geometria: GeometriaLesson,
   horquilla: HorquillaLesson,
   trasera: TraseraLesson,
