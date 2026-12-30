@@ -78,7 +78,7 @@ export default async function SeccionPage({ params }: Props) {
               >
                 {content}
                 <span className="mt-3 block">
-                  <LessonStatus slug={lesson.slug} />
+                  <LessonStatus slug={lesson.slug} caseOnly={lesson.caseOnly} />
                 </span>
                 <span className="mt-auto pt-4 text-sm font-medium text-slate-800 underline underline-offset-4">
                   Abrir lección

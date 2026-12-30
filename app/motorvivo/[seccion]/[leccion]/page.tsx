@@ -7,6 +7,7 @@ import { PiezasLesson } from "../../_components/piezas-lesson";
 import { CilindradaLesson } from "../../_components/cilindrada-lesson";
 import { ParLesson } from "../../_components/par-lesson";
 import { CilindrosLesson } from "../../_components/cilindros-lesson";
+import { FinalCase } from "../../_components/final-case";
 
 const lessonViews: Record<string, ComponentType> = {
   ciclo: CycleLesson,
@@ -14,6 +15,7 @@ const lessonViews: Record<string, ComponentType> = {
   cilindrada: CilindradaLesson,
   "par-potencia": ParLesson,
   cilindros: CilindrosLesson,
+  "caso-final": FinalCase,
 };
 
 export const dynamicParams = false;

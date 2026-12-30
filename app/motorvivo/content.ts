@@ -1,4 +1,4 @@
-export type Lesson = { slug: string; title: string; summary: string; available?: boolean };
+export type Lesson = { slug: string; title: string; summary: string; available?: boolean; caseOnly?: boolean };
 
 export type Section = { slug: string; title: string; summary: string; lessons?: Lesson[] };
 
@@ -20,6 +20,7 @@ export const sections: Section[] = [
       { slug: "cilindrada", title: "Cilindrada y compresión", summary: "Las medidas que definen un motor.", available: true },
       { slug: "par-potencia", title: "Par y potencia", summary: "Cómo leer las curvas.", available: true },
       { slug: "cilindros", title: "Cuántos cilindros", summary: "Disposiciones y equilibrado.", available: true },
+      { slug: "caso-final", title: "Caso final: la 125 sin fuerza", summary: "Diagnosticá con todo lo que aprendiste.", available: true, caseOnly: true },
     ],
   },
   { slug: "distribucion", title: "Distribución", summary: "Válvulas, árbol de levas y reglaje." },

@@ -17,3 +17,5 @@ Las válvulas en detalle, el cruce, el avance y el reglaje se ven en la sección
 ## Simplificaciones de la lección 2.1
 
 Se muestra el ciclo teórico: cada válvula abre y cierra en los puntos muertos y la chispa salta al final de la compresión. La lección avisa que en un motor real los momentos se adelantan y atrasan.
+
+Cierra la sección el caso final de taller: la 125 sin fuerza. Hay que elegir qué pruebas hacer, cada una cuesta minutos, y el diagnóstico solo se acepta con las mediciones que lo demuestran.
