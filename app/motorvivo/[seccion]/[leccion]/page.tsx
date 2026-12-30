@@ -7,7 +7,7 @@ import { PiezasLesson } from "../../_components/piezas-lesson";
 import { CilindradaLesson } from "../../_components/cilindrada-lesson";
 import { ParLesson } from "../../_components/par-lesson";
 import { CilindrosLesson } from "../../_components/cilindros-lesson";
-import { FinalCase } from "../../_components/final-case";
+import { CapstoneCase, HumeaCase, NoArrancaCase, NoCargaCase, RecalientaCase } from "../../_components/case-lessons";
 import { PartesLesson } from "../../_components/partes-lesson";
 import { TiposLesson } from "../../_components/tipos-lesson";
 import { MandosLesson } from "../../_components/mandos-lesson";
@@ -84,7 +84,11 @@ const lessonViews: Record<string, ComponentType> = {
   cilindrada: CilindradaLesson,
   "par-potencia": ParLesson,
   cilindros: CilindrosLesson,
-  "caso-final": FinalCase,
+  "caso-final": CapstoneCase,
+  "no-arranca": NoArrancaCase,
+  recalienta: RecalientaCase,
+  humea: HumeaCase,
+  "no-carga": NoCargaCase,
   partes: PartesLesson,
   tipos: TiposLesson,
   mandos: MandosLesson,

@@ -128,7 +128,17 @@ export const sections: Section[] = [
       { slug: "usada", title: "Comprar una usada", summary: "Revisar antes de pagar.", available: true },
     ],
   },
-  { slug: "diagnostico", title: "Diagnóstico de fallas", summary: "No arranca, recalienta, humea, no carga." },
+  {
+    slug: "diagnostico",
+    title: "Diagnóstico de fallas",
+    summary: "No arranca, recalienta, humea, no carga.",
+    lessons: [
+      { slug: "no-arranca", title: "No arranca", summary: "Gira, pero no enciende.", available: true, caseOnly: true },
+      { slug: "recalienta", title: "Recalienta", summary: "Sube la temperatura en el tráfico.", available: true, caseOnly: true },
+      { slug: "humea", title: "Echa humo", summary: "Una nube azul.", available: true, caseOnly: true },
+      { slug: "no-carga", title: "No carga", summary: "La batería se vacía.", available: true, caseOnly: true },
+    ],
+  },
 ];
 
 export const strokes = [

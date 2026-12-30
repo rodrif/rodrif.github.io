@@ -20,3 +20,7 @@
 ## Fuera del libro
 
 - Plazos de mantenimiento de los simuladores: son de ejemplo. Los pares de apriete y los trámites de transferencia (según país) se toman del manual y de la norma vigente.
+
+## Sección 12
+
+Los casos usan como base las listas de causas por síntoma (664-675). Las historias, los tiempos, las mediciones y los valores son inventados para la práctica.

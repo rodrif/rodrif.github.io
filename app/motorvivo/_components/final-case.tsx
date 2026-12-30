@@ -3,24 +3,21 @@
 import { useState } from "react";
 import { Check, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { checks, diagnoses, hasEvidence, manualData, missingEvidence, repair, story } from "../content-caso";
+import type { CaseData } from "../content-fallas";
 import { saveLessonProgress, useProgress } from "./progress";
 import { QuestionCard } from "./question-card";
 
-const SLUG = "caso-final";
-
-const checkById = (id: string) => checks.find((c) => c.id === id);
-
-export function FinalCase() {
-  const solvedBefore = useProgress()[SLUG]?.workshop === true;
+export function FinalCase({ slug, data }: { slug: string; data: CaseData }) {
+  const solvedBefore = useProgress()[slug]?.workshop === true;
   const [done, setDone] = useState<string[]>([]);
   const [picked, setPicked] = useState<number | null>(null);
   const [repairSolved, setRepairSolved] = useState(false);
   const [round, setRound] = useState(0);
 
+  const checkById = (id: string) => data.checks.find((c) => c.id === id);
   const total = done.reduce((sum, id) => sum + (checkById(id)?.minutes ?? 0), 0);
-  const chosen = picked === null ? null : diagnoses[picked];
-  const evidence = hasEvidence(done);
+  const chosen = picked === null ? null : data.diagnoses[picked];
+  const evidence = data.hasEvidence(done);
   const accepted = Boolean(chosen?.correct) && evidence;
   const pending = Boolean(chosen?.correct) && !evidence;
 
@@ -46,8 +43,8 @@ export function FinalCase() {
       )}
 
       <div className="space-y-3">
-        <p className="rounded-xl bg-slate-100 p-4 text-base leading-relaxed">{story}</p>
-        <p className="rounded-lg bg-amber-50 p-3 text-sm leading-relaxed text-amber-950">{manualData}</p>
+        <p className="rounded-xl bg-slate-100 p-4 text-base leading-relaxed">{data.story}</p>
+        <p className="rounded-lg bg-amber-50 p-3 text-sm leading-relaxed text-amber-950">{data.manualData}</p>
       </div>
 
       <section aria-labelledby="pruebas" className="space-y-3">
@@ -56,7 +53,7 @@ export function FinalCase() {
         </h3>
         <p className="text-sm text-slate-600">Cada prueba cuesta minutos de taller. Hacé solo las que necesitás.</p>
         <div className="grid gap-3 sm:grid-cols-2">
-          {checks.map((check) => {
+          {data.checks.map((check) => {
             const isDone = done.includes(check.id);
             const blocked = check.requires !== undefined && !done.includes(check.requires);
             const hintId = `hint-${check.id}`;
@@ -108,7 +105,7 @@ export function FinalCase() {
           Tu diagnóstico
         </h3>
         <div className="grid gap-2">
-          {diagnoses.map((option, index) => (
+          {data.diagnoses.map((option, index) => (
             <Button
               key={option.text}
               variant={picked === index ? "default" : "outline"}
@@ -129,7 +126,7 @@ export function FinalCase() {
           )}
           {chosen && pending && (
             <p>
-              <strong className="font-semibold">Aún no aceptado.</strong> {missingEvidence}
+              <strong className="font-semibold">Aún no aceptado.</strong> {data.missingEvidence}
             </p>
           )}
           {chosen && !chosen.correct && (
@@ -147,12 +144,12 @@ export function FinalCase() {
           </h3>
           <QuestionCard
             key={`repair-${round}`}
-            question={repair}
+            question={data.repair}
             label="Paso final"
             onAnswer={(correct) => {
               if (!correct) return;
               setRepairSolved(true);
-              saveLessonProgress(SLUG, { workshop: true });
+              saveLessonProgress(slug, { workshop: true });
             }}
           />
         </section>
@@ -160,7 +157,7 @@ export function FinalCase() {
 
       {repairSolved && (
         <p role="status" className="rounded-xl bg-emerald-50 p-4 text-sm font-semibold leading-relaxed text-emerald-950 ring-1 ring-emerald-200">
-          Caso resuelto. Tiempo de taller usado: {total} min. La forma más corta de demostrarlo lleva 20 minutos: medir la compresión y repetirla con aceite.
+          Caso resuelto. Tiempo de taller usado: {total} min. {data.closing}
         </p>
       )}
 
