@@ -22,8 +22,8 @@ Roles: Facundo es Product Owner (prioriza y acepta); Devin desarrolla.
 
 | Sprint | Objetivo (entregable) | Estado |
 |--------|----------------------|--------|
-| 1 | Portada, mapa de secciones y lección 2.1 "El ciclo de 4 tiempos" completa | En revisión |
-| 2 | Lección 2.2 "Las piezas del motor" y progreso guardado | Pendiente |
+| 1 | Portada, mapa de secciones y lección 2.1 "El ciclo de 4 tiempos" completa | Terminado |
+| 2 | Lección 2.2 "Las piezas del motor" y progreso guardado | En revisión |
 | 3 | Lección 2.3 "Cilindrada y compresión" | Pendiente |
 | 4 | Lecciones 2.4 "Par y potencia" y 2.5 "Cuántos cilindros" | Pendiente |
 | 5 | Caso final de la sección 2 y prueba con 3 a 5 personas (MVP) | Pendiente |
@@ -42,6 +42,17 @@ Las secciones grandes (7, 8 y 10) probablemente se dividan en dos sprints al det
 | Como alumno, controlo la animación | Puedo pausar, cambiar la velocidad, saltar de tiempo y mover el cigüeñal a mano |
 | Como alumno, compruebo lo aprendido | 5 preguntas con explicación al responder |
 | Como alumno, resuelvo un caso de taller | Decido en dos pasos y recibo explicación |
+
+## Sprint 2
+
+| Historia | Criterio de aceptación |
+|----------|------------------------|
+| Como alumno, exploro las piezas | Toco una pieza del motor despiezado y veo qué hace y cómo falla |
+| Como alumno, armo el motor | Elijo las piezas en orden y recibo una pista si me equivoco |
+| Como alumno, compruebo y diagnostico | 5 preguntas y el caso del humo azul en tres pasos |
+| Como alumno, conservo mi avance | Al recargar, veo mi puntaje y qué lecciones completé |
+
+Una lección está completada cuando se responde el cuestionario y se resuelve el caso de taller.
 
 ## Ideas para más adelante
 

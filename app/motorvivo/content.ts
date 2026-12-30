@@ -16,7 +16,7 @@ export const sections: Section[] = [
     summary: "El ciclo, las piezas, la compresión y la potencia.",
     lessons: [
       { slug: "ciclo", title: "El ciclo de 4 tiempos", summary: "Cómo la nafta se convierte en giro.", available: true },
-      { slug: "piezas", title: "Las piezas del motor", summary: "Qué es y qué hace cada una." },
+      { slug: "piezas", title: "Las piezas del motor", summary: "Qué es y qué hace cada una.", available: true },
       { slug: "cilindrada", title: "Cilindrada y compresión", summary: "Las medidas que definen un motor." },
       { slug: "par-potencia", title: "Par y potencia", summary: "Cómo leer las curvas." },
       { slug: "cilindros", title: "Cuántos cilindros", summary: "Disposiciones y equilibrado." },

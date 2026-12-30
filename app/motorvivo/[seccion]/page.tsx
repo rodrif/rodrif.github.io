@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { sections } from "../content";
+import { LessonStatus } from "../_components/lesson-status";
 
 export const dynamicParams = false;
 
@@ -76,6 +77,9 @@ export default async function SeccionPage({ params }: Props) {
                 className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition-colors hover:border-slate-400 focus-visible:ring-3 focus-visible:ring-slate-400 focus-visible:outline-none"
               >
                 {content}
+                <span className="mt-3 block">
+                  <LessonStatus slug={lesson.slug} />
+                </span>
                 <span className="mt-auto pt-4 text-sm font-medium text-slate-800 underline underline-offset-4">
                   Abrir lección
                 </span>

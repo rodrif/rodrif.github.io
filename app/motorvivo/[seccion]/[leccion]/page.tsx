@@ -1,7 +1,14 @@
+import type { ComponentType } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { sections } from "../../content";
 import { CycleLesson } from "../../_components/cycle-lesson";
+import { PiezasLesson } from "../../_components/piezas-lesson";
+
+const lessonViews: Record<string, ComponentType> = {
+  ciclo: CycleLesson,
+  piezas: PiezasLesson,
+};
 
 export const dynamicParams = false;
 
@@ -29,8 +36,10 @@ export async function generateMetadata({ params }: Props) {
 export default async function LeccionPage({ params }: Props) {
   const { seccion, leccion } = await params;
   const found = findLesson(seccion, leccion);
-  if (!found || found.lesson.slug !== "ciclo") notFound();
+  if (!found) notFound();
   const { section, lesson } = found;
+  const View = lessonViews[lesson.slug];
+  if (!View) notFound();
 
   return (
     <article className="space-y-8">
@@ -59,7 +68,7 @@ export default async function LeccionPage({ params }: Props) {
         <p className="max-w-2xl text-base leading-relaxed text-slate-700">{lesson.summary}</p>
       </header>
 
-      <CycleLesson />
+      <View />
     </article>
   );
 }
