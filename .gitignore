@@ -45,3 +45,6 @@ LIBRO-Arias Paz*.pdf
 
 # manual de taller
 /manual-taller/
+
+# modelos 3D originales (la versión optimizada está en public/)
+/models/

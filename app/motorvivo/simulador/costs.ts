@@ -1,0 +1,37 @@
+import type { PartId } from "./circuit.ts";
+
+/* Costos de práctica en créditos, no en pesos. Los minutos también son orientativos. */
+export const MINUTE_COST = 2;
+export const MEASURE_MIN = 1;
+export const UNPLUG_MIN = 1;
+export const WIRE = { price: 10, minutes: 20 };
+
+export const partCosts: Record<PartId, { price: number; minutes: number }> = {
+  bateria: { price: 220, minutes: 10 },
+  rele: { price: 90, minutes: 10 },
+  fusible15: { price: 3, minutes: 2 },
+  llave: { price: 130, minutes: 30 },
+  fusible10: { price: 3, minutes: 2 },
+  boton: { price: 60, minutes: 20 },
+  embrague: { price: 25, minutes: 10 },
+  diodo: { price: 15, minutes: 5 },
+  neutro: { price: 35, minutes: 25 },
+  testigo: { price: 5, minutes: 15 },
+  motor: { price: 350, minutes: 30 },
+};
+
+export type Item = { kind: "medir" | "desconectar" } | { kind: "pieza"; part: PartId } | { kind: "cable" };
+
+export function invoice(items: Item[]) {
+  let minutes = 0;
+  let materials = 0;
+  for (const item of items) {
+    const cost =
+      item.kind === "pieza" ? partCosts[item.part] : item.kind === "cable" ? WIRE : { price: 0, minutes: item.kind === "medir" ? MEASURE_MIN : UNPLUG_MIN };
+    minutes += cost.minutes;
+    materials += cost.price;
+  }
+  return { minutes, labour: minutes * MINUTE_COST, materials, total: minutes * MINUTE_COST + materials };
+}
+
+export const costNote = "Precios y tiempos de práctica, en créditos.";

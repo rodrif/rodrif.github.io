@@ -3,7 +3,7 @@ import { GROUND, connectors, parts, wires, type PartId } from "../circuit.ts";
 import { pointName, type BikeState } from "../bike.ts";
 import { BOARD, boxes } from "../board-layout.ts";
 import { PartIcon } from "./part-icons.tsx";
-import { METER_PORT, type Positions, type Pt, wirePoints, wrap } from "./geometry.ts";
+import { METER_PORT, focusViewBox, type Positions, type Pt, wirePoints, wrap } from "./geometry.ts";
 
 export type Selection = { kind: "part"; id: PartId } | { kind: "wire"; id: string } | null;
 export type Color = "red" | "black";
@@ -23,6 +23,7 @@ export type BoardProps = {
   onDragStart: (color: Color, x: number, y: number) => void;
   onDragMove: (x: number, y: number) => void;
   onDragEnd: () => void;
+  focus?: PartId | null;
 };
 
 const INK = "#0f172a";
@@ -78,10 +79,10 @@ export function Board(p: BoardProps) {
   return (
     <svg
       ref={svgRef}
-      viewBox={`0 0 ${BOARD.width} ${BOARD.height}`}
+      viewBox={p.focus ? focusViewBox(p.focus, p.pos) : `0 0 ${BOARD.width} ${BOARD.height}`}
       role="group"
       aria-label="Tablero del circuito de arranque"
-      className="block h-auto w-full min-w-[900px] select-none md:min-w-0"
+      className={p.focus ? "block h-auto max-h-[420px] w-full select-none" : "block h-auto w-full min-w-[900px] select-none md:min-w-0"}
       onPointerMove={(e) => {
         const at = toBoard(e.clientX, e.clientY);
         p.onDragMove(at.x, at.y);
@@ -161,6 +162,21 @@ export function Board(p: BoardProps) {
         <Pin key={point} point={point} at={p.pos[point]} active={p.hover === point} onPin={p.onPin} onHover={p.onHover} />
       ))}
       <Pin point={GROUND} at={p.pos[GROUND]} active={p.hover === GROUND} onPin={p.onPin} onHover={p.onHover} />
+
+      {/* Números de los pines: la referencia está debajo del primer plano. */}
+      {p.focus &&
+        Object.keys(parts[p.focus].pins).map((pin, i) => {
+          const loom = p.pos[`${p.focus}.${pin}~`];
+          const y = loom.y + (boxes[p.focus!].side === "top" ? -16 : 16);
+          return (
+            <g key={`numero-${pin}`} pointerEvents="none">
+              <circle cx={loom.x + 15} cy={y} r={9} fill="#0f172a" stroke="#ffffff" strokeWidth={2} />
+              <text x={loom.x + 15} y={y + 4} textAnchor="middle" fontSize={12} fontWeight={700} fill="#ffffff">
+                {i + 1}
+              </text>
+            </g>
+          );
+        })}
 
       {(["red", "black"] as Color[]).map((color) => {
         const tip = p.tips[color];

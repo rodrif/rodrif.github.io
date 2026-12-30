@@ -70,3 +70,28 @@ export function wrap(text: string, max: number) {
   if (current) lines.push(current);
   return lines;
 }
+
+/* Recorte del tablero alrededor de una pieza, con sus pines. El relé incluye el fusible principal. */
+export function focusViewBox(part: PartId, pos: Positions, margin = 40): string {
+  const parts: PartId[] = part === "rele" ? ["rele", "fusible15"] : [part];
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  const include = (x: number, y: number) => {
+    x0 = Math.min(x0, x);
+    y0 = Math.min(y0, y);
+    x1 = Math.max(x1, x);
+    y1 = Math.max(y1, y);
+  };
+  for (const p of parts) {
+    const b = boxes[p];
+    include(b.x, b.y);
+    include(b.x + b.w, b.y + b.h);
+    for (const pin of Object.keys(b.pins)) {
+      include(pos[`${p}.${pin}`].x, pos[`${p}.${pin}`].y);
+      include(pos[`${p}.${pin}~`].x, pos[`${p}.${pin}~`].y);
+    }
+  }
+  return `${x0 - margin} ${y0 - margin} ${x1 - x0 + 2 * margin} ${y1 - y0 + 2 * margin}`;
+}

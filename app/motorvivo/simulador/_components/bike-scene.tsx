@@ -1,0 +1,326 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import type { PartId } from "../circuit.ts";
+import { spots } from "../bike-view.ts";
+
+export type SceneStatus = { relay: boolean; lamp: boolean; motor: "quieto" | "lento" | "gira"; key: boolean; start: boolean; clutch: boolean; neutral: boolean; blown: PartId[] };
+
+type Props = {
+  selected: PartId | null;
+  hovered: PartId | null;
+  seeInside: boolean;
+  status: SceneStatus;
+  onHover: (part: PartId | null) => void;
+  onSelect: (part: PartId) => void;
+  reduced: boolean;
+  resetKey: number;
+};
+
+const MODEL_URL = "/motorvivo/moto/scene.gltf";
+const MODEL_LENGTH = 2.1;
+const DEFAULT_CAMERA: [number, number, number] = [3.1, 1.25, 0.9];
+const DEFAULT_TARGET: [number, number, number] = [0, 0.62, 0];
+const SPIN = { gira: 0.5, lento: 0.12 } as const;
+const HIT_RADIUS = 0.05;
+
+export function webglAvailable() {
+  try {
+    const canvas = document.createElement("canvas");
+    return Boolean(canvas.getContext("webgl2") ?? canvas.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
+
+function box(w: number, h: number, d: number, color: string) {
+  return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, roughness: 0.6 }));
+}
+
+function cyl(r: number, h: number, color: string) {
+  return new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 16), new THREE.MeshStandardMaterial({ color, roughness: 0.5 }));
+}
+
+const PART_SCALE: Partial<Record<PartId, number>> = { fusible15: 1.6, fusible10: 1.6, llave: 1.2, boton: 1.5, embrague: 1.7, diodo: 1.9, neutro: 1.4, testigo: 1.6 };
+
+/* Si varias zonas se superponen en pantalla, gana la pieza cuyo centro está más cerca del cursor. */
+function pickPart(e: ThreeEvent<MouseEvent | PointerEvent>): PartId {
+  const hits = e.intersections.map((i) => i.eventObject).filter((o) => o.userData.part);
+  const center = new THREE.Vector3();
+  const offset = (o: THREE.Object3D) => {
+    o.getWorldPosition(center);
+    return e.ray.distanceToPoint(center) / e.ray.origin.distanceTo(center);
+  };
+  return hits.reduce((best, o) => (offset(o) < offset(best) ? o : best)).userData.part as PartId;
+}
+
+/* Piezas hechas de primitivas, tamaños aproximados de una moto chica (en metros). */
+function buildPart(part: PartId): THREE.Group {
+  const g = new THREE.Group();
+  const add = (m: THREE.Object3D, x = 0, y = 0, z = 0) => {
+    m.position.set(x, y, z);
+    g.add(m);
+    return m;
+  };
+  switch (part) {
+    case "bateria":
+      add(box(0.07, 0.085, 0.12, "#334155"));
+      add(box(0.072, 0.03, 0.122, "#e2e8f0"), 0, 0.045, 0);
+      add(cyl(0.01, 0.016, "#dc2626"), 0.015, 0.067, 0.04);
+      add(cyl(0.01, 0.016, "#111827"), 0.015, 0.067, -0.04);
+      break;
+    case "rele":
+      add(box(0.045, 0.05, 0.06, "#1d4ed8"));
+      for (const z of [-0.016, 0.016]) add(cyl(0.007, 0.018, "#b45309"), 0, 0.032, z);
+      add(box(0.02, 0.022, 0.03, "#dc2626"), 0, -0.034, 0);
+      break;
+    case "fusible15":
+    case "fusible10":
+      add(box(0.02, 0.025, 0.006, "#fbbf24"));
+      add(box(0.012, 0.004, 0.008, "#9ca3af"), 0, 0.0145, 0);
+      add(box(0.012, 0.004, 0.008, "#9ca3af"), 0, -0.0145, 0);
+      break;
+    case "llave": {
+      add(cyl(0.02, 0.02, "#374151"));
+      add(box(0.004, 0.012, 0.004, "#e5e7eb"), 0, 0.012, 0).rotation.y = 0;
+      break;
+    }
+    case "boton":
+      add(cyl(0.012, 0.015, "#334155"));
+      add(cyl(0.009, 0.006, "#ef4444"), 0, 0.01, 0);
+      break;
+    case "embrague":
+      add(cyl(0.006, 0.01, "#1e293b"));
+      add(box(0.03, 0.004, 0.004, "#111827"), 0.015, 0, 0);
+      break;
+    case "diodo":
+      add(cyl(0.006, 0.02, "#a3e635")).rotation.x = Math.PI / 2;
+      break;
+    case "neutro":
+      add(cyl(0.01, 0.02, "#84cc16"));
+      break;
+    case "testigo":
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.008, 16, 12), new THREE.MeshStandardMaterial({ color: "#facc15", emissive: "#000000" })));
+      break;
+    case "motor": {
+      add(cyl(0.03, 0.08, "#64748b")).rotation.z = Math.PI / 2;
+      add(cyl(0.004, 0.09, "#e2e8f0")).rotation.z = Math.PI / 2;
+      break;
+    }
+  }
+  return g;
+}
+
+function Model({ onLoaded, onError }: { onLoaded: (group: THREE.Group) => void; onError: () => void }) {
+  useEffect(() => {
+    let alive = true;
+    new GLTFLoader().load(
+      MODEL_URL,
+      (gltf) => {
+        if (!alive) return;
+        const scene = gltf.scene;
+        const box = new THREE.Box3().setFromObject(scene);
+        const size = box.getSize(new THREE.Vector3());
+        const scale = MODEL_LENGTH / Math.max(size.x, size.z);
+        scene.scale.setScalar(scale);
+        const centered = new THREE.Box3().setFromObject(scene);
+        const center = centered.getCenter(new THREE.Vector3());
+        scene.position.set(-center.x, -centered.min.y, -center.z);
+        onLoaded(scene);
+      },
+      undefined,
+      () => onError(),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [onLoaded, onError]);
+  return null;
+}
+
+function Scene(props: Props & { onReady: (r: { bodyMeshes: THREE.Mesh[] }) => void; onFail: () => void }) {
+  const { camera, gl, invalidate: inv } = useThree();
+  const failProp = props.onFail;
+  const onFail = useCallback(() => failProp(), [failProp]);
+  const controlsRef = useRef<OrbitControls | null>(null);
+  const [body, setBody] = useState<THREE.Group | null>(null);
+  const built = useMemo(() => {
+    const groups: Partial<Record<PartId, THREE.Group>> = {};
+    for (const part of Object.keys(spots) as PartId[]) {
+      const g = buildPart(part);
+      g.position.set(...spots[part].at);
+      g.scale.setScalar(PART_SCALE[part] ?? 1);
+      g.userData.part = part;
+      groups[part] = g;
+    }
+    return groups;
+  }, []);
+  const { onReady } = props;
+  const onLoaded = useCallback(
+    (group: THREE.Group) => {
+      group.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) m.material = (m.material as THREE.Material).clone();
+      });
+      setBody(group);
+      onReady({ bodyMeshes: [] });
+      inv();
+    },
+    [onReady, inv],
+  );
+
+  useEffect(() => {
+    const controls = new OrbitControls(camera, gl.domElement);
+    controls.enablePan = false;
+    controls.minDistance = 0.6;
+    controls.maxDistance = 4;
+    controls.maxPolarAngle = Math.PI / 2 - 0.05;
+    controls.target.set(...DEFAULT_TARGET);
+    camera.position.set(...DEFAULT_CAMERA);
+    controls.addEventListener("change", () => inv());
+    controls.update();
+    controlsRef.current = controls;
+    return () => controls.dispose();
+  }, [camera, gl, inv]);
+
+  useEffect(() => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    const to = (props.selected ? spots[props.selected].from : DEFAULT_CAMERA) as [number, number, number];
+    const target = (props.selected ? spots[props.selected].at : DEFAULT_TARGET) as [number, number, number];
+    const from = camera.position.clone();
+    const fromTarget = controls.target.clone();
+    const end = new THREE.Vector3(...to);
+    const endTarget = new THREE.Vector3(...target);
+    if (props.reduced) {
+      camera.position.copy(end);
+      controls.target.copy(endTarget);
+      controls.update();
+      inv();
+      return;
+    }
+    const start = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / 600);
+      const e = t * t * (3 - 2 * t);
+      camera.position.lerpVectors(from, end, e);
+      controls.target.lerpVectors(fromTarget, endTarget, e);
+      controls.update();
+      inv();
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [props.selected, props.resetKey, props.reduced, camera, inv]);
+
+  useEffect(() => {
+    if (!body) return;
+    body.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const mat = mesh.material as THREE.MeshStandardMaterial;
+      mat.transparent = props.seeInside;
+      mat.opacity = props.seeInside ? 0.18 : 1;
+      mat.depthWrite = !props.seeInside;
+      mat.needsUpdate = true;
+    });
+    inv();
+  }, [props.seeInside, body, inv]);
+
+  useEffect(() => {
+    for (const part of Object.keys(built) as PartId[]) {
+      const g = built[part]!;
+      g.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const mat = mesh.material as THREE.MeshStandardMaterial;
+        if (!mat.emissive) return;
+        const lit = (part === "testigo" && props.status.lamp) || (part === "fusible15" && props.status.blown.includes(part)) || (part === "fusible10" && props.status.blown.includes(part));
+        const active = props.selected === part ? 0.7 : props.hovered === part ? 0.35 : 0;
+        mat.emissive.set(part === "testigo" && props.status.lamp ? "#facc15" : props.selected === part ? "#2563eb" : "#60a5fa");
+        mat.emissiveIntensity = lit ? 0.9 : active;
+      });
+    }
+    inv();
+  }, [built, props.selected, props.hovered, props.status.lamp, props.status.blown, inv]);
+
+  useEffect(() => {
+    const spin = props.status.motor === "gira" ? SPIN.gira : props.status.motor === "lento" ? SPIN.lento : 0;
+    if (!spin) return;
+    let frame = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const shaft = built.motor?.children[1];
+      if (shaft) shaft.rotation.y += (now - last) / 1000 * spin * Math.PI * 2;
+      last = now;
+      inv();
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [props.status.motor, built, inv]);
+
+  return (
+    <>
+      <ambientLight intensity={1.6} />
+      <hemisphereLight args={["#ffffff", "#cbd5e1", 1.6]} />
+      <directionalLight position={[3, 3, 2]} intensity={2.4} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.001, 0]}>
+        <circleGeometry args={[2.2, 48]} />
+        <meshBasicMaterial color="#e2e8f0" transparent opacity={0.8} />
+      </mesh>
+      <Model onLoaded={onLoaded} onError={onFail} />
+      {body && <primitive object={body} />}
+      {(Object.keys(built) as PartId[]).map((part) => (
+        <primitive key={part} object={built[part]!} />
+      ))}
+      {(Object.keys(spots) as PartId[]).map((part) => (
+        <mesh
+          key={`hit-${part}`}
+          position={spots[part].at}
+          userData={{ part }}
+          onPointerMove={(e) => {
+            e.stopPropagation();
+            props.onHover(pickPart(e));
+            document.body.style.cursor = "pointer";
+          }}
+          onPointerOut={() => {
+            props.onHover(null);
+            document.body.style.cursor = "";
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            props.onSelect(pickPart(e));
+          }}
+        >
+          <sphereGeometry args={[HIT_RADIUS, 12, 8]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      ))}
+    </>
+  );
+}
+
+export default function BikeScene(props: Props) {
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const readyHandler = useCallback(() => setReady(true), []);
+  const failHandler = useCallback(() => setFailed(true), []);
+  const supported = useMemo(() => (typeof window === "undefined" ? true : webglAvailable()), []);
+  if (!supported || failed) {
+    return <p className="flex h-full items-center justify-center p-6 text-center text-sm text-slate-700">No se pudo mostrar la moto en 3D. Usá la vista del circuito.</p>;
+  }
+  return (
+    <div className="relative h-full w-full">
+      {!ready && <p className="absolute inset-0 flex items-center justify-center text-sm text-slate-600">Cargando la moto…</p>}
+      <Canvas frameloop="demand" dpr={[1, 1.5]} camera={{ fov: 35, near: 0.05, far: 50 }} gl={{ antialias: true, preserveDrawingBuffer: true }} onCreated={({ gl }) => gl.setClearColor("#f8fafc")}>
+        <Scene {...props} onReady={readyHandler} onFail={failHandler} />
+      </Canvas>
+    </div>
+  );
+}

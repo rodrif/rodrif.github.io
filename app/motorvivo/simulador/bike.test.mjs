@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { applyFuses, delivers, measure, newBike, observe, repairWire, replacePart } from "./bike.ts";
 import { faults } from "./circuit.ts";
+import { invoice } from "./costs.ts";
 
 const on = (fault, extra = {}) => applyFuses({ ...newBike(fault), key: true, ...extra });
 const press = (fault, extra = {}) => on(fault, { start: true, ...extra });
@@ -91,4 +92,8 @@ test("cada falla se resuelve solo con su reparación", () => {
   /* Con el cable en corto, el fusible nuevo se vuelve a quemar. */
   const again = replacePart(press("corto"), "fusible10").state;
   assert.deepEqual(applyFuses({ ...again, start: true }).blown, ["fusible10"]);
+});
+
+test("factura: medir y cambiar un fusible", () => {
+  assert.deepEqual(invoice([{ kind: "medir" }, { kind: "pieza", part: "fusible15" }]), { minutes: 3, labour: 6, materials: 3, total: 9 });
 });

@@ -139,12 +139,35 @@ function PartDetail({
   );
 }
 
+export function InvoicePanel({ bill, note }: { bill: { minutes: number; labour: number; materials: number; total: number }; note: string }) {
+  return (
+    <section aria-labelledby="factura" className="space-y-3 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+      <h3 id="factura" className="text-lg font-semibold">
+        Factura
+      </h3>
+      <dl className="grid grid-cols-2 gap-2 text-sm">
+        <dt>Minutos de taller</dt>
+        <dd className="text-right tabular-nums">{bill.minutes} min</dd>
+        <dt>Mano de obra</dt>
+        <dd className="text-right tabular-nums">{bill.labour} créditos</dd>
+        <dt>Repuestos</dt>
+        <dd className="text-right tabular-nums">{bill.materials} créditos</dd>
+        <dt className="font-semibold">Total</dt>
+        <dd className="text-right text-base font-semibold tabular-nums">{bill.total} créditos</dd>
+      </dl>
+      <p className="text-xs leading-relaxed text-slate-600">{note}</p>
+    </section>
+  );
+}
+
 export function DeliveryPanel({
   state,
   explanation,
   measured,
   changed,
   unnecessary,
+  total,
+  best,
   onDeliver,
   onNext,
   onRepeat,
@@ -154,6 +177,8 @@ export function DeliveryPanel({
   measured: number;
   changed: number;
   unnecessary: number;
+  total: number;
+  best: number | undefined;
   onDeliver: () => void;
   onNext: () => void;
   onRepeat: () => void;
@@ -183,6 +208,10 @@ export function DeliveryPanel({
             <li>Mediciones hechas: {measured}</li>
             <li>
               Piezas y cables cambiados: {changed} ({unnecessary} sin necesidad)
+            </li>
+            <li>
+              Total de la factura: {total} créditos
+              {best !== undefined && ` · Mejor: ${best} créditos`}
             </li>
           </ul>
           <div className="grid grid-cols-2 gap-2">

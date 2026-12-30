@@ -2,12 +2,13 @@
 
 Simulador de diagnóstico: llega una moto con una orden de trabajo, el alumno investiga con instrumentos, saca, desconecta y cambia piezas, repara y entrega. Referencia: [Electude Simulator](https://simulator.electude.com/sim/help/EN.html). Se toma la forma de trabajo; el diseño, los dibujos y los casos son propios.
 
-Estado: aprobado. Etapa 1 en revisión.
+Estado: aprobado. Etapa 1 terminada. Entrega 2.1 en revisión.
 
 ## Decisiones
 
 - **Moto:** 150 con arranque eléctrico, basada en el manual de taller de la Honda CG150 Titan (carpeta `manual-taller/`, fuera de git). En pantalla se presenta como "150 genérica".
 - **Dispositivo:** primero computadora y tableta.
+- **Faro y luz de posición:** en esta moto los alimenta el alternador (15-0), así que van en la etapa 4, con el motor en marcha.
 - **Uso:** enseñanza y venta, o publicidad. El manual tiene derechos de autor: se usan los datos (valores, colores de cable, conexiones), no sus textos, fotos ni diagramas.
 
 ## Diferencia con las lecciones actuales
@@ -35,9 +36,9 @@ Cada etapa termina en algo que se puede usar. Las etapas grandes se dividen en s
 | Etapa | Entregable | Se aprueba si |
 |-------|-----------|---------------|
 | 1. Banco de pruebas | Circuito de arranque completo. Multímetro con dos puntas, desconectar, cambiar piezas y reparar cables. 8 casos | Medir se siente natural y los valores son creíbles |
-| 2. Primera moto | Arranque y luces completos, vista con zoom, diagrama, cambio de piezas, orden de trabajo, costo y verificación. 3 casos | Alguien resuelve un caso sin ayuda |
+| 2. Primera moto | 2.1: moto 3D para ubicar cada pieza, primer plano para medir y factura. 2.2: freno, giros y bocina, con 3 casos o más | Alguien resuelve un caso sin ayuda |
 | 3. Banco de fallas | 10 a 15 casos, fallas al azar, lámpara de prueba, pistas e informe del recorrido | Los casos no se resuelven de memoria |
-| 4. Carga y encendido | Motor en marcha, osciloscopio, captador, CDI y bobina | Las señales se distinguen y sirven para diagnosticar |
+| 4. Carga y encendido | Motor en marcha, faro y luz de posición, osciloscopio, captador, CDI y bobina | Las señales se distinguen y sirven para diagnosticar |
 | 5. Inyección | Central, sensores, escáner y caja de pines | Se diagnostica un sensor sin cambiar piezas al azar |
 | 6. Mecánica | Desarme, compresión, fugas y holgura de válvulas | |
 | 7. Aula | Cuentas, grupos y resultados por alumno. Requiere un servidor | |
@@ -50,7 +51,7 @@ Cada etapa termina en algo que se puede usar. Las etapas grandes se dividen en s
 | Moto completa (etapa 2) | Three.js con `@react-three/fiber` y un modelo 3D existente | Resuelve el realismo sin dibujar la moto a mano |
 | Osciloscopio (etapa 4) | uPlot, a evaluar | Liviano y pensado para señales |
 
-Modelo 3D candidato: [Mid Poly Motorcycle](https://sketchfab.com/3d-models/mid-poly-motorcycle-honda-titan-160-d3c83ca58e86449b89b75d1986d57daf), de Crimson. Licencia CC BY 4.0: permite uso comercial citando al autor. Tiene 37 mil triángulos y un solo material. Muestra la moto por fuera, así que las piezas eléctricas se agregan aparte. Hay que descargarlo con una cuenta de Sketchfab y probarlo antes de decidir.
+Modelo 3D candidato: [Mid Poly Motorcycle](https://sketchfab.com/3d-models/mid-poly-motorcycle-honda-titan-160-d3c83ca58e86449b89b75d1986d57daf), de Crimson. Licencia CC BY 4.0: permite uso comercial citando al autor. Tiene 37 mil triángulos y un solo material. Muestra la moto por fuera, así que las piezas eléctricas se agregan aparte. El original queda en `models/`, fuera de git; en `public/motorvivo/moto/` va la versión con texturas reducidas. Se usa three + `@react-three/fiber`.
 
 ## Datos tomados del manual
 
