@@ -8,12 +8,13 @@ Plataforma interactiva para aprender mecánica de motos con animaciones, simulad
 
 ## Cómo es cada lección
 
-Cada lección trata una sola idea, dura de 5 a 10 minutos y tiene cuatro pasos:
+Cada lección trata una sola idea, dura de 5 a 10 minutos y tiene cinco pasos:
 
-1. **Mirá:** animación o dibujo con las piezas rotuladas.
-2. **Probá:** controles para mover, acelerar, pausar o romper algo y ver qué pasa.
-3. **Comprobá:** 3 a 5 preguntas (opción múltiple, unir, ordenar, señalar la pieza).
-4. **Diagnosticá:** un caso de taller con síntoma, mediciones y posible causa.
+1. **Teoría:** texto corto y propio con los conceptos que se usan en la lección.
+2. **Mirá:** animación o dibujo con las piezas rotuladas.
+3. **Probá:** controles para mover, acelerar, pausar o romper algo y ver qué pasa.
+4. **Comprobá:** 3 a 5 preguntas (opción múltiple, unir, ordenar, señalar la pieza).
+5. **Diagnosticá:** un caso de taller con síntoma, mediciones y posible causa.
 
 ## Secciones
 
@@ -50,7 +51,7 @@ Quedan fuera por ahora conducción (XII) y el catálogo de modelos (XV).
 |------|-----------|
 | `/motorvivo` | Portada y mapa de secciones sobre el dibujo de una moto |
 | `/motorvivo/<seccion>` | Lecciones y progreso de la sección |
-| `/motorvivo/<seccion>/<leccion>` | Lección de cuatro pasos |
+| `/motorvivo/<seccion>/<leccion>` | Lección de cinco pasos |
 | `/motorvivo/glosario` | Términos con su dibujo |
 
 ## Tecnología

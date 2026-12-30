@@ -4,7 +4,7 @@ import { useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { quiz, workshopCase } from "../content";
+import { quiz, theory, workshopCase } from "../content";
 import { CycleAnimation } from "./cycle-animation";
 import { QuestionCard } from "./question-card";
 
@@ -78,11 +78,14 @@ function Workshop() {
 }
 
 export function CycleLesson() {
-  const [tab, setTab] = useState("mirar");
+  const [tab, setTab] = useState("teoria");
 
   return (
     <Tabs value={tab} onValueChange={setTab} className="w-full min-w-0">
-      <TabsList className="grid h-auto w-full grid-cols-3">
+      <TabsList className="grid h-auto! w-full grid-cols-2 sm:grid-cols-4">
+        <TabsTrigger value="teoria" className={tabTriggerClass}>
+          Teoría
+        </TabsTrigger>
         <TabsTrigger value="mirar" className={tabTriggerClass}>
           Mirá y probá
         </TabsTrigger>
@@ -93,6 +96,21 @@ export function CycleLesson() {
           Diagnosticá
         </TabsTrigger>
       </TabsList>
+      <TabsContent value="teoria" className="mt-6">
+        <div className="max-w-2xl space-y-6">
+          {theory.map((block) => (
+            <section key={block.title} className="space-y-2">
+              <h2 className="text-xl font-semibold">{block.title}</h2>
+              {block.paragraphs.map((paragraph) => (
+                <p key={paragraph} className="text-base leading-relaxed text-slate-700">
+                  {paragraph}
+                </p>
+              ))}
+            </section>
+          ))}
+          <Button onClick={() => setTab("mirar")}>Ver la animación</Button>
+        </div>
+      </TabsContent>
       <TabsContent value="mirar" forceMount className={tabContentClass}>
         <CycleAnimation active={tab === "mirar"} />
       </TabsContent>

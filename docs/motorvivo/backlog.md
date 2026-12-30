@@ -37,6 +37,7 @@ Las secciones grandes (7, 8 y 10) probablemente se dividan en dos sprints al det
 |----------|------------------------|
 | Como visitante, veo las 12 secciones | La portada las muestra y distingue la disponible de las próximas |
 | Como alumno, entro a la sección 2 | Veo sus lecciones y cuál se puede abrir |
+| Como alumno, leo la teoría | Antes de la animación leo los conceptos de la lección |
 | Como alumno, miro el ciclo | El pistón, la biela, el cigüeñal y las válvulas se mueven sincronizados y se nombra el tiempo actual |
 | Como alumno, controlo la animación | Puedo pausar, cambiar la velocidad, saltar de tiempo y mover el cigüeñal a mano |
 | Como alumno, compruebo lo aprendido | 5 preguntas con explicación al responder |

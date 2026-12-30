@@ -2,6 +2,8 @@
 
 Guía temática: Arias-Paz, capítulo II (páginas impresas desde la 33). Al terminar, el alumno explica cómo el motor convierte combustible en giro, nombra sus piezas y relaciona cilindrada, compresión, par y potencia.
 
+Todas las lecciones empiezan con un paso de teoría.
+
 | Lección | Mirá | Probá | Comprobá | Diagnosticá |
 |---------|------|-------|----------|-------------|
 | 2.1 El ciclo de 4 tiempos | Motor en corte animado | Velocidad, pausa, tiempo y ángulo del cigüeñal | Qué hacen pistón y válvulas en cada tiempo | Poca compresión por una válvula |

@@ -65,6 +65,38 @@ export const strokes = [
   },
 ];
 
+export const theory: { title: string; paragraphs: string[] }[] = [
+  {
+    title: "Qué hace un motor",
+    paragraphs: [
+      "Un motor de combustión transforma la energía de la nafta en movimiento. Dentro del cilindro se quema una mezcla de aire y nafta: los gases se calientan, aumentan la presión y empujan el pistón.",
+      "El pistón solo sube y baja. La biela transmite ese movimiento al cigüeñal, que lo convierte en el giro que después llega a la rueda trasera.",
+    ],
+  },
+  {
+    title: "Las piezas que vas a ver",
+    paragraphs: [
+      "El cilindro es el tubo por donde se desliza el pistón. Los segmentos son aros que sellan el espacio entre los dos.",
+      "La culata cierra el cilindro por arriba. En ella están la bujía, que produce la chispa, la válvula de admisión, que deja entrar la mezcla, y la válvula de escape, que deja salir los gases quemados.",
+      "El bulón une el pistón con la biela. El cigüeñal gira dentro del cárter.",
+    ],
+  },
+  {
+    title: "Puntos muertos y carrera",
+    paragraphs: [
+      "El punto más alto que alcanza el pistón se llama punto muerto superior (PMS) y el más bajo, punto muerto inferior (PMI). El recorrido entre ambos es la carrera.",
+      "Cada carrera corresponde a media vuelta del cigüeñal, es decir, 180°.",
+    ],
+  },
+  {
+    title: "Los cuatro tiempos",
+    paragraphs: [
+      "El ciclo se completa en cuatro carreras: admisión, compresión, explosión y escape. Son dos vueltas del cigüeñal, 720°, y después todo vuelve a empezar.",
+      "Solo la explosión produce trabajo. En los otros tres tiempos el motor sigue girando gracias a la energía acumulada en el volante de inercia y, si tiene varios cilindros, al empuje de los demás.",
+    ],
+  },
+];
+
 export const simplification =
   "Este es el ciclo teórico. En un motor real, las válvulas abren antes y cierran después de los puntos muertos, y la chispa salta un poco antes de que el pistón llegue arriba. Lo vas a ver en Distribución.";
 
