@@ -31,9 +31,9 @@ export function CycleAnimation({ active }: { active: boolean }) {
   useEffect(() => {
     if (!playing || !active) return;
     let frame = 0;
-    let last = performance.now();
+    let last: number | undefined;
     const tick = (now: number) => {
-      const elapsed = Math.min(now - last, 100) / 1000;
+      const elapsed = Math.min(now - (last ?? now), 100) / 1000;
       last = now;
       setTheta((t) => (t + elapsed * rpm * DEGREES_PER_RPM_SECOND) % 720);
       frame = requestAnimationFrame(tick);
