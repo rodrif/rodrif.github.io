@@ -11,8 +11,14 @@ import { FinalCase } from "../../_components/final-case";
 import { PartesLesson } from "../../_components/partes-lesson";
 import { TiposLesson } from "../../_components/tipos-lesson";
 import { MandosLesson } from "../../_components/mandos-lesson";
+import { LevasLesson } from "../../_components/levas-lesson";
+import { DiagramaLesson } from "../../_components/diagrama-lesson";
+import { ReglajeLesson } from "../../_components/reglaje-lesson";
 
 const lessonViews: Record<string, ComponentType> = {
+  levas: LevasLesson,
+  diagrama: DiagramaLesson,
+  reglaje: ReglajeLesson,
   ciclo: CycleLesson,
   piezas: PiezasLesson,
   cilindrada: CilindradaLesson,

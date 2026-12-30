@@ -28,8 +28,9 @@ Roles: Facundo es Product Owner (prioriza y acepta); Devin desarrolla.
 | 3 | Lección 2.3 "Cilindrada y compresión" | Terminado |
 | 4 | Lecciones 2.4 "Par y potencia" y 2.5 "Cuántos cilindros" | Terminado |
 | 5 | Caso final de la sección 2 y prueba con 3 a 5 personas (MVP) | Terminado |
-| 6 | Sección 1 "Conocé tu moto" | En revisión |
-| 7 en adelante | Una sección por sprint: 3, 4, 5, 6, 7, 8, 9, 10, 11 y 12 | Pendiente |
+| 6 | Sección 1 "Conocé tu moto" | Terminado |
+| 7 | Sección 3 "Distribución" | En revisión |
+| 8 en adelante | Una sección por sprint: 4, 5, 6, 7, 8, 9, 10, 11 y 12 | Pendiente |
 
 Las secciones grandes (7, 8 y 10) probablemente se dividan en dos sprints al detallarlas.
 
@@ -91,6 +92,15 @@ Una lección está completada cuando se responde el cuestionario y se resuelve e
 | Como alumno, conozco las partes | Toco la moto dibujada y encuentro la pieza que se me pide |
 | Como alumno, distingo los tipos | Comparo siluetas y recomiendo una moto a cada cliente |
 | Como alumno, uso los mandos | Ubico cada mando y ordeno la secuencia de arranque |
+| Como alumno, compruebo y diagnostico | 5 preguntas y un caso en cada lección |
+
+## Sprint 7
+
+| Historia | Criterio de aceptación |
+|----------|------------------------|
+| Como alumno, veo cómo se abren las válvulas | Giro el cigüeñal y la leva, a la mitad de velocidad, mueve las válvulas |
+| Como alumno, ajusto el diagrama | Cambio las cuatro cotas y compruebo tres desafíos |
+| Como alumno, reglo las válvulas | Dejo admisión y escape dentro del valor de ejemplo y lo compruebo |
 | Como alumno, compruebo y diagnostico | 5 preguntas y un caso en cada lección |
 
 ## Ideas para más adelante

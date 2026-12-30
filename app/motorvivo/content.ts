@@ -32,7 +32,16 @@ export const sections: Section[] = [
       { slug: "caso-final", title: "Caso final: la 125 sin fuerza", summary: "Diagnosticá con todo lo que aprendiste.", available: true, caseOnly: true },
     ],
   },
-  { slug: "distribucion", title: "Distribución", summary: "Válvulas, árbol de levas y reglaje." },
+  {
+    slug: "distribucion",
+    title: "Distribución",
+    summary: "Válvulas, árbol de levas y reglaje.",
+    lessons: [
+      { slug: "levas", title: "Levas y mando", summary: "Cómo se abren las válvulas.", available: true },
+      { slug: "diagrama", title: "El diagrama de distribución", summary: "Cuándo abren y cierran.", available: true },
+      { slug: "reglaje", title: "Reglaje de válvulas", summary: "La holgura justa.", available: true },
+    ],
+  },
   { slug: "dos-tiempos-y-rotativo", title: "2 tiempos y rotativo", summary: "Lumbreras, láminas, escape y Wankel." },
   { slug: "refrigeracion", title: "Refrigeración", summary: "Aire, líquido y aceite." },
   { slug: "lubricacion", title: "Lubricación", summary: "Aceites y su recorrido por el motor." },
