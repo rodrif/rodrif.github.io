@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { saveLessonProgress, useProgress } from "../../_components/progress";
 import { applyFuses, delivers, measure, newBike, observe, pointName, repairWire, replacePart, type BikeState, type Mode } from "../bike.ts";
@@ -8,8 +8,8 @@ import { cases } from "../cases.ts";
 import { connectors, faults, parts, wires, type PartId } from "../circuit.ts";
 import { Board, type Color, type Selection } from "./board.tsx";
 import { nearestPoint, pointPositions, type Pt } from "./geometry.ts";
-import { Meter, displayFor } from "./meter.tsx";
-import { ControlPanel, DeliveryPanel, LogPanel, SelectionPanel } from "./panels.tsx";
+import { Toolbar, displayFor } from "./meter.tsx";
+import { ControlRow, DeliveryPanel, LogPanel, SelectionPanel, StatusStrip } from "./panels.tsx";
 
 type Case = (typeof cases)[number];
 type Drag = { color: Color; x: number; y: number; snap: string | null };
@@ -18,8 +18,10 @@ type Probes = Record<Color, string | null>;
 const KEY_NOTE = "Conviene cortar la llave antes de desconectar.";
 const EMPTY_PROBES: Probes = { red: null, black: null };
 const IDLE_HINT = "Pasá el cursor o usá Tab sobre un punto para ver su nombre.";
+const ARMED_HINT: Record<Color, string> = { red: "Elegí el punto para la punta roja.", black: "Elegí el punto para la punta negra." };
 
 const freshBike = (c: Case) => applyFuses(newBike(c.fault));
+const connectorName = (id: string) => connectors.find((c) => c.id === id)?.name ?? id;
 
 export function Simulator() {
   const progress = useProgress();
@@ -43,6 +45,15 @@ export function Simulator() {
   const pos = useMemo(() => pointPositions(bike.unplugged), [bike.unplugged]);
   const status = useMemo(() => observe(bike), [bike]);
   const reading = useMemo(() => (probes.red && probes.black ? measure(bike, mode, probes.red, probes.black) : null), [bike, mode, probes]);
+  const shown = displayFor(reading, mode);
+
+  useEffect(() => {
+    if (!selection || window.innerWidth >= 768) return;
+    const el = document.getElementById("seleccion");
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [selection]);
 
   const tipAt = (color: Color): Pt | null => {
     if (drag?.color === color) return { x: drag.x, y: drag.y };
@@ -160,14 +171,15 @@ export function Simulator() {
     saveLessonProgress(`sim-${current.id}`, { workshop: true });
   };
 
-  const readout = hover ? pointName(hover) : (readoutHint ?? IDLE_HINT);
+  const namesLine = probes.red && probes.black ? `${pointName(probes.red)}  →  ${pointName(probes.black)}` : probes.red ? `Roja: ${pointName(probes.red)}` : probes.black ? `Negra: ${pointName(probes.black)}` : null;
+  const readout = hover ? pointName(hover) : (shown.hint ?? (armed ? ARMED_HINT[armed] : (readoutHint ?? namesLine ?? IDLE_HINT)));
 
   return (
-    <div className="space-y-6 xl:-mx-16">
+    <div className="space-y-4 xl:-mx-16">
       <header className="space-y-2">
         <h1 className="text-3xl font-bold tracking-tight">Simulador de diagnóstico</h1>
         <p className="max-w-3xl text-base leading-relaxed text-slate-700">
-          Medí, desconectá y reparás el circuito de arranque. Cada caso tiene una falla distinta; cuando creas tenerla, entregá la moto.
+          Medí, desconectá y repará el circuito de arranque. Cada caso tiene una falla distinta; cuando creas haberla resuelto, entregá la moto.
         </p>
       </header>
 
@@ -192,54 +204,57 @@ export function Simulator() {
         </div>
       </section>
 
-      <section aria-labelledby="tablero" className="space-y-3">
-        <h2 id="tablero" className="sr-only">
-          Tablero
-        </h2>
-        <p role="status" aria-live="polite" className="min-h-6 rounded-lg bg-slate-100 px-4 py-2 text-base font-semibold text-slate-900">
-          {readout}
-        </p>
-        <div className="overflow-x-auto rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200">
-          <Board
-            bike={bike}
-            status={status}
-            pos={pos}
-            probes={probes}
-            tips={tips}
-            selection={selection}
-            hover={hover}
-            onHover={setHover}
-            onPin={onPin}
-            onSelectPart={(id) => setSelection({ kind: "part", id })}
-            onSelectWire={(id) => setSelection({ kind: "wire", id })}
-            onDragStart={dragStart}
-            onDragMove={dragMove}
-            onDragEnd={dragEnd}
-          />
-        </div>
+      <div className="sticky top-0 z-30 bg-slate-50 pt-1">
+        <Toolbar
+          mode={mode}
+          onMode={setMode}
+          armed={armed}
+          onArm={arm}
+          onRetire={retire}
+          reading={reading}
+          readout={readout}
+        />
+      </div>
+      <div className="z-20 bg-slate-50 pb-2 md:sticky md:top-[108px]">
+        <ControlRow bike={bike} onKey={toggleKey} onStart={toggleStart} onClutch={toggleClutch} onNeutral={toggleNeutral} />
+      </div>
+
+      <section aria-label="Tablero" className="overflow-x-auto rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200">
+        <Board
+          bike={bike}
+          status={status}
+          pos={pos}
+          probes={probes}
+          tips={tips}
+          selection={selection}
+          hover={hover}
+          onHover={setHover}
+          onPin={onPin}
+          onSelectPart={(id) => setSelection({ kind: "part", id })}
+          onSelectWire={(id) => setSelection({ kind: "wire", id })}
+          onDragStart={dragStart}
+          onDragMove={dragMove}
+          onDragEnd={dragEnd}
+        />
       </section>
 
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        <Meter mode={mode} onMode={setMode} probes={probes} armed={armed} onArm={arm} onRetire={retire} reading={reading} />
-        <ControlPanel bike={bike} status={status} notice={notice} onKey={toggleKey} onStart={toggleStart} onClutch={toggleClutch} onNeutral={toggleNeutral} />
-        <div className="space-y-6">
-          <SelectionPanel bike={bike} selection={selection} feedback={feedback} onUnplug={unplug} onPlug={plug} onReplace={replace} onRepairWire={repair} />
-          <DeliveryPanel
-            state={delivery}
-            explanation={faults[current.fault].explanation}
-            measured={placements.length}
-            changed={changes.length}
-            unnecessary={changes.filter((needed) => !needed).length}
-            onDeliver={deliver}
-            onNext={nextCase}
-            onRepeat={() => resetAll(current)}
-          />
-        </div>
+      <StatusStrip status={status} notice={notice} />
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <SelectionPanel bike={bike} selection={selection} feedback={feedback} onUnplug={unplug} onPlug={plug} onReplace={replace} onRepairWire={repair} />
+        <DeliveryPanel
+          state={delivery}
+          explanation={faults[current.fault].explanation}
+          measured={placements.length}
+          changed={changes.length}
+          unnecessary={changes.filter((needed) => !needed).length}
+          onDeliver={deliver}
+          onNext={nextCase}
+          onRepeat={() => resetAll(current)}
+        />
       </div>
 
       <LogPanel entries={log} />
     </div>
   );
 }
-
-const connectorName = (id: string) => connectors.find((c) => c.id === id)?.name ?? id;

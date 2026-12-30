@@ -27,7 +27,6 @@ export function displayFor(reading: Reading | null, mode: Mode): { main: string;
 export function Toolbar({
   mode,
   onMode,
-  probes,
   armed,
   onArm,
   onRetire,
@@ -36,7 +35,6 @@ export function Toolbar({
 }: {
   mode: Mode;
   onMode: (mode: Mode) => void;
-  probes: Record<Color, string | null>;
   armed: Color | null;
   onArm: (color: Color) => void;
   onRetire: () => void;

@@ -232,5 +232,5 @@ Plan completo en [plan-simulador.md](plan-simulador.md).
 
 | Etapa | Estado |
 |-------|--------|
-| 1. Banco de pruebas: circuito de arranque | En curso |
+| 1. Banco de pruebas: circuito de arranque | En revisión |
 | 2. Primera moto (vista 3D, arranque y luces) | Pendiente |

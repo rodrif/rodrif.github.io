@@ -25,6 +25,41 @@ export type BoardProps = {
   onDragEnd: () => void;
 };
 
+const INK = "#0f172a";
+const LINE = "#334155";
+const ICON_W = 40;
+const ICON_H = 36;
+
+/* Nombre arriba y dibujo debajo cuando el conector está abajo; al revés cuando está arriba. */
+function boxArt(part: PartId) {
+  const box = boxes[part];
+  const name = parts[part].name;
+  if (part === "fusible15") {
+    const lines = wrap(name, 9);
+    const scale = 1.3;
+    const blockH = (lines.length - 1) * 17 + 14;
+    const top = box.y + (box.h - blockH) / 2 + 12;
+    return {
+      icon: { x: box.x + 10, y: box.y + 9, scale },
+      labels: lines.map((text, i) => ({ text, x: box.x + 68, y: top + i * 17, anchor: "start" as const })),
+    };
+  }
+  const lines = wrap(name, box.w >= 150 ? 22 : 13);
+  const labelBlock = (lines.length - 1) * 17 + 14;
+  const bottomSide = box.side === "bottom";
+  const labelTop = bottomSide ? box.y + 8 : box.y + box.h - 8 - labelBlock;
+  const areaTop = bottomSide ? labelTop + labelBlock + 8 : box.y + 8;
+  const areaBottom = bottomSide ? box.y + box.h - 8 : labelTop - 8;
+  const areaH = areaBottom - areaTop;
+  const scale = Math.min(1.6, areaH / ICON_H, (box.w - 12) / ICON_W);
+  const cx = box.x + box.w / 2;
+  const cy = areaTop + areaH / 2;
+  return {
+    icon: { x: cx - (ICON_W * scale) / 2, y: cy - (ICON_H * scale) / 2, scale },
+    labels: lines.map((text, i) => ({ text, x: cx, y: labelTop + 12 + i * 17, anchor: "middle" as const })),
+  };
+}
+
 export function Board(p: BoardProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const toBoard = (clientX: number, clientY: number): Pt => {
@@ -37,8 +72,7 @@ export function Board(p: BoardProps) {
     const local = pt.matrixTransform(matrix.inverse());
     return { x: local.x, y: local.y };
   };
-  const unplugged = p.bike.unplugged;
-  const isUnplugged = (id: string) => unplugged.includes(id);
+  const isUnplugged = (id: string) => p.bike.unplugged.includes(id);
   const pinPoints = Object.keys(p.pos).filter((point) => point !== GROUND);
 
   return (
@@ -47,7 +81,7 @@ export function Board(p: BoardProps) {
       viewBox={`0 0 ${BOARD.width} ${BOARD.height}`}
       role="group"
       aria-label="Tablero del circuito de arranque"
-      className="block h-auto w-full min-w-[900px] touch-none select-none md:min-w-0"
+      className="block h-auto w-full min-w-[900px] select-none md:min-w-0"
       onPointerMove={(e) => {
         const at = toBoard(e.clientX, e.clientY);
         p.onDragMove(at.x, at.y);
@@ -67,21 +101,17 @@ export function Board(p: BoardProps) {
       {(Object.keys(boxes) as PartId[]).map((part) => {
         const box = boxes[part];
         const selected = p.selection?.kind === "part" && p.selection.id === part;
-        const lines = wrap(parts[part].name, box.w >= 150 ? 22 : 13);
-        const lineStep = 17;
-        const labelBottom = box.y + box.h - 8;
-        const labelTop = labelBottom - (lines.length - 1) * lineStep;
+        const art = boxArt(part);
         const lamp = part === "testigo" && p.status.lamp;
-        const bodyFill = part === "testigo" && lamp ? "#fefce8" : "#ffffff";
         return (
           <g key={part} role="button" tabIndex={0} aria-label={parts[part].name} onClick={() => p.onSelectPart(part)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && p.onSelectPart(part)} style={{ cursor: "pointer" }}>
-            <rect x={box.x} y={box.y} width={box.w} height={box.h} rx={8} fill={bodyFill} stroke={selected ? "#2563eb" : LINE} strokeWidth={selected ? 4 : 2} />
-            <g transform={`translate(${box.x + box.w / 2 - 20}, ${box.y + 4})`}>
+            <rect x={box.x} y={box.y} width={box.w} height={box.h} rx={8} fill={lamp ? "#fefce8" : "#ffffff"} stroke={selected ? "#2563eb" : LINE} strokeWidth={selected ? 4 : 2} />
+            <g transform={`translate(${art.icon.x}, ${art.icon.y}) scale(${art.icon.scale})`}>
               <PartIcon part={part} state={{ relay: p.status.relay, lamp: p.status.lamp, motor: p.status.motor, key: p.bike.key, start: p.bike.start, clutch: p.bike.clutch, blown: p.bike.blown.includes(part) }} />
             </g>
-            {lines.map((line, i) => (
-              <text key={i} x={box.x + box.w / 2} y={labelTop + i * lineStep} textAnchor="middle" fontSize={14} fontWeight={700} fill={INK}>
-                {line}
+            {art.labels.map((label, i) => (
+              <text key={i} x={label.x} y={label.y} textAnchor={label.anchor} fontSize={14} fontWeight={700} fill={INK}>
+                {label.text}
               </text>
             ))}
           </g>
@@ -127,10 +157,9 @@ export function Board(p: BoardProps) {
           <Wire key={w.id} id={w.id} pos={p.pos} selected={p.selection?.kind === "wire" && p.selection.id === w.id} onSelect={p.onSelectWire} />
         ))}
 
-      {pinPoints.map((point) => {
-        const at = p.pos[point];
-        return <Pin key={point} point={point} at={at} active={p.hover === point} onPin={p.onPin} onHover={p.onHover} />;
-      })}
+      {pinPoints.map((point) => (
+        <Pin key={point} point={point} at={p.pos[point]} active={p.hover === point} onPin={p.onPin} onHover={p.onHover} />
+      ))}
       <Pin point={GROUND} at={p.pos[GROUND]} active={p.hover === GROUND} onPin={p.onPin} onHover={p.onHover} />
 
       {(["red", "black"] as Color[]).map((color) => {
@@ -140,12 +169,27 @@ export function Board(p: BoardProps) {
         const sign = color === "red" ? "+" : "−";
         return (
           <g key={color}>
-            <rect x={port.x - 14} y={port.y - 8} width={28} height={16} rx={3} fill={fill} />
+            <g
+              role="presentation"
+              style={{ cursor: "grab", touchAction: "none" }}
+              onPointerDown={(e) => {
+                try {
+                  e.currentTarget.ownerSVGElement?.setPointerCapture(e.pointerId);
+                } catch {}
+                p.onDragStart(color, port.x, port.y);
+              }}
+            >
+              <rect x={port.x - 16} y={port.y - 9} width={32} height={18} rx={4} fill={fill} stroke="#ffffff" strokeWidth={2} />
+              <text x={port.x} y={port.y + 5} textAnchor="middle" fontSize={14} fontWeight={700} fill="#ffffff">
+                {sign}
+              </text>
+            </g>
             {tip && (
               <>
                 <path d={`M ${tip.x} ${tip.y} C ${tip.x} ${tip.y + 80}, ${port.x} ${port.y - 90}, ${port.x} ${port.y}`} fill="none" stroke={fill} strokeWidth={4} strokeLinecap="round" opacity={0.85} />
                 <g
                   role="presentation"
+                  style={{ cursor: "grab", touchAction: "none" }}
                   onPointerDown={(e) => {
                     try {
                       e.currentTarget.ownerSVGElement?.setPointerCapture(e.pointerId);
@@ -153,7 +197,6 @@ export function Board(p: BoardProps) {
                     const at = toBoard(e.clientX, e.clientY);
                     p.onDragStart(color, at.x, at.y);
                   }}
-                  style={{ cursor: "grab" }}
                 >
                   <circle cx={tip.x} cy={tip.y} r={16} fill="transparent" />
                   <circle cx={tip.x} cy={tip.y} r={10} fill={fill} stroke="#ffffff" strokeWidth={2.5} />
@@ -172,9 +215,6 @@ export function Board(p: BoardProps) {
     </svg>
   );
 }
-
-const INK = "#0f172a";
-const LINE = "#334155";
 
 function Pin({ point, at, active, onPin, onHover }: { point: string; at: Pt; active: boolean; onPin: (point: string) => void; onHover: (point: string | null) => void }) {
   return (
