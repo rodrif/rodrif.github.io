@@ -47,7 +47,8 @@ export default function MotorVivoHome() {
                 >
                   {card}
                   <span className="mt-auto pt-4 text-sm font-medium text-slate-800 underline underline-offset-4">
-                    {section.lessons.length} lecciones · {available} disponible{available === 1 ? "" : "s"}
+                    {section.lessons.length} lecciones
+                    {available < section.lessons.length && ` · ${available} disponible${available === 1 ? "" : "s"}`}
                   </span>
                 </Link>
               </li>
