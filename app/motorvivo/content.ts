@@ -1,0 +1,137 @@
+export type Lesson = { slug: string; title: string; summary: string; available?: boolean };
+
+export type Section = { slug: string; title: string; summary: string; lessons?: Lesson[] };
+
+export type Question = {
+  data?: string;
+  prompt: string;
+  options: { text: string; feedback: string; correct?: boolean }[];
+};
+
+export const sections: Section[] = [
+  { slug: "conoce-tu-moto", title: "Conocé tu moto", summary: "Partes, tipos de moto y mandos." },
+  {
+    slug: "motor-4-tiempos",
+    title: "Motor de 4 tiempos",
+    summary: "El ciclo, las piezas, la compresión y la potencia.",
+    lessons: [
+      { slug: "ciclo", title: "El ciclo de 4 tiempos", summary: "Cómo la nafta se convierte en giro.", available: true },
+      { slug: "piezas", title: "Las piezas del motor", summary: "Qué es y qué hace cada una." },
+      { slug: "cilindrada", title: "Cilindrada y compresión", summary: "Las medidas que definen un motor." },
+      { slug: "par-potencia", title: "Par y potencia", summary: "Cómo leer las curvas." },
+      { slug: "cilindros", title: "Cuántos cilindros", summary: "Disposiciones y equilibrado." },
+    ],
+  },
+  { slug: "distribucion", title: "Distribución", summary: "Válvulas, árbol de levas y reglaje." },
+  { slug: "dos-tiempos-y-rotativo", title: "2 tiempos y rotativo", summary: "Lumbreras, láminas, escape y Wankel." },
+  { slug: "refrigeracion", title: "Refrigeración", summary: "Aire, líquido y aceite." },
+  { slug: "lubricacion", title: "Lubricación", summary: "Aceites y su recorrido por el motor." },
+  { slug: "alimentacion", title: "Alimentación", summary: "Carburador, inyección y emisiones." },
+  { slug: "electricidad", title: "Electricidad", summary: "Carga, batería, encendido y luces." },
+  { slug: "transmision", title: "Transmisión", summary: "Embrague, caja, cadena y arranque." },
+  { slug: "chasis-y-frenos", title: "Chasis, suspensión y frenos", summary: "Geometría, horquilla, ruedas y frenos." },
+  { slug: "taller", title: "Taller y mantenimiento", summary: "Plan periódico y herramientas." },
+  { slug: "diagnostico", title: "Diagnóstico de fallas", summary: "No arranca, recalienta, humea, no carga." },
+];
+
+export const strokes = [
+  {
+    name: "Admisión",
+    piston: "Baja",
+    intake: "Abierta",
+    exhaust: "Cerrada",
+    text: "El pistón baja y aspira la mezcla de aire y nafta por la válvula de admisión.",
+  },
+  {
+    name: "Compresión",
+    piston: "Sube",
+    intake: "Cerrada",
+    exhaust: "Cerrada",
+    text: "Con las dos válvulas cerradas, el pistón sube y aprieta la mezcla en la cámara de combustión.",
+  },
+  {
+    name: "Explosión",
+    piston: "Baja",
+    intake: "Cerrada",
+    exhaust: "Cerrada",
+    text: "La bujía da la chispa, la mezcla se quema y los gases empujan el pistón. Es el único tiempo que produce trabajo.",
+  },
+  {
+    name: "Escape",
+    piston: "Sube",
+    intake: "Cerrada",
+    exhaust: "Abierta",
+    text: "El pistón sube y expulsa los gases quemados por la válvula de escape.",
+  },
+];
+
+export const simplification =
+  "Este es el ciclo teórico. En un motor real, las válvulas abren antes y cierran después de los puntos muertos, y la chispa salta un poco antes de que el pistón llegue arriba. Lo vas a ver en Distribución.";
+
+export const quiz: Question[] = [
+  {
+    prompt: "¿Cuántas vueltas da el cigüeñal para completar un ciclo?",
+    options: [
+      { text: "Una", feedback: "En una vuelta el pistón solo hace dos carreras: una baja y una sube." },
+      { text: "Dos", correct: true, feedback: "Cuatro carreras del pistón equivalen a dos vueltas del cigüeñal, 720°." },
+      { text: "Cuatro", feedback: "Son cuatro carreras, pero cada vuelta incluye dos." },
+    ],
+  },
+  {
+    prompt: "¿Cómo están las válvulas durante la compresión?",
+    options: [
+      { text: "Las dos cerradas", correct: true, feedback: "Si alguna quedara abierta, la mezcla se escaparía y no se podría comprimir." },
+      { text: "Admisión abierta", feedback: "La admisión abre para que entre la mezcla, en el tiempo anterior." },
+      { text: "Escape abierto", feedback: "El escape abre recién para sacar los gases quemados." },
+    ],
+  },
+  {
+    prompt: "¿En qué tiempo el motor produce trabajo?",
+    options: [
+      { text: "Admisión", feedback: "En la admisión el pistón baja, pero lo arrastra el cigüeñal." },
+      { text: "Compresión", feedback: "Comprimir consume energía." },
+      { text: "Explosión", correct: true, feedback: "La presión de los gases empuja el pistón. El volante de inercia guarda energía para los otros tres tiempos." },
+    ],
+  },
+  {
+    prompt: "¿Qué pieza convierte el sube y baja del pistón en giro?",
+    options: [
+      { text: "La biela y el cigüeñal", correct: true, feedback: "La biela une el pistón con el codo del cigüeñal y lo hace girar." },
+      { text: "La bujía", feedback: "La bujía solo produce la chispa." },
+      { text: "Las válvulas", feedback: "Las válvulas controlan la entrada y salida de gases." },
+    ],
+  },
+  {
+    prompt: "El pistón sube y la válvula de escape está abierta. ¿Qué tiempo es?",
+    options: [
+      { text: "Compresión", feedback: "En la compresión el pistón sube, pero con las dos válvulas cerradas." },
+      { text: "Escape", correct: true, feedback: "El pistón barre los gases quemados hacia afuera." },
+      { text: "Admisión", feedback: "En la admisión el pistón baja." },
+    ],
+  },
+];
+
+export const workshopCase: { story: string; steps: Question[] } = {
+  story:
+    "Llega al taller una moto monocilíndrica de 4 tiempos que cuesta arrancar y perdió fuerza. Ya comprobaste que hay chispa y que llega combustible.",
+  steps: [
+    {
+      prompt: "¿Qué medís ahora?",
+      options: [
+        { text: "La compresión del cilindro", correct: true, feedback: "Con chispa y combustible presentes, falta saber si el cilindro comprime bien." },
+        { text: "La presión de los neumáticos", feedback: "No afecta al arranque del motor." },
+        { text: "La tensión de la cadena", feedback: "Hay que mantenerla, pero no explica que cueste arrancar." },
+      ],
+    },
+    {
+      data: "La compresión da 6 bar y el manual de esta moto pide 12 bar. En la prueba de fugas, con el pistón en el punto muerto superior de compresión, se escucha aire por el caño de escape.",
+      prompt: "¿Cuál es la falla más probable?",
+      options: [
+        { text: "Los segmentos están gastados", feedback: "En ese caso el aire pasaría al cárter y se escucharía en la tapa de llenado de aceite o el respiradero." },
+        { text: "La válvula de escape no cierra bien", correct: true, feedback: "El aire sale por donde hay fuga. Antes de desarmar, revisá la holgura de la válvula; si está bien, puede estar quemada o mal asentada." },
+        { text: "La válvula de admisión no cierra bien", feedback: "Esa fuga se escucharía por la admisión o el filtro de aire." },
+        { text: "La bujía está gastada", feedback: "Puede dificultar el arranque, pero no baja la compresión." },
+      ],
+    },
+  ],
+};

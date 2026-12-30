@@ -1,0 +1,65 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { sections } from "../../content";
+import { CycleLesson } from "../../_components/cycle-lesson";
+
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return sections.flatMap((section) =>
+    (section.lessons ?? [])
+      .filter((lesson) => lesson.available)
+      .map((lesson) => ({ seccion: section.slug, leccion: lesson.slug }))
+  );
+}
+
+type Props = { params: Promise<{ seccion: string; leccion: string }> };
+
+function findLesson(seccion: string, leccion: string) {
+  const section = sections.find((s) => s.slug === seccion);
+  const lesson = section?.lessons?.find((l) => l.slug === leccion && l.available);
+  return section && lesson ? { section, lesson } : null;
+}
+
+export async function generateMetadata({ params }: Props) {
+  const { seccion, leccion } = await params;
+  return { title: findLesson(seccion, leccion)?.lesson.title ?? "Lección" };
+}
+
+export default async function LeccionPage({ params }: Props) {
+  const { seccion, leccion } = await params;
+  const found = findLesson(seccion, leccion);
+  if (!found || found.lesson.slug !== "ciclo") notFound();
+  const { section, lesson } = found;
+
+  return (
+    <article className="space-y-8">
+      <nav aria-label="Ruta de navegación" className="text-sm text-slate-600">
+        <ol className="flex flex-wrap items-center gap-2">
+          <li>
+            <Link href="/motorvivo" className="underline underline-offset-4 hover:text-slate-900">
+              Inicio
+            </Link>
+          </li>
+          <li aria-hidden>/</li>
+          <li>
+            <Link href={`/motorvivo/${section.slug}`} className="underline underline-offset-4 hover:text-slate-900">
+              {section.title}
+            </Link>
+          </li>
+          <li aria-hidden>/</li>
+          <li aria-current="page" className="font-medium text-slate-900">
+            {lesson.title}
+          </li>
+        </ol>
+      </nav>
+
+      <header className="space-y-3">
+        <h1 className="text-3xl font-bold tracking-tight">{lesson.title}</h1>
+        <p className="max-w-2xl text-base leading-relaxed text-slate-700">{lesson.summary}</p>
+      </header>
+
+      <CycleLesson />
+    </article>
+  );
+}
