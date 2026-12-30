@@ -27,8 +27,14 @@ import { MezclaLesson } from "../../_components/mezcla-lesson";
 import { CarburadorLesson } from "../../_components/carburador-lesson";
 import { InyeccionLesson } from "../../_components/inyeccion-lesson";
 import { EmisionesLesson } from "../../_components/emisiones-lesson";
+import { CircuitoLesson } from "../../_components/circuito-lesson";
+import { BateriaLesson } from "../../_components/bateria-lesson";
+import { CargaLesson } from "../../_components/carga-lesson";
 
 const lessonViews: Record<string, ComponentType> = {
+  circuito: CircuitoLesson,
+  bateria: BateriaLesson,
+  carga: CargaLesson,
   inyeccion: InyeccionLesson,
   emisiones: EmisionesLesson,
   mezcla: MezclaLesson,
