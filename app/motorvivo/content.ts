@@ -72,7 +72,17 @@ export const sections: Section[] = [
       { slug: "cambio", title: "Control y cambio de aceite", summary: "Nivel, plazos y pasos.", available: true },
     ],
   },
-  { slug: "alimentacion", title: "Alimentación", summary: "Carburador, inyección y emisiones." },
+  {
+    slug: "alimentacion",
+    title: "Alimentación",
+    summary: "Carburador, inyección y emisiones.",
+    lessons: [
+      { slug: "mezcla", title: "La mezcla", summary: "Aire y nafta en su punto.", available: true },
+      { slug: "carburador", title: "El carburador", summary: "Venturi y circuitos.", available: true },
+      { slug: "inyeccion", title: "Inyección electrónica", summary: "Sensores y central." },
+      { slug: "emisiones", title: "Emisiones", summary: "Lo que sale por el escape." },
+    ],
+  },
   { slug: "electricidad", title: "Electricidad", summary: "Carga, batería, encendido y luces." },
   { slug: "transmision", title: "Transmisión", summary: "Embrague, caja, cadena y arranque." },
   { slug: "chasis-y-frenos", title: "Chasis, suspensión y frenos", summary: "Geometría, horquilla, ruedas y frenos." },

@@ -32,8 +32,10 @@ Roles: Facundo es Product Owner (prioriza y acepta); Devin desarrolla.
 | 7 | Sección 3 "Distribución" | Terminado |
 | 8 | Sección 4 "2 tiempos y rotativo" | Terminado |
 | 9 | Sección 5 "Refrigeración" | Terminado |
-| 10 | Sección 6 "Lubricación" | En revisión |
-| 11 en adelante | Una sección por sprint: 7, 8, 9, 10, 11 y 12 | Pendiente |
+| 10 | Sección 6 "Lubricación" | Terminado |
+| 11 | Sección 7 "Alimentación", parte 1: mezcla y carburador | En revisión |
+| 12 | Sección 7, parte 2: inyección y emisiones | Pendiente |
+| 13 en adelante | Una sección por sprint: 8, 9, 10, 11 y 12 | Pendiente |
 
 Las secciones grandes (7, 8 y 10) probablemente se dividan en dos sprints al detallarlas.
 
@@ -131,6 +133,14 @@ Una lección está completada cuando se responde el cuestionario y se resuelve e
 | Como alumno, entiendo la viscosidad | Cambio temperatura y aceite y veo cómo fluye |
 | Como alumno, sigo el circuito de engrase | Comparo cárter húmedo y seco y veo qué pasa si algo falla |
 | Como alumno, practico el cambio de aceite | Ordeno los pasos y recibo pistas |
+| Como alumno, compruebo y diagnostico | 5 preguntas y un caso en cada lección |
+
+## Sprint 11
+
+| Historia | Criterio de aceptación |
+|----------|------------------------|
+| Como alumno, entiendo la mezcla | Cambio aire y nafta y veo si queda rica o pobre |
+| Como alumno, sigo el carburador | Abro el acelerador y veo qué circuito trabaja |
 | Como alumno, compruebo y diagnostico | 5 preguntas y un caso en cada lección |
 
 ## Ideas para más adelante
