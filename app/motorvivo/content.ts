@@ -9,7 +9,16 @@ export type Question = {
 };
 
 export const sections: Section[] = [
-  { slug: "conoce-tu-moto", title: "Conocé tu moto", summary: "Partes, tipos de moto y mandos." },
+  {
+    slug: "conoce-tu-moto",
+    title: "Conocé tu moto",
+    summary: "Partes, tipos de moto y mandos.",
+    lessons: [
+      { slug: "partes", title: "Las partes de la moto", summary: "Qué es cada cosa y qué revisar.", available: true },
+      { slug: "tipos", title: "Tipos de moto", summary: "Cuál sirve para cada uso.", available: true },
+      { slug: "mandos", title: "Los mandos", summary: "Manos, pies y arranque.", available: true },
+    ],
+  },
   {
     slug: "motor-4-tiempos",
     title: "Motor de 4 tiempos",

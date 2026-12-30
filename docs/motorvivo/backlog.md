@@ -27,8 +27,9 @@ Roles: Facundo es Product Owner (prioriza y acepta); Devin desarrolla.
 | 2 | Lección 2.2 "Las piezas del motor" y progreso guardado | Terminado |
 | 3 | Lección 2.3 "Cilindrada y compresión" | Terminado |
 | 4 | Lecciones 2.4 "Par y potencia" y 2.5 "Cuántos cilindros" | Terminado |
-| 5 | Caso final de la sección 2 y prueba con 3 a 5 personas (MVP) | En revisión |
-| 6 en adelante | Una sección por sprint: 1, 3, 4, 5, 6, 7, 8, 9, 10, 11 y 12 | Pendiente |
+| 5 | Caso final de la sección 2 y prueba con 3 a 5 personas (MVP) | Terminado |
+| 6 | Sección 1 "Conocé tu moto" | En revisión |
+| 7 en adelante | Una sección por sprint: 3, 4, 5, 6, 7, 8, 9, 10, 11 y 12 | Pendiente |
 
 Las secciones grandes (7, 8 y 10) probablemente se dividan en dos sprints al detallarlas.
 
@@ -82,6 +83,15 @@ Una lección está completada cuando se responde el cuestionario y se resuelve e
 | Como alumno, diagnostico con pruebas | Un diagnóstico correcto no se acepta hasta que haya mediciones que lo demuestren |
 | Como alumno, guardo mi caso | Al resolverlo queda guardado y la sección lo muestra como completado |
 | Como equipo, pruebo con personas | Guía de prueba con 3 a 5 personas en docs/motorvivo/prueba-usuarios.md |
+
+## Sprint 6
+
+| Historia | Criterio de aceptación |
+|----------|------------------------|
+| Como alumno, conozco las partes | Toco la moto dibujada y encuentro la pieza que se me pide |
+| Como alumno, distingo los tipos | Comparo siluetas y recomiendo una moto a cada cliente |
+| Como alumno, uso los mandos | Ubico cada mando y ordeno la secuencia de arranque |
+| Como alumno, compruebo y diagnostico | 5 preguntas y un caso en cada lección |
 
 ## Ideas para más adelante
 
