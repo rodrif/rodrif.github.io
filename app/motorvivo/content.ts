@@ -52,7 +52,16 @@ export const sections: Section[] = [
       { slug: "rotativo", title: "El motor rotativo", summary: "El Wankel por dentro.", available: true },
     ],
   },
-  { slug: "refrigeracion", title: "Refrigeración", summary: "Aire, líquido y aceite." },
+  {
+    slug: "refrigeracion",
+    title: "Refrigeración",
+    summary: "Aire, líquido y aceite.",
+    lessons: [
+      { slug: "aire", title: "Refrigeración por aire", summary: "Aletas y viento.", available: true },
+      { slug: "liquido", title: "Refrigeración líquida", summary: "Bomba, radiador y termostato.", available: true },
+      { slug: "aceite", title: "El aceite que enfría", summary: "La otra función del aceite.", available: true },
+    ],
+  },
   { slug: "lubricacion", title: "Lubricación", summary: "Aceites y su recorrido por el motor." },
   { slug: "alimentacion", title: "Alimentación", summary: "Carburador, inyección y emisiones." },
   { slug: "electricidad", title: "Electricidad", summary: "Carga, batería, encendido y luces." },

@@ -30,8 +30,9 @@ Roles: Facundo es Product Owner (prioriza y acepta); Devin desarrolla.
 | 5 | Caso final de la sección 2 y prueba con 3 a 5 personas (MVP) | Terminado |
 | 6 | Sección 1 "Conocé tu moto" | Terminado |
 | 7 | Sección 3 "Distribución" | Terminado |
-| 8 | Sección 4 "2 tiempos y rotativo" | En revisión |
-| 9 en adelante | Una sección por sprint: 5, 6, 7, 8, 9, 10, 11 y 12 | Pendiente |
+| 8 | Sección 4 "2 tiempos y rotativo" | Terminado |
+| 9 | Sección 5 "Refrigeración" | En revisión |
+| 10 en adelante | Una sección por sprint: 6, 7, 8, 9, 10, 11 y 12 | Pendiente |
 
 Las secciones grandes (7, 8 y 10) probablemente se dividan en dos sprints al detallarlas.
 
@@ -111,6 +112,15 @@ Una lección está completada cuando se responde el cuestionario y se resuelve e
 | Como alumno, sigo el ciclo de 2 tiempos | Veo a la vez el cilindro y el cárter y lo comparo con un 4T |
 | Como alumno, ajusto las lumbreras | Cambio escape y transfers y compruebo tres desafíos |
 | Como alumno, sigo un rotor Wankel | Veo en qué fase está cada cámara |
+| Como alumno, compruebo y diagnostico | 5 preguntas y un caso en cada lección |
+
+## Sprint 9
+
+| Historia | Criterio de aceptación |
+|----------|------------------------|
+| Como alumno, entiendo la refrigeración por aire | Cambio las condiciones y veo cómo cambia la temperatura |
+| Como alumno, sigo el circuito líquido | Veo por dónde circula según el termostato y provoco fallas |
+| Como alumno, veo el aceite como refrigerante | Activo cada ayuda y veo su efecto |
 | Como alumno, compruebo y diagnostico | 5 preguntas y un caso en cada lección |
 
 ## Ideas para más adelante
