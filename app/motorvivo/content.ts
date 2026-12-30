@@ -42,7 +42,16 @@ export const sections: Section[] = [
       { slug: "reglaje", title: "Reglaje de válvulas", summary: "La holgura justa.", available: true },
     ],
   },
-  { slug: "dos-tiempos-y-rotativo", title: "2 tiempos y rotativo", summary: "Lumbreras, láminas, escape y Wankel." },
+  {
+    slug: "dos-tiempos-y-rotativo",
+    title: "2 tiempos y rotativo",
+    summary: "Lumbreras, láminas, escape y Wankel.",
+    lessons: [
+      { slug: "dos-tiempos", title: "El motor de 2 tiempos", summary: "Un ciclo por vuelta.", available: true },
+      { slug: "lumbreras", title: "Lumbreras y escape", summary: "Cómo respira un 2T.", available: true },
+      { slug: "rotativo", title: "El motor rotativo", summary: "El Wankel por dentro.", available: true },
+    ],
+  },
   { slug: "refrigeracion", title: "Refrigeración", summary: "Aire, líquido y aceite." },
   { slug: "lubricacion", title: "Lubricación", summary: "Aceites y su recorrido por el motor." },
   { slug: "alimentacion", title: "Alimentación", summary: "Carburador, inyección y emisiones." },

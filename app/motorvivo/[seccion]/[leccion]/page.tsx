@@ -14,8 +14,14 @@ import { MandosLesson } from "../../_components/mandos-lesson";
 import { LevasLesson } from "../../_components/levas-lesson";
 import { DiagramaLesson } from "../../_components/diagrama-lesson";
 import { ReglajeLesson } from "../../_components/reglaje-lesson";
+import { DosTiemposLesson } from "../../_components/dos-tiempos-lesson";
+import { LumbrerasLesson } from "../../_components/lumbreras-lesson";
+import { WankelLesson } from "../../_components/wankel-lesson";
 
 const lessonViews: Record<string, ComponentType> = {
+  "dos-tiempos": DosTiemposLesson,
+  lumbreras: LumbrerasLesson,
+  rotativo: WankelLesson,
   levas: LevasLesson,
   diagrama: DiagramaLesson,
   reglaje: ReglajeLesson,

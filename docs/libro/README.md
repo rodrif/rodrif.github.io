@@ -14,3 +14,4 @@ Notas propias de M. Arias-Paz, *Motocicletas*, 32.ª edición, para redactar y r
 | [03-par-potencia.md](03-par-potencia.md) | Potencia, curvas y zona útil | 69-72 | 2.4 |
 | [04-cilindros-y-equilibrado.md](04-cilindros-y-equilibrado.md) | Equilibrado y número de cilindros | 72-85 | 2.5 |
 | [05-distribucion.md](05-distribucion.md) | Válvulas, árbol de levas, diagrama y reglaje | 59-63, 86-103 | 3.1, 3.2, 3.3 |
+| [06-dos-tiempos.md](06-dos-tiempos.md) | 2 tiempos y rotativo | 143 en adelante | 4.x |
