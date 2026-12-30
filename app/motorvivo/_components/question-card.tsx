@@ -4,6 +4,9 @@ import { useState } from "react";
 import { Check, X } from "lucide-react";
 import type { Question } from "../content";
 
+/* Orden mezclado pero estable, igual en el servidor y en el navegador. */
+const hash = (text: string) => [...text].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0;
+
 export function QuestionCard({
   question,
   label,
@@ -14,12 +17,13 @@ export function QuestionCard({
   onAnswer?: (correct: boolean, firstAttempt: boolean) => void;
 }) {
   const [selected, setSelected] = useState<number | null>(null);
-  const picked = selected === null ? null : question.options[selected];
+  const options = [...question.options].sort((a, b) => hash(a.text + question.prompt) - hash(b.text + question.prompt));
+  const picked = selected === null ? null : options[selected];
 
   const choose = (index: number) => {
     const firstAttempt = selected === null;
     setSelected(index);
-    onAnswer?.(Boolean(question.options[index].correct), firstAttempt);
+    onAnswer?.(Boolean(options[index].correct), firstAttempt);
   };
 
   return (
@@ -30,7 +34,7 @@ export function QuestionCard({
       </legend>
       {question.data && <p className="rounded-lg bg-amber-50 p-3 text-sm leading-relaxed text-amber-950">{question.data}</p>}
       <div className="grid gap-2">
-        {question.options.map((option, index) => (
+        {options.map((option, index) => (
           <button
             key={option.text}
             type="button"

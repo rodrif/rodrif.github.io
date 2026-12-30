@@ -95,7 +95,17 @@ export const sections: Section[] = [
       { slug: "luces", title: "Luces", summary: "Ver y que te vean.", available: true },
     ],
   },
-  { slug: "transmision", title: "Transmisión", summary: "Embrague, caja, cadena y arranque." },
+  {
+    slug: "transmision",
+    title: "Transmisión",
+    summary: "Embrague, caja, cadena y arranque.",
+    lessons: [
+      { slug: "embrague", title: "El embrague", summary: "Unir y separar.", available: true },
+      { slug: "caja", title: "La caja de cambios", summary: "Fuerza o velocidad.", available: true },
+      { slug: "cadena", title: "La cadena", summary: "Holgura y cuidados.", available: true },
+      { slug: "arranque", title: "El arranque", summary: "El primer giro.", available: true },
+    ],
+  },
   { slug: "chasis-y-frenos", title: "Chasis, suspensión y frenos", summary: "Geometría, horquilla, ruedas y frenos." },
   { slug: "taller", title: "Taller y mantenimiento", summary: "Plan periódico y herramientas." },
   { slug: "diagnostico", title: "Diagnóstico de fallas", summary: "No arranca, recalienta, humea, no carga." },

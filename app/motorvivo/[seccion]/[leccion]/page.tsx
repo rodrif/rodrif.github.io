@@ -32,8 +32,16 @@ import { BateriaLesson } from "../../_components/bateria-lesson";
 import { CargaLesson } from "../../_components/carga-lesson";
 import { EncendidoLesson } from "../../_components/encendido-lesson";
 import { LucesLesson } from "../../_components/luces-lesson";
+import { EmbragueLesson } from "../../_components/embrague-lesson";
+import { CajaLesson } from "../../_components/caja-lesson";
+import { CadenaLesson } from "../../_components/cadena-lesson";
+import { ArranqueLesson } from "../../_components/arranque-lesson";
 
 const lessonViews: Record<string, ComponentType> = {
+  embrague: EmbragueLesson,
+  caja: CajaLesson,
+  cadena: CadenaLesson,
+  arranque: ArranqueLesson,
   encendido: EncendidoLesson,
   luces: LucesLesson,
   circuito: CircuitoLesson,
