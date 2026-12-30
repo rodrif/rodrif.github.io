@@ -41,8 +41,14 @@ import { HorquillaLesson } from "../../_components/horquilla-lesson";
 import { TraseraLesson } from "../../_components/trasera-lesson";
 import { RuedasLesson } from "../../_components/ruedas-lesson";
 import { FrenosLesson } from "../../_components/frenos-lesson";
+import { PlanLesson } from "../../_components/plan-lesson";
+import { ApreteLesson } from "../../_components/apriete-lesson";
+import { UsadaLesson } from "../../_components/usada-lesson";
 
 const lessonViews: Record<string, ComponentType> = {
+  plan: PlanLesson,
+  apriete: ApreteLesson,
+  usada: UsadaLesson,
   ruedas: RuedasLesson,
   frenos: FrenosLesson,
   geometria: GeometriaLesson,

@@ -39,8 +39,9 @@ Roles: Facundo es Product Owner (prioriza y acepta); Devin desarrolla.
 | 14 | Sección 8, parte 2: encendido y luces | Terminado |
 | 15 | Sección 9 "Transmisión" | Terminado |
 | 16 | Sección 10, parte 1: chasis y suspensión | Terminado |
-| 17 | Sección 10, parte 2: ruedas, frenos y ABS | En revisión |
-| 18 en adelante | Una sección por sprint: 11 y 12 | Pendiente |
+| 17 | Sección 10, parte 2: ruedas, frenos y ABS | Terminado |
+| 18 | Sección 11 "Taller y mantenimiento" | En revisión |
+| 19 | Sección 12 "Diagnóstico de fallas" | Pendiente |
 
 Las secciones grandes (7, 8 y 10) probablemente se dividan en dos sprints al detallarlas.
 
@@ -200,6 +201,15 @@ Una lección está completada cuando se responde el cuestionario y se resuelve e
 |----------|------------------------|
 | Como alumno, leo un neumático | Cambio la medida, la presión y el dibujo |
 | Como alumno, practico la frenada | Reparto los frenos y veo distancia y bloqueo, con y sin ABS |
+| Como alumno, compruebo y diagnostico | 5 preguntas y un caso en cada lección |
+
+## Sprint 18
+
+| Historia | Criterio de aceptación |
+|----------|------------------------|
+| Como alumno, planifico el mantenimiento | Elijo las tareas que corresponden y recibo corrección |
+| Como alumno, aprieto al par | Llevo la llave al valor de ejemplo sin pasarme |
+| Como alumno, inspecciono una usada | Reviso puntos, detecto problemas y decido |
 | Como alumno, compruebo y diagnostico | 5 preguntas y un caso en cada lección |
 
 ## Ideas para más adelante

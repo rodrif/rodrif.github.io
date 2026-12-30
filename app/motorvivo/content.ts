@@ -118,7 +118,16 @@ export const sections: Section[] = [
       { slug: "frenos", title: "Frenos y ABS", summary: "Detenerse con control.", available: true },
     ],
   },
-  { slug: "taller", title: "Taller y mantenimiento", summary: "Plan periódico y herramientas." },
+  {
+    slug: "taller",
+    title: "Taller y mantenimiento",
+    summary: "Plan periódico y herramientas.",
+    lessons: [
+      { slug: "plan", title: "Plan de mantenimiento", summary: "Qué toca y cuándo.", available: true },
+      { slug: "apriete", title: "Herramientas y apriete", summary: "Al par justo.", available: true },
+      { slug: "usada", title: "Comprar una usada", summary: "Revisar antes de pagar.", available: true },
+    ],
+  },
   { slug: "diagnostico", title: "Diagnóstico de fallas", summary: "No arranca, recalienta, humea, no carga." },
 ];
 
