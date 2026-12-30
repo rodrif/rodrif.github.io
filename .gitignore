@@ -42,3 +42,6 @@ next-env.d.ts
 
 # libros
 LIBRO-Arias Paz*.pdf
+
+# manual de taller
+/manual-taller/
