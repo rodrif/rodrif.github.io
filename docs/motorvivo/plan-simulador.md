@@ -1,0 +1,77 @@
+# MotorVivo Simulador: plan
+
+Simulador de diagnóstico: llega una moto con una orden de trabajo, el alumno investiga con instrumentos, saca, desconecta y cambia piezas, repara y entrega. Referencia: [Electude Simulator](https://simulator.electude.com/sim/help/EN.html). Se toma la forma de trabajo; el diseño, los dibujos y los casos son propios.
+
+Estado: aprobado. Etapa 1 en curso.
+
+## Decisiones
+
+- **Moto:** 150 con arranque eléctrico, basada en el manual de taller de la Honda CG150 Titan (carpeta `manual-taller/`, fuera de git). En pantalla se presenta como "150 genérica".
+- **Dispositivo:** primero computadora y tableta.
+- **Uso:** enseñanza y venta, o publicidad. El manual tiene derechos de autor: se usan los datos (valores, colores de cable, conexiones), no sus textos, fotos ni diagramas.
+
+## Diferencia con las lecciones actuales
+
+Los casos actuales tienen los resultados escritos de antemano. En el simulador **las mediciones se calculan**: la moto es un circuito modelado, una falla modifica ese circuito y cada instrumento lee lo que hay en el punto donde se lo conecta. Así se puede medir cualquier cosa, en cualquier orden, y aparecen resultados que nadie escribió (una caída de tensión por un borne sulfatado, por ejemplo).
+
+## Piezas del sistema
+
+| Parte | Qué hace |
+|-------|----------|
+| Modelo eléctrico | Componentes, pines, cables y conectores. Calcula tensiones y corrientes (análisis nodal) |
+| Estado de la moto | Llave, mandos, motor girando o en marcha, batería que se descarga |
+| Fallas | Cable cortado, resistencia en un contacto, corto a masa, pieza dañada |
+| Vista de la moto | Dibujo 2D con zoom, para llegar a cada pieza y conector |
+| Diagrama eléctrico | Interactivo, vinculado con la vista |
+| Instrumentos | Multímetro, lámpara de prueba y, después, osciloscopio, escáner y caja de pines |
+| Taller | Estante de piezas sacadas, repuestos, costo, orden de trabajo y puntaje |
+
+Todo corre en el navegador, así que sigue funcionando en el sitio estático actual.
+
+## Etapas
+
+Cada etapa termina en algo que se puede usar. Las etapas grandes se dividen en sprints al detallarlas.
+
+| Etapa | Entregable | Se aprueba si |
+|-------|-----------|---------------|
+| 1. Banco de pruebas | Circuito de arranque completo. Multímetro con dos puntas, desconectar, cambiar piezas y reparar cables. 8 casos | Medir se siente natural y los valores son creíbles |
+| 2. Primera moto | Arranque y luces completos, vista con zoom, diagrama, cambio de piezas, orden de trabajo, costo y verificación. 3 casos | Alguien resuelve un caso sin ayuda |
+| 3. Banco de fallas | 10 a 15 casos, fallas al azar, lámpara de prueba, pistas e informe del recorrido | Los casos no se resuelven de memoria |
+| 4. Carga y encendido | Motor en marcha, osciloscopio, captador, CDI y bobina | Las señales se distinguen y sirven para diagnosticar |
+| 5. Inyección | Central, sensores, escáner y caja de pines | Se diagnostica un sensor sin cambiar piezas al azar |
+| 6. Mecánica | Desarme, compresión, fugas y holgura de válvulas | |
+| 7. Aula | Cuentas, grupos y resultados por alumno. Requiere un servidor | |
+
+## Gráficos
+
+| Para | Se usa | Motivo |
+|------|--------|--------|
+| Tablero, conectores y diagrama | SVG, como hoy | Son pocas piezas, se ve nítido al acercar y cada pin funciona con teclado. Konva o PixiJS dibujan en un lienzo y habría que rehacer eso a mano |
+| Moto completa (etapa 2) | Three.js con `@react-three/fiber` y un modelo 3D existente | Resuelve el realismo sin dibujar la moto a mano |
+| Osciloscopio (etapa 4) | uPlot, a evaluar | Liviano y pensado para señales |
+
+Modelo 3D candidato: [Mid Poly Motorcycle](https://sketchfab.com/3d-models/mid-poly-motorcycle-honda-titan-160-d3c83ca58e86449b89b75d1986d57daf), de Crimson. Licencia CC BY 4.0: permite uso comercial citando al autor. Tiene 37 mil triángulos y un solo material. Muestra la moto por fuera, así que las piezas eléctricas se agregan aparte. Hay que descargarlo con una cuenta de Sketchfab y probarlo antes de decidir.
+
+## Datos tomados del manual
+
+| Dato | Valor | Página |
+|------|-------|--------|
+| Batería ES | 12 V – 6 Ah; cargada 13,0–13,2 V; cargar por debajo de 12,3 V | 15-2 |
+| Fusibles | Principal 15 A; secundarios 10 A y 5 A | 18-1 |
+| Testigo de punto muerto | 12 V – 3 W | 18-1 |
+| Circuito de arranque y colores | Diagrama tipo ES | 19-2 |
+| Orden de diagnóstico y pruebas del relé y del diodo | | 17-2, 17-12, 17-13 |
+
+Son de práctica, porque no figuran en lo leído: resistencias de la bobina del relé, del motor de arranque y de los contactos, y corriente de arranque.
+
+## Riesgos
+
+- **Dibujos:** es el punto débil. El modelo 3D ayuda con la moto por fuera, pero conectores y piezas eléctricas se dibujan. Fotos propias servirían de referencia.
+- **Marca:** antes de vender, evitar nombre y logos de Honda, también en el modelo 3D.
+- **Realismo técnico:** el diagrama y los valores tiene que validarlos alguien de taller, idealmente contra un manual de servicio.
+- **Celular:** arrastrar puntas sobre conectores chicos es incómodo. Se diseña para computadora y tableta.
+- **Alcance:** la mecánica (etapa 6) es casi otro simulador. Se decide al llegar.
+
+## Ruta
+
+`/motorvivo/simulador`, enlazado desde la portada. Las lecciones quedan como están y cada caso puede sugerir cuál repasar.

@@ -11,6 +11,15 @@ export default function MotorVivoHome() {
         </p>
       </section>
 
+      <Link
+        href="/motorvivo/simulador"
+        className="block rounded-xl border border-slate-900 bg-slate-900 p-6 text-white shadow-sm transition-colors hover:bg-slate-800 focus-visible:ring-3 focus-visible:ring-slate-400 focus-visible:outline-none"
+      >
+        <span className="text-sm font-semibold tracking-wide text-slate-300 uppercase">Práctica nueva</span>
+        <span className="mt-1 block text-2xl font-bold tracking-tight">Simulador de diagnóstico</span>
+        <span className="mt-2 block max-w-2xl text-base leading-relaxed text-slate-200">Medí, desconectá y repará el circuito de arranque de una moto.</span>
+      </Link>
+
       <section aria-labelledby="secciones" className="space-y-4">
         <h2 id="secciones" className="text-xl font-semibold">
           Secciones

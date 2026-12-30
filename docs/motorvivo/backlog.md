@@ -41,7 +41,7 @@ Roles: Facundo es Product Owner (prioriza y acepta); Devin desarrolla.
 | 16 | Sección 10, parte 1: chasis y suspensión | Terminado |
 | 17 | Sección 10, parte 2: ruedas, frenos y ABS | Terminado |
 | 18 | Sección 11 "Taller y mantenimiento" | Terminado |
-| 19 | Sección 12 "Diagnóstico de fallas" | En revisión |
+| 19 | Sección 12 "Diagnóstico de fallas" | Terminado |
 
 Las secciones grandes (7, 8 y 10) probablemente se dividan en dos sprints al detallarlas.
 
@@ -225,3 +225,12 @@ Una lección está completada cuando se responde el cuestionario y se resuelve e
 - Sonido del motor sincronizado.
 - Cuentas, grupos y panel docente.
 - Modo presentación para clase.
+
+## Simulador
+
+Plan completo en [plan-simulador.md](plan-simulador.md).
+
+| Etapa | Estado |
+|-------|--------|
+| 1. Banco de pruebas: circuito de arranque | En curso |
+| 2. Primera moto (vista 3D, arranque y luces) | Pendiente |

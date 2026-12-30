@@ -1,0 +1,217 @@
+import { Button } from "@/components/ui/button";
+import type { BikeState } from "../bike.ts";
+import { connectors, parts, wires, type PartId } from "../circuit.ts";
+import type { Selection } from "./board.tsx";
+
+type Status = { relay: boolean; lamp: boolean; motor: "quieto" | "lento" | "gira" };
+
+const MOTOR_TEXT = { quieto: "quieto", lento: "gira lento", gira: "gira" } as const;
+
+export function ControlRow({
+  bike,
+  onKey,
+  onStart,
+  onClutch,
+  onNeutral,
+}: {
+  bike: BikeState;
+  onKey: () => void;
+  onStart: () => void;
+  onClutch: () => void;
+  onNeutral: () => void;
+}) {
+  const buttons = [
+    { label: `Llave: ${bike.key ? "ON" : "OFF"}`, on: bike.key, onClick: onKey },
+    { label: `Botón de arranque: ${bike.start ? "Pulsado" : "Suelto"}`, on: bike.start, onClick: onStart },
+    { label: `Embrague: ${bike.clutch ? "apretado" : "suelto"}`, on: bike.clutch, onClick: onClutch },
+    { label: `Cambio: ${bike.neutral ? "punto muerto" : "con marcha"}`, on: !bike.neutral, onClick: onNeutral },
+  ];
+  return (
+    <section aria-label="La moto" className="grid grid-cols-2 gap-2 rounded-xl bg-white p-2 shadow-sm ring-1 ring-slate-200 md:flex md:items-center">
+      {buttons.map((b) => (
+        <Button key={b.label} variant="outline" aria-pressed={b.on} onClick={b.onClick} className={`h-auto min-h-9 flex-1 whitespace-normal px-2 py-1 leading-tight ${b.on ? "border-slate-900 bg-slate-900 text-white hover:bg-slate-800" : "bg-white text-slate-900"}`}>
+          {b.label}
+        </Button>
+      ))}
+    </section>
+  );
+}
+
+export function StatusStrip({ status, notice }: { status: Status; notice: string | null }) {
+  return (
+    <div className="space-y-2">
+      <ul className="flex flex-wrap gap-x-6 gap-y-1 rounded-lg bg-white px-4 py-3 text-sm font-semibold shadow-sm ring-1 ring-slate-200">
+        <li>{status.lamp ? "Testigo encendido" : "Testigo apagado"}</li>
+        <li>{status.relay ? "Relé: clic (cerrado)" : "Relé: sin accionar"}</li>
+        <li>Motor de arranque: {MOTOR_TEXT[status.motor]}</li>
+      </ul>
+      {notice && (
+        <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm font-semibold text-rose-900 ring-1 ring-rose-200">
+          {notice}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function SelectionPanel({
+  bike,
+  selection,
+  feedback,
+  onUnplug,
+  onPlug,
+  onReplace,
+  onRepairWire,
+}: {
+  bike: BikeState;
+  selection: Selection;
+  feedback: string | null;
+  onUnplug: (id: string) => void;
+  onPlug: (id: string) => void;
+  onReplace: (part: PartId) => void;
+  onRepairWire: (id: string) => void;
+}) {
+  return (
+    <section id="seleccion" aria-labelledby="seleccion-titulo" className="space-y-4 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+      <h3 id="seleccion-titulo" className="text-lg font-semibold">
+        Pieza seleccionada
+      </h3>
+      {!selection && <p className="text-sm leading-relaxed text-slate-600">Tocá una pieza o un cable del tablero para verlo acá.</p>}
+      {selection?.kind === "part" && <PartDetail bike={bike} part={selection.id} onUnplug={onUnplug} onPlug={onPlug} onReplace={onReplace} />}
+      {selection?.kind === "wire" && (
+        <div className="space-y-3">
+          <p className="font-semibold">{wires.find((w) => w.id === selection.id)?.name}</p>
+          <Button variant="outline" onClick={() => onRepairWire(selection.id)} className="w-full">
+            Reparar cable
+          </Button>
+        </div>
+      )}
+      {feedback && (
+        <p role="status" className="rounded-lg bg-slate-50 p-3 text-sm font-semibold">
+          {feedback}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function PartDetail({
+  bike,
+  part,
+  onUnplug,
+  onPlug,
+  onReplace,
+}: {
+  bike: BikeState;
+  part: PartId;
+  onUnplug: (id: string) => void;
+  onPlug: (id: string) => void;
+  onReplace: (part: PartId) => void;
+}) {
+  const own = connectors.filter((c) => c.part === part);
+  return (
+    <div className="space-y-4">
+      <div>
+        <p className="font-semibold">{parts[part].name}</p>
+        <p className="text-sm leading-relaxed text-slate-600">{parts[part].note}</p>
+      </div>
+      {own.length > 0 && (
+        <ul className="space-y-2">
+          {own.map((c) => {
+            const off = bike.unplugged.includes(c.id);
+            return (
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm">
+                <span>
+                  {c.name}: <strong className="font-semibold">{off ? "desconectado" : "conectado"}</strong>
+                </span>
+                <Button variant="outline" size="sm" onClick={() => (off ? onPlug(c.id) : onUnplug(c.id))}>
+                  {off ? "Conectar" : "Desconectar"}
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <Button variant="outline" onClick={() => onReplace(part)} className="w-full">
+        Cambiar por una nueva
+      </Button>
+    </div>
+  );
+}
+
+export function DeliveryPanel({
+  state,
+  explanation,
+  measured,
+  changed,
+  unnecessary,
+  onDeliver,
+  onNext,
+  onRepeat,
+}: {
+  state: "idle" | "refused" | "done";
+  explanation: string;
+  measured: number;
+  changed: number;
+  unnecessary: number;
+  onDeliver: () => void;
+  onNext: () => void;
+  onRepeat: () => void;
+}) {
+  return (
+    <section aria-labelledby="entrega" className="space-y-4 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+      <h3 id="entrega" className="text-lg font-semibold">
+        Entregar la moto
+      </h3>
+      {state !== "done" && (
+        <>
+          <Button onClick={onDeliver} className="w-full">
+            Entregar la moto
+          </Button>
+          {state === "refused" && (
+            <p role="status" className="rounded-lg bg-rose-50 p-3 text-sm leading-relaxed text-rose-900 ring-1 ring-rose-200">
+              Todavía no: no arranca bien en todas las condiciones, o quedó algo desconectado.
+            </p>
+          )}
+        </>
+      )}
+      {state === "done" && (
+        <div role="status" className="space-y-3 text-sm leading-relaxed">
+          <p className="rounded-lg bg-emerald-50 p-3 font-semibold text-emerald-900 ring-1 ring-emerald-200">Caso resuelto.</p>
+          <p>{explanation}</p>
+          <ul className="space-y-1">
+            <li>Mediciones hechas: {measured}</li>
+            <li>
+              Piezas y cables cambiados: {changed} ({unnecessary} sin necesidad)
+            </li>
+          </ul>
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" onClick={onNext}>
+              Otro caso
+            </Button>
+            <Button variant="outline" onClick={onRepeat}>
+              Repetir
+            </Button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function LogPanel({ entries }: { entries: string[] }) {
+  return (
+    <details className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+      <summary className="cursor-pointer text-lg font-semibold">Lo que hiciste ({entries.length})</summary>
+      {entries.length === 0 ? (
+        <p className="mt-3 text-sm text-slate-600">Todavía no hiciste mediciones ni cambios.</p>
+      ) : (
+        <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-relaxed">
+          {entries.map((entry, i) => (
+            <li key={i}>{entry}</li>
+          ))}
+        </ol>
+      )}
+    </details>
+  );
+}
