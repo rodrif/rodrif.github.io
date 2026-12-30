@@ -62,7 +62,16 @@ export const sections: Section[] = [
       { slug: "aceite", title: "El aceite que enfría", summary: "La otra función del aceite.", available: true },
     ],
   },
-  { slug: "lubricacion", title: "Lubricación", summary: "Aceites y su recorrido por el motor." },
+  {
+    slug: "lubricacion",
+    title: "Lubricación",
+    summary: "Aceites y su recorrido por el motor.",
+    lessons: [
+      { slug: "aceites", title: "Aceites y viscosidad", summary: "Cómo fluye y cuál usar.", available: true },
+      { slug: "engrase", title: "El circuito de engrase", summary: "Cárter húmedo y seco.", available: true },
+      { slug: "cambio", title: "Control y cambio de aceite", summary: "Nivel, plazos y pasos.", available: true },
+    ],
+  },
   { slug: "alimentacion", title: "Alimentación", summary: "Carburador, inyección y emisiones." },
   { slug: "electricidad", title: "Electricidad", summary: "Carga, batería, encendido y luces." },
   { slug: "transmision", title: "Transmisión", summary: "Embrague, caja, cadena y arranque." },
