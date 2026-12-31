@@ -9,15 +9,17 @@ import { applyFuses, delivers, engine, measure, newBike, observe, pointName, rep
 import { cases } from "../cases.ts";
 import { connectors, faultInfo, GROUND, HIGH_VOLTAGE, parts, wires, type FaultId, type Fix, type PartId, type System } from "../circuit.ts";
 import Link from "next/link";
-import { bestStep, discard, hint, lessonFor, lookAtFuses, narrow, placesLeft, shortPath, stepText, suspectsFor, type Reading, type Tool as DiagTool } from "../diagnosis.ts";
+import { bestStep, discard, hint, lessonFor, lookAtFuses, narrow, placesLeft, shortPath, stepItem, stepText, suspectsFor, type Reading, type Tool as DiagTool } from "../diagnosis.ts";
 import { randomCase, type PracticeScope } from "../random.ts";
 import { boards } from "../board-layout.ts";
-import { costNote, HINT_PRICES, invoice, type Item } from "../costs.ts";
+import { costNote, HINT_PRICES, invoice, type EngineTest, type Item } from "../costs.ts";
 import { modelCredit, spots } from "../bike-view.ts";
 import { Board, type Color, type Selection } from "./board.tsx";
 import { nearestPoint, pointPositions, type Pt } from "./geometry.ts";
 import { Toolbar, displayFor, type Tool } from "./meter.tsx";
 import { Scope } from "./scope.tsx";
+import { EngineView } from "./engine-view.tsx";
+import { EngineBench, type EngineReading } from "./engine-bench.tsx";
 import { CargaRow, CargaStatus, ControlRow, EncendidoRow, EncendidoStatus, DeliveryPanel, InvoicePanel, LightsRow, LightsStatus, LogPanel, SelectionPanel, StatusStrip } from "./panels.tsx";
 
 const BikeScene = dynamic(() => import("./bike-scene.tsx"), { ssr: false, loading: () => <p className="flex h-full items-center justify-center text-sm text-slate-600">Cargando la moto…</p> });
@@ -25,7 +27,7 @@ const BikeScene = dynamic(() => import("./bike-scene.tsx"), { ssr: false, loadin
 type Case = (typeof cases)[number];
 type Drag = { color: Color; x: number; y: number; snap: string | null };
 type Probes = Record<Color, string | null>;
-type View = "moto" | "circuito";
+type View = "moto" | "circuito" | "motor";
 type Timeline = { kind: "reading"; text: string; reading: Reading } | { kind: "change"; text: string; needed: boolean; fix: Fix };
 type Report = { total: number; lines: string[]; path: string[]; cost: number; lesson: { href: string; title: string }; fault: FaultId };
 const HINT_LABELS = ["Pedir una pista", "Qué medir", "Qué significa"];
@@ -52,7 +54,7 @@ function buildReport(fault: FaultId, system: System, timeline: Timeline[]): Repo
   const path = steps.length === 0 ? ["La queja ya alcanzaba: solo una falla se comporta así."] : steps.map((st) => `${stepText(st)} → ${placesLeft(st.next) === 1 ? "queda 1" : `quedan ${placesLeft(st.next)}`}`);
   const fix = faultInfo(fault).fix;
   const repair = "part" in fix ? ({ kind: "pieza", part: fix.part } as Item) : ({ kind: "cable" } as Item);
-  const cost = invoice([...steps.filter((st) => st.kind === "medir").map((): Item => ({ kind: "medir" })), repair]).total;
+  const cost = invoice([...steps.flatMap((st) => { const it = stepItem(st); return it ? [it] : []; }), repair]).total;
   return { total, lines, path, cost, lesson: lessonFor(fault), fault };
 }
 
@@ -97,6 +99,21 @@ const PRACTICE_KEY = "motorvivo:sim-practice";
 type Practice = { solved: number; unnecessary: number; credits: number; gaveUp: number };
 /* Evita mostrar "-0,00". */
 const cleanZero = (v: number) => (Math.abs(v) < 0.005 ? 0 : v);
+/* Lo que se oye o se ve en marcha: lo que el alumno observa, sin decir la causa. */
+function soundFacts(bike: BikeState): string[] {
+  const o = observe(bike);
+  const facts: string[] = [];
+  if (!bike.running && o.backfire) facts.push("Pega explosiones por el carburador");
+  if (bike.running) {
+    if (o.noise) facts.push("Se oye un tic-tic arriba del motor");
+    if (o.smoke) facts.push("Echa humo azul por el escape");
+    if (o.ping) facts.push("Cascabelea al acelerar");
+    if (o.weak) facts.push("Le falta fuerza");
+    if (facts.length === 0) facts.push("No se nota nada raro");
+  }
+  return facts;
+}
+
 const HV_NOTICE = "Ahí hay miles de voltios: no se mide con estas herramientas. Usá “Probar chispa”.";
 const peakText = (v: number) => `${v.toLocaleString("es-AR", { minimumFractionDigits: v >= 10 ? 1 : 2, maximumFractionDigits: v >= 10 ? 1 : 2 })} V`;
 const isHighVoltage = (point: string) => HIGH_VOLTAGE.includes(point.replace("~", ""));
@@ -228,6 +245,7 @@ export function Simulator() {
   const [delivery, setDelivery] = useState<"idle" | "refused" | "done">("idle");
   const [drag, setDrag] = useState<Drag | null>(null);
   const [view, setView] = useState<View>("moto");
+  const [engineResults, setEngineResults] = useState<Partial<Record<EngineTest, EngineReading>>>({});
   const [system, setSystem] = useState<System>("arranque");
   const layout = boards[system];
   const [seeInside, setSeeInside] = useState(true);
@@ -337,6 +355,7 @@ export function Simulator() {
 
   const resetAll = (c: Case) => {
     setGaveUp(false);
+    setEngineResults({});
     readingsRef.current = [];
     timelineRef.current = [];
     readingKeysRef.current = new Set();
@@ -372,6 +391,7 @@ export function Simulator() {
     setCaseId(c.id);
     setBench(c);
     setSystem(c.system);
+    setView(c.system === "mecanica" ? "motor" : "moto");
     resetAll(c);
   };
 
@@ -382,6 +402,7 @@ export function Simulator() {
     setConfirm(null);
     setBench(c);
     setSystem(c.system);
+    setView(c.system === "mecanica" ? "motor" : "moto");
     resetAll(c);
   };
   const requestNew = () => (hasWork ? setConfirm("new") : dealBike());
@@ -393,6 +414,7 @@ export function Simulator() {
       setCaseId(cases[0].id);
       setBench(cases[0]);
       setSystem(cases[0].system);
+      setView("moto");
       resetAll(cases[0]);
     } else {
       setBench(null);
@@ -438,7 +460,7 @@ export function Simulator() {
       if (fusesLookedRef.current) suspects = lookAtFuses(suspects, current.fault);
       let text = hint(nextLevel, suspects, current.fault, current.system);
       if (!bestStep(suspects, current.fault, current.system) && placesLeft(suspects) > 1) {
-        const other = (["arranque", "luces", "carga", "encendido"] as System[]).find((sys) => sys !== current.system && bestStep(suspects, current.fault, sys));
+        const other = (["arranque", "luces", "carga", "encendido", "mecanica"] as System[]).find((sys) => sys !== current.system && bestStep(suspects, current.fault, sys));
         if (other) text = hint(nextLevel, suspects, current.fault, other);
       }
       if (bestStep(suspects, current.fault, current.system)?.kind === "fusibles") fuseHintRef.current = true;
@@ -465,8 +487,15 @@ export function Simulator() {
   /* Los controles momentáneos del sistema que se deja se sueltan; la llave se conserva. */
   const switchSystem = (next: System) => {
     if (next === system) return;
+    if (next === "mecanica") {
+      setView("motor");
+      setProbes(EMPTY_PROBES);
+      setArmed(null);
+    } else if (view === "motor") {
+      setView("moto");
+    }
     const released: Partial<BikeState> =
-      system === "arranque" ? { start: false } : system === "carga" || system === "encendido" ? { running: false, rpm: 1500, start: false } : { horn: false, brakeFront: false, brakeRear: false };
+      system === "arranque" ? { start: false } : system === "carga" || system === "encendido" || system === "mecanica" ? { running: false, rpm: 1500, start: false } : { horn: false, brakeFront: false, brakeRear: false };
     setSystem(next);
     if (selection?.kind === "part" && !boards[next].boxes[selection.id]) setSelection(null);
     if (selection?.kind === "wire" && !boards[next].paths[selection.id]) setSelection(null);
@@ -496,8 +525,9 @@ export function Simulator() {
   };
 
   const update = (next: BikeState) => {
-    const fixed = applyFuses(system === "carga" || system === "encendido" ? engine(applyFuses(next)) : next);
+    const fixed = applyFuses(system === "carga" || system === "encendido" || system === "mecanica" ? engine(applyFuses(next)) : next);
     setNotice(fixed.blown.length > bike.blown.length ? "Se quemó un fusible." : !bike.running && fixed.running ? "Arrancó." : null);
+    setReadoutHint(null);
     setBike(fixed);
     setDelivery("idle");
     recordReading(fixed, tool, probes.red, probes.black);
@@ -509,6 +539,45 @@ export function Simulator() {
     update({ ...bike, start: !bike.start });
   };
   const turnOffEngine = () => update({ ...bike, key: false, start: false });
+  /* Trabajo de motor: el motor tiene que estar parado; cambiar o reglar quita el aceite de la prueba. */
+  const doAction = (part: PartId) => {
+    if (bike.running || bike.start) {
+      setNotice("Apagá el motor primero.");
+      return;
+    }
+    const r = replacePart(bike, part);
+    const done = parts[part].done ?? parts[part].name;
+    repairedRef.current = [...repairedRef.current, { part }];
+    timelineRef.current.push({ kind: "change", text: done, needed: r.needed, fix: { part } });
+    setHintLevel(-1);
+    setItems((i) => [...i, { kind: "pieza", part }]);
+    setChanges((c) => [...c, r.needed]);
+    setLog((l) => [...l, done]);
+    setEngineResults({});
+    setFeedback(`${done}.`);
+    update({ ...r.state, oil: false });
+  };
+  /* Cada prueba queda como lectura del diagnóstico y se cobra una vez por condición (C) o por reparación (F, M, G). */
+  const onTest = (r: EngineReading) => {
+    setEngineResults((prev) => ({ ...prev, [r.test]: r }));
+    const repairs = repairedRef.current.length;
+    const readingKey = JSON.stringify(["E", r.test, bike.throttleOpen, bike.oil, bike.tdc, r.valve ?? null, r.blade ?? null, repairs]);
+    if (!readingKeysRef.current.has(readingKey)) {
+      readingKeysRef.current.add(readingKey);
+      const reading: Reading = { tool: r.test, red: r.test === "G" ? (r.valve ?? "adm") : "", black: r.test === "G" ? String(r.blade ?? "") : "", bike: { ...bike, flash: true }, repaired: [...repairedRef.current], started: startedRef.current };
+      readingsRef.current.push(reading);
+      timelineRef.current.push({ kind: "reading", text: r.text, reading });
+    }
+    const invoiceKey = JSON.stringify(r.test === "C" ? ["C", bike.throttleOpen, bike.oil, bike.tdc, repairs] : r.test === "G" ? ["G", r.valve, repairs] : [r.test, repairs]);
+    if (!readingKeysRef.current.has("cobro" + invoiceKey)) {
+      readingKeysRef.current.add("cobro" + invoiceKey);
+      setItems((i) => [...i, { kind: "prueba", test: r.test }]);
+    }
+    setLog((l) => [...l, r.text]);
+    setHintLevel(-1);
+    if (r.test === "C") update({ ...bike, tdc: false });
+  };
+  const onSet = (change: Partial<Pick<BikeState, "throttleOpen" | "oil" | "tdc">>) => update({ ...bike, ...change });
   /* Prueba de chispa: queda como lectura con su texto; cada condición se cobra una sola vez. */
   const sparkCheck = () => {
     const result = sparkTest(bike);
@@ -535,7 +604,7 @@ export function Simulator() {
 
   /* En carga la moto arranca sola tras ~0,8 s de manivela; en arranque se queda girando para medir. */
   useEffect(() => {
-    if ((system !== "carga" && system !== "encendido") || !bike.start || !bike.key || bike.running) return;
+    if ((system !== "carga" && system !== "encendido" && system !== "mecanica") || !bike.start || !bike.key || bike.running) return;
     const id = window.setTimeout(() => {
       const b = bikeRef.current;
       if (!b.start || !b.key || b.running) return;
@@ -563,6 +632,10 @@ export function Simulator() {
     update({ ...bike, unplugged: bike.unplugged.filter((x) => x !== id) });
   };
   const replace = (part: PartId) => {
+    if (parts[part].action) {
+      doAction(part);
+      return;
+    }
     const r = replacePart(bike, part);
     repairedRef.current = [...repairedRef.current, { part }];
     timelineRef.current.push({ kind: "change", text: `Cambié ${parts[part].name}`, needed: r.needed, fix: { part } });
@@ -659,6 +732,16 @@ export function Simulator() {
   const namesLine = probes.red && probes.black ? `${pointName(probes.red)}  →  ${pointName(probes.black)}` : probes.red ? `Roja: ${pointName(probes.red)}` : probes.black ? `Negra: ${pointName(probes.black)}` : null;
   const readout = hover ? pointName(hover) : (readoutHint ?? shown.hint ?? (armed ? ARMED_HINT[armed] : (namesLine ?? IDLE_HINT)));
 
+  const engineProps = {
+    turning: bike.running || (bike.start && status.motor === "gira"),
+    tdc: bike.tdc,
+    reduced,
+    selected: selectedPart,
+    leak: engineResults.F?.leak ?? null,
+    marks: engineResults.M?.marks ?? null,
+    spark: status.spark,
+    onSelect: selectPart,
+  };
   const boardProps = {
     system,
     bike,
@@ -765,9 +848,9 @@ export function Simulator() {
         {modeTab === "guided" ? (
           <>
             <div className="space-y-4">
-              {(["arranque", "luces", "carga", "encendido"] as System[]).map((sys) => (
+              {(["arranque", "luces", "carga", "encendido", "mecanica"] as System[]).map((sys) => (
                 <div key={sys} className="space-y-2">
-                  <p className="text-sm font-semibold text-slate-700">{sys === "arranque" ? "Arranque (1–8)" : sys === "luces" ? "Luces y bocina (9–16)" : sys === "carga" ? "Carga y faro (17–24)" : "Encendido (25–32)"}</p>
+                  <p className="text-sm font-semibold text-slate-700">{sys === "arranque" ? "Arranque (1–8)" : sys === "luces" ? "Luces y bocina (9–16)" : sys === "carga" ? "Carga y faro (17–24)" : sys === "encendido" ? "Encendido (25–32)" : "Mecánica (33–40)"}</p>
                   <div className="flex flex-wrap gap-2">
                     {cases
                       .filter((c) => c.system === sys)
@@ -786,9 +869,9 @@ export function Simulator() {
         ) : (
           <div className="space-y-3">
             <div role="group" aria-label="Alcance" className="flex flex-wrap gap-2">
-              {(["todo", "arranque", "luces", "carga", "encendido"] as PracticeScope[]).map((sc) => (
+              {(["todo", "arranque", "luces", "carga", "encendido", "mecanica"] as PracticeScope[]).map((sc) => (
                 <Button key={sc} variant={scope === sc ? "default" : "outline"} aria-pressed={scope === sc} onClick={() => setScope(sc)} className="h-10">
-                  {sc === "todo" ? "Todo" : sc === "arranque" ? "Arranque" : sc === "luces" ? "Luces y bocina" : sc === "carga" ? "Carga y faro" : "Encendido"}
+                  {sc === "todo" ? "Todo" : sc === "arranque" ? "Arranque" : sc === "luces" ? "Luces y bocina" : sc === "carga" ? "Carga y faro" : sc === "encendido" ? "Encendido" : "Mecánica"}
                 </Button>
               ))}
             </div>
@@ -835,38 +918,44 @@ export function Simulator() {
 
       {bench && (
       <>
-      <div className="sticky top-0 z-30 bg-slate-50 pt-1">
+      <div className={`sticky top-0 z-30 bg-slate-50 pt-1 ${system === "mecanica" ? "hidden" : ""}`}>
         <Toolbar peak={peakValue !== null ? peakText(peakValue) : null} mode={tool} onMode={(t) => { setTool(t); recordReading({ ...bike, flash: true }, t, probes.red, probes.black); }} armed={armed} onArm={arm} onRetire={retire} reading={reading} lamp={lampState} readout={readout} probesSet={Boolean(probes.red || probes.black)} />
       </div>
-      {tool === "Osc." && (
+      {tool === "Osc." && system !== "mecanica" && (
         <div className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200">
           <Scope bike={bike} red={probes.red} black={probes.black} />
         </div>
       )}
-      <div className="z-20 bg-slate-50 pb-2 md:sticky md:top-[108px]">
+      <div className={`z-20 bg-slate-50 pb-2 md:sticky ${system === "mecanica" ? "md:top-0" : "md:top-[108px]"}`}>
         {system === "arranque" ? (
           <ControlRow bike={bike} onKey={toggleKey} onStart={toggleStart} onClutch={toggleClutch} onNeutral={toggleNeutral} />
         ) : system === "luces" ? (
           <LightsRow bike={bike} onKey={toggleKey} onBrakeFront={toggleFront} onBrakeRear={toggleRear} onTurn={setTurn} onHorn={toggleHorn} />
-        ) : system === "encendido" ? (
+        ) : system === "encendido" || system === "mecanica" ? (
           <EncendidoRow bike={bike} onKey={toggleKey} onStart={() => (bike.running ? turnOffEngine() : toggleStart())} onRpm={setRpm} onRpmCommit={() => recordReading({ ...bike, flash: true }, tool, probes.red, probes.black)} onSpark={sparkCheck} />
         ) : (
           <CargaRow bike={bike} onKey={toggleKey} onStart={() => (bike.running ? turnOffEngine() : toggleStart())} onRpm={setRpm} onRpmCommit={() => recordReading({ ...bike, flash: true }, tool, probes.red, probes.black)} onHeadlight={setHeadlight} onBrakeRear={toggleRearBrake} />
         )}
       </div>
 
+      {system === "mecanica" && readoutHint && (
+        <p role="status" className="rounded-lg bg-white p-3 text-sm font-semibold text-slate-900 ring-1 ring-slate-200">
+          {readoutHint}
+        </p>
+      )}
+
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-      <div role="tablist" aria-label="Sistema" className="flex gap-2">
-        {(["arranque", "luces", "carga", "encendido"] as System[]).map((sys) => (
+      <div role="tablist" aria-label="Sistema" className="flex flex-wrap gap-2">
+        {(["arranque", "luces", "carga", "encendido", "mecanica"] as System[]).map((sys) => (
           <Button key={sys} role="tab" aria-selected={system === sys} variant={system === sys ? "default" : "outline"} onClick={() => switchSystem(sys)} className="h-10">
-            {sys === "arranque" ? "Arranque" : sys === "luces" ? "Luces y bocina" : sys === "carga" ? "Carga y faro" : "Encendido"}
+            {sys === "arranque" ? "Arranque" : sys === "luces" ? "Luces y bocina" : sys === "carga" ? "Carga y faro" : sys === "encendido" ? "Encendido" : "Mecánica"}
           </Button>
         ))}
       </div>
       <div role="tablist" aria-label="Vista" className="flex gap-2">
-        {(["moto", "circuito"] as View[]).map((v) => (
+        {(system === "mecanica" ? (["moto", "motor"] as View[]) : (["moto", "circuito"] as View[])).map((v) => (
           <Button key={v} role="tab" aria-selected={view === v} variant={view === v ? "default" : "outline"} onClick={() => setView(v)} className="h-10">
-            {v === "moto" ? "Moto" : "Circuito"}
+            {v === "moto" ? "Moto" : v === "motor" ? "Motor" : "Circuito"}
           </Button>
         ))}
       </div>
@@ -921,11 +1010,13 @@ export function Simulator() {
             <h2 id="primer-plano" className="px-2 pt-1 text-lg font-semibold">
               Primer plano
             </h2>
-            {selectedPart ? (
+            {selectedPart || system === "mecanica" ? (
               <>
                 <div className="overflow-x-auto">
-                  <Board {...boardProps} focus={selectedPart} />
+                  {system === "mecanica" ? <EngineView {...engineProps} /> : <Board {...boardProps} focus={selectedPart} />}
                 </div>
+                {system !== "mecanica" && selectedPart && (
+                  <>
                 <ol className="grid gap-x-4 gap-y-1 px-2 text-sm sm:grid-cols-2">
                   {Object.values(parts[selectedPart].pins).map((name, i) => (
                     <li key={name}>
@@ -933,9 +1024,12 @@ export function Simulator() {
                     </li>
                   ))}
                 </ol>
-                <Button variant="outline" disabled={!armed} onClick={() => onPin(GROUND)} className="w-full">
+
+                  <Button variant="outline" disabled={!armed} onClick={() => onPin(GROUND)} className="w-full">
                   Poner la punta armada en masa
                 </Button>
+                  </>
+                )}
               </>
             ) : (
               <p className="px-2 pb-6 text-sm leading-relaxed text-slate-600">Tocá una pieza en la moto para ver sus conexiones de cerca.</p>
@@ -953,6 +1047,11 @@ export function Simulator() {
             ))}
           </ul>
         </div>
+      ) : view === "motor" ? (
+        <div className="space-y-4">
+          <EngineView {...engineProps} />
+          <EngineBench bike={bike} results={engineResults} onSet={onSet} onTest={onTest} />
+        </div>
       ) : (
         <section aria-label="Tablero" className="overflow-x-auto rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200">
           <Board {...boardProps} />
@@ -961,10 +1060,10 @@ export function Simulator() {
 
       {system === "arranque" ? (
         <StatusStrip status={status} notice={notice} />
-      ) : system === "encendido" ? (
-        <EncendidoStatus bike={bike} notice={notice} />
+      ) : system === "encendido" || system === "mecanica" ? (
+        <EncendidoStatus bike={bike} notice={notice} facts={soundFacts(bike)} />
       ) : system === "carga" ? (
-        <CargaStatus stable={stable} bike={bike} notice={notice} />
+        <CargaStatus stable={stable} bike={bike} notice={notice} facts={soundFacts(bike)} />
       ) : (
         <LightsStatus stable={{ stop: stable.stop, turns: stable.turns, horn: stable.horn, fastBlink: stable.fastBlink, turn: bike.turn }} notice={notice} />
       )}

@@ -2,7 +2,7 @@
 
 Simulador de diagnóstico: llega una moto con una orden de trabajo, el alumno investiga con instrumentos, saca, desconecta y cambia piezas, repara y entrega. Referencia: [Electude Simulator](https://simulator.electude.com/sim/help/EN.html). Se toma la forma de trabajo; el diseño, los dibujos y los casos son propios.
 
-Estado: aprobado. Etapa 1 terminada. Etapa 2 terminada. Etapa 3 terminada. Etapa 4 en revisión. Orden acordado: 4, 6, 7 y al final 5.
+Estado: aprobado. Etapa 1 terminada. Etapa 2 terminada. Etapa 3 terminada. Etapa 4 terminada. Entrega 6.1 en revisión. Orden acordado: 4, 6, 7 y al final 5.
 
 ## Decisiones
 
@@ -39,7 +39,7 @@ Cada etapa termina en algo que se puede usar. Las etapas grandes se dividen en s
 | 2. Primera moto | 2.1: moto 3D para ubicar cada pieza, primer plano para medir y factura. 2.2: freno, giros y bocina, con 3 casos o más | Alguien resuelve un caso sin ayuda |
 | 3. Banco de fallas | 3.1: práctica libre con fallas al azar y lámpara de prueba. 3.2: pistas, informe del recorrido y enlace a las lecciones | Los casos no se resuelven de memoria |
 | 4. Carga y encendido | Motor en marcha, faro y luz de posición, osciloscopio, captador, CDI y bobina | Las señales se distinguen y sirven para diagnosticar |
-| 6. Mecánica | Desarme, compresión, fugas y holgura de válvulas | |
+| 6. Mecánica | 6.1: compresión, fugas, holgura de válvulas y marcas. 6.2: desarme por pasos y medición de piezas | |
 | 7. Aula | Cuentas, grupos y resultados por alumno. Requiere un servidor | |
 | 5. Inyección | Otra moto, con su propio manual de servicio. Central, sensores, escáner y caja de pines | Se diagnostica un sensor sin cambiar piezas al azar |
 
@@ -72,6 +72,9 @@ Modelo 3D candidato: [Mid Poly Motorcycle](https://sketchfab.com/3d-models/mid-p
 | Pico del primario: 100 V como mínimo. Pico del captador: 0,7 V como mínimo | | 16-1 |
 | Orden de diagnóstico del encendido y conexión del adaptador de pico | | 16-3 a 16-7 |
 | Circuito de encendido, con colores | Diagrama tipo ES | 19-2 |
+| Compresión: 1.402 kPa a 1.000 rpm, con aceite para separar segmentos de válvulas | | 7-4 |
+| Holgura en frío: admisión 0,08 mm, escape 0,12 mm | | 3-8 |
+| Causas de baja compresión y orden cuando no arranca | | 7-3, 8-2, 20-1 |
 | Orden de diagnóstico y pruebas del relé y del diodo | | 17-2, 17-12, 17-13 |
 
 Son de práctica, porque no figuran en lo leído: resistencias de la bobina del relé, del motor de arranque y de los contactos, corriente de arranque y consumo de la bocina. También el parpadeo rápido con una lámpara menos y la unión de las masas de atrás en un solo cable.
@@ -87,6 +90,12 @@ Son de práctica: la curva del alternador según las vueltas, su resistencia int
 En cada vuelta el captador da un pulso. Si supera 0,7 V y el módulo tiene batería y masa, descarga en el primario; con 100 V o más hay chispa. Los pulsos se resuelven con los mismos cables que el resto. El osciloscopio y el pico leen la suma de continua, alterna y pulsos entre las dos puntas.
 
 Son de práctica: la forma y la duración de las señales, los 2,5 V del captador y los 156 V del primario al dar arranque, las resistencias del captador y de la bobina, y el consumo del módulo. La alta tensión no se puede medir, para enseñar que no se hace con esas herramientas.
+
+## Mecánica
+
+`mech.ts` guarda el estado del motor según la falla. Un manómetro solo dice si la compresión es alta, normal o baja; para nombrar la pieza hacen falta el aceite, las fugas, la holgura o las marcas. Con el acelerador cerrado, o con el pistón fuera de lugar, la prueba no descarta nada.
+
+Son de práctica: la compresión de cada falla, los límites para arrancar y para tener fuerza, los porcentajes de fuga, las holguras fuera de medida y los tiempos. La prueba de fugas no figura en las páginas leídas del manual: es una práctica habitual de taller. La falta de nafta no está modelada.
 
 ## Práctica libre
 

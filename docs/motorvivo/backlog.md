@@ -238,7 +238,8 @@ Plan completo en [plan-simulador.md](plan-simulador.md).
 | 3.1. Práctica libre y lámpara de prueba | Terminado |
 | 3.2. Pistas, informe y enlace a las lecciones | Terminado |
 | 4.1. Motor en marcha: carga y faro | Terminado |
-| 4.2. Encendido con osciloscopio | En revisión |
-| 6. Mecánica: compresión, fugas y válvulas | Pendiente |
+| 4.2. Encendido con osciloscopio | Terminado |
+| 6.1. Mecánica: compresión, fugas, holgura y marcas | En revisión |
+| 6.2. Mecánica: desarmar y medir piezas | Pendiente |
 | 7. Aula: cuentas, grupos y resultados | Pendiente |
 | 5. Inyección, con otra moto y su manual | Al final. Espera el manual |

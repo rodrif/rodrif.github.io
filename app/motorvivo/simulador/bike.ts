@@ -1,4 +1,5 @@
 import { connectors, faultInfo, GROUND, parts, REAR_SPLICE, splitFault, wires, type FaultId, type Fix, type PartId } from "./circuit.ts";
+import { mechanics, POWER_MIN, pressure, START_MIN } from "./mech.ts";
 import { solve, type Element } from "./solver.ts";
 
 export type BikeState = {
@@ -16,6 +17,10 @@ export type BikeState = {
   running: boolean;
   rpm: number;
   headlight: "alta" | "baja";
+  /* Para las pruebas de motor: acelerador a fondo, aceite en el cilindro y pistón arriba en compresión. */
+  throttleOpen: boolean;
+  oil: boolean;
+  tdc: boolean;
   /* Batería a medio cargar, porque el sistema de carga venía fallando. */
   low: boolean;
   unplugged: string[];
@@ -45,6 +50,9 @@ const healthyBattery = (fault: FaultId | null): BikeState => ({
   running: false,
   rpm: IDLE_RPM,
   headlight: "baja",
+  throttleOpen: false,
+  oil: false,
+  tdc: false,
   low: false,
   unplugged: [],
   blown: initiallyBlown(fault),
@@ -58,7 +66,7 @@ export function newBike(fault: FaultId | null): BikeState {
   let low = undercharged.get(fault);
   if (low === undefined) {
     const crank = observe({ ...s, key: true, start: true });
-    const starts = crank.motor === "gira" && crank.spark;
+    const starts = crank.starts;
     low = starts && observe({ ...s, key: true, running: true, rpm: TEST_RPM, headlight: "alta" }).charge === "no carga";
     undercharged.set(fault, low);
   }
@@ -282,14 +290,20 @@ export function peaksToGround(s: BikeState) {
   return (point: string) => settled.volts(point) - settled.volts(GROUND) + Math.max(0, over(pickup, point), over(primary, point));
 }
 
-/* Arranca si gira y hay chispa; se para al cortar la llave, la alimentación o la chispa. */
+/* Compresión al dar arranque sin la bujía, como pide el manual. */
+export function compressionTest(s: BikeState): number | null {
+  const turning = observe(applyFuses({ ...s, key: true, start: true, running: false })).motor === "gira";
+  return turning ? pressure(s.fault, s) : null;
+}
+
+/* Arranca si gira, hay chispa y compresión; se para al cortar la llave, la alimentación o la chispa. */
 export function engine(s: BikeState): BikeState {
   if (s.running) {
     const settled = settle(s);
     return s.key && settled.volts("llave.BAT2") - settled.volts(GROUND) > 8 && ignition(s, settled).spark ? s : { ...s, running: false, rpm: IDLE_RPM };
   }
   const seen = observe(s);
-  return s.key && s.start && seen.motor === "gira" && seen.spark ? { ...s, running: true, start: false, rpm: IDLE_RPM } : s;
+  return s.key && s.start && seen.starts ? { ...s, running: true, start: false, rpm: IDLE_RPM, oil: false, tdc: false } : s;
 }
 
 /* Quema los fusibles sobrecargados. Llamar después de cada acción. */
@@ -317,6 +331,8 @@ export function observe(s: BikeState) {
   const load = Math.abs(r.amps("salida-giros"));
   const motorVolts = r.volts("motor.+") - r.volts(GROUND);
   const spinning = Math.abs(r.amps("motor")) > 20;
+  const spark = ignition(s, r).spark;
+  const mech = mechanics(s.fault);
   return {
     relay: r.relay,
     lamp: Math.abs(r.amps("testigo")) > 0.15,
@@ -326,7 +342,15 @@ export function observe(s: BikeState) {
     turnLamp: glow("testigoGiro"),
     horn: hornVolts >= 9 ? ("suena" as const) : hornVolts >= 1.5 ? ("suena apenas" as const) : ("callada" as const),
     /* Con menos carga que las dos lámparas de un lado, parpadea más rápido. */
-    spark: ignition(s, r).spark,
+    spark,
+    /* Con el motor de arranque girando bien: ¿enciende? */
+    starts: spinning && motorVolts >= 8.5 && spark && mech.dry >= START_MIN,
+    backfire: spinning && spark && mech.backfire,
+    /* Lo que se nota andando. */
+    weak: s.running && mech.dry < POWER_MIN,
+    noise: s.running && mech.noise,
+    smoke: s.running && mech.smoke,
+    ping: s.running && s.rpm >= 3000 && mech.ping,
     fastBlink: load > 0.3 && load < 2.2,
     high: glow("faroAlta"),
     lowBeam: glow("faroBaja"),
@@ -404,15 +428,15 @@ export function delivers(s: BikeState) {
   type Seen = ReturnType<typeof observe>;
   const lit = (o: Seen, on: (keyof Seen["turns"])[]) => (Object.keys(o.turns) as (keyof Seen["turns"])[]).every((k) => o.turns[k] === (on.includes(k) ? "encendida" : "apagada"));
   const tests: [Partial<BikeState>, (o: Seen) => boolean][] = [
-    [{ start: true }, (o) => o.motor === "gira" && o.spark],
-    [{ start: true, neutral: false, clutch: true }, (o) => o.motor === "gira" && o.spark],
+    [{ start: true }, (o) => o.starts],
+    [{ start: true, neutral: false, clutch: true }, (o) => o.starts],
     [{}, (o) => o.lamp && o.stop === "apagada" && o.horn === "callada"],
     [{ brakeFront: true }, (o) => o.stop === "encendida" && lit(o, [])],
     [{ brakeRear: true }, (o) => o.stop === "encendida" && lit(o, [])],
     [{ turn: "izquierda" }, (o) => lit(o, ["giroDI", "giroTI"]) && o.turnLamp === "encendida"],
     [{ turn: "derecha" }, (o) => lit(o, ["giroDD", "giroTD"]) && o.turnLamp === "encendida"],
     [{ horn: true }, (o) => o.horn === "suena"],
-    [{ ...road, headlight: "alta" }, (o) => o.charge === "carga" && o.high === "encendida" && o.lowBeam === "apagada" && o.highLamp === "encendida" && o.tail === "encendida" && o.dash === "encendida" && !o.glare],
+    [{ ...road, headlight: "alta" }, (o) => o.charge === "carga" && o.high === "encendida" && o.lowBeam === "apagada" && o.highLamp === "encendida" && o.tail === "encendida" && o.dash === "encendida" && !o.glare && !o.weak && !o.noise && !o.smoke && !o.ping],
     [{ ...road, headlight: "baja" }, (o) => o.lowBeam === "encendida" && o.high === "apagada" && o.highLamp === "apagada"],
   ];
   return s.unplugged.length === 0 && tests.every(([change, ok]) => {

@@ -34,4 +34,12 @@ export const cases: { id: string; system: System; fault: FaultId; complaint: str
   { id: "30", system: "encendido", fault: "sulfato:rojo-negro-icm", complaint: "“Desde que la lavé gira y no arranca. Las luces y la bocina andan bien.”" },
   { id: "31", system: "encendido", fault: "captador-debil", complaint: "“Empezó a costarle arrancar y ahora directamente no arranca.”" },
   { id: "32", system: "encendido", fault: "corte:verde-icm", complaint: "“Gira y no arranca. El mecánico anterior dijo que al módulo le llegan 12 voltios.”" },
+  { id: "33", system: "mecanica", fault: "floja-esc", complaint: "“Hace un tic-tic arriba del motor. Anda bien, pero me preocupa.”" },
+  { id: "34", system: "mecanica", fault: "apretada-esc", complaint: "“Arranca, pero no tiene fuerza. Hace mucho que no le reglan las válvulas.”" },
+  { id: "35", system: "mecanica", fault: "valvula-esc", complaint: "“Gira y no arranca. Ya le cambiaron la bujía y el módulo de encendido.”" },
+  { id: "36", system: "mecanica", fault: "segmentos", complaint: "“Echa humo azul y le tengo que agregar aceite cada semana.”" },
+  { id: "37", system: "mecanica", fault: "retenes", complaint: "“Echa humo azul, sobre todo a la mañana. Me dijeron que hay que rectificar.”" },
+  { id: "38", system: "mecanica", fault: "distribucion", complaint: "“No arranca y pega explosiones por el carburador. Empezó después de que le abrieron el motor.”" },
+  { id: "39", system: "mecanica", fault: "junta-culata", complaint: "“No tiene fuerza y se oye un soplido al costado del motor.”" },
+  { id: "40", system: "mecanica", fault: "carbonilla", complaint: "“Cuando acelero a fondo se oye un cascabeleo. Le cargo la misma nafta de siempre.”" },
 ];

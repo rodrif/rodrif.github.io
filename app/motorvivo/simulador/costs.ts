@@ -41,12 +41,26 @@ export const partCosts: Record<PartId, { price: number; minutes: number }> = {
   captador: { price: 90, minutes: 60 },
   bobinaEnc: { price: 70, minutes: 25 },
   bujia: { price: 10, minutes: 5 },
+  reglajeAdm: { price: 0, minutes: 25 },
+  reglajeEsc: { price: 0, minutes: 25 },
+  valvulaAdm: { price: 60, minutes: 180 },
+  valvulaEsc: { price: 70, minutes: 180 },
+  segmentos: { price: 150, minutes: 240 },
+  juntaCulata: { price: 25, minutes: 120 },
+  distribucion: { price: 0, minutes: 60 },
+  tensor: { price: 60, minutes: 75 },
+  retenes: { price: 15, minutes: 150 },
+  camara: { price: 25, minutes: 120 },
 };
+
+/* Pruebas de motor, en minutos: C compresión, F fugas, G holgura, M marcas. */
+export type EngineTest = "C" | "F" | "G" | "M";
+export const TEST_MINUTES: Record<EngineTest, number> = { C: 10, F: 15, G: 10, M: 10 };
 
 /* Costo de cada nivel de pista, en créditos. */
 export const HINT_PRICES = [5, 10, 15];
 
-export type Item = { kind: "medir" | "desconectar" } | { kind: "pista"; level: number } | { kind: "pieza"; part: PartId } | { kind: "cable" };
+export type Item = { kind: "medir" | "desconectar" } | { kind: "prueba"; test: EngineTest } | { kind: "pista"; level: number } | { kind: "pieza"; part: PartId } | { kind: "cable" };
 
 export function invoice(items: Item[]) {
   let minutes = 0;
@@ -58,7 +72,7 @@ export function invoice(items: Item[]) {
       continue;
     }
     const cost =
-      item.kind === "pieza" ? partCosts[item.part] : item.kind === "cable" ? WIRE : { price: 0, minutes: item.kind === "medir" ? MEASURE_MIN : UNPLUG_MIN };
+      item.kind === "pieza" ? partCosts[item.part] : item.kind === "cable" ? WIRE : item.kind === "prueba" ? { price: 0, minutes: TEST_MINUTES[item.test] } : { price: 0, minutes: item.kind === "medir" ? MEASURE_MIN : UNPLUG_MIN };
     minutes += cost.minutes;
     materials += cost.price;
   }

@@ -1,6 +1,8 @@
-import { applyFuses, measure, newBike, observe, peaksToGround, pointName, sparkTest, TEST_RPM, testLamp, voltsToGround, waveform, type BikeState, type Mode } from "./bike.ts";
+import { applyFuses, compressionTest, measure, newBike, observe, peaksToGround, pointName, sparkTest, TEST_RPM, testLamp, voltsToGround, waveform, type BikeState, type Mode } from "./bike.ts";
 import { boards } from "./board-layout.ts";
 import { faultInfo, HIGH_VOLTAGE, parts, wires, type FaultId, type Fix, type System } from "./circuit.ts";
+import type { Item } from "./costs.ts";
+import { band, feel, GAPS, isMechanical, mechanics, oilRaises, pressure, type LeakPath, type Marks, type Valve } from "./mech.ts";
 import { allFaults } from "./random.ts";
 
 /* Razona como un mecánico: guarda qué fallas siguen siendo posibles y busca la medición que más descarta. */
@@ -19,8 +21,9 @@ const SCENARIOS: { change: Controls; text: string }[] = [
   { change: { running: true, rpm: TEST_RPM, headlight: "baja" }, text: "con el motor a 5.000 rpm y luz baja" },
 ];
 
-/* L: lámpara de prueba. P: pico, con adaptador u osciloscopio. S: prueba de chispa, sin puntas. */
-export type Tool = Mode | "L" | "P" | "S";
+/* L: lámpara de prueba. P: pico, con adaptador u osciloscopio. S: prueba de chispa. C: compresión. F: fugas. M: marcas de distribución.
+   G: calibre de espesores, con la válvula en `red` y la lámina en `black`. */
+export type Tool = Mode | "L" | "P" | "S" | "C" | "F" | "M" | "G";
 /* `bike` es el estado al medir; `repaired`, lo ya cambiado; `started`, si alguna vez se pulsó el arranque. */
 export type Reading = { tool: Tool; red: string; black: string; bike: BikeState; repaired: Fix[]; started: boolean };
 
@@ -33,19 +36,19 @@ export const placeName = (place: string) => {
   return name.startsWith("Cable") ? name : `Cable ${name}`;
 };
 
-/* Cómo se comporta la moto con cada mando. Se calcula de a uno: la mayoría se distingue enseguida. */
+/* Cómo se comporta la moto con cada mando. La chispa no cuenta: a simple vista solo se nota si arranca. Se calcula de a uno: la mayoría se distingue enseguida. */
 const behaviours = new Map<string, string>();
 function behaviour(fault: FaultId, i: number): string {
   const key = `${fault}#${i}`;
   let known = behaviours.get(key);
   if (known === undefined) {
     const { change } = SCENARIOS[i];
-    known = change.running && !starts(fault) ? "no arranca" : JSON.stringify(observe(applyFuses({ ...newBike(fault), key: true, ...change })));
+    known = change.running && !starts(fault) ? "no arranca" : JSON.stringify({ ...observe(applyFuses({ ...newBike(fault), key: true, ...change })), spark: null });
     behaviours.set(key, known);
   }
   return known;
 }
-const starts = (fault: FaultId) => behaviour(fault, 1).includes('"motor":"gira"') && behaviour(fault, 1).includes('"spark":true');
+const starts = (fault: FaultId) => behaviour(fault, 1).includes('"starts":true');
 const behavesLike = (a: FaultId, b: FaultId) => SCENARIOS.every((_, i) => behaviour(a, i) === behaviour(b, i));
 
 /* Fallas que se comportan igual que la real en todos los mandos. */
@@ -66,6 +69,16 @@ const VOLTS_ALIKE = 0.8;
 function read(s: BikeState, r: Reading): number | string {
   if (r.tool === "L") return testLamp(s, r.red, r.black);
   if (r.tool === "S") return sparkTest(s);
+  if (r.tool === "C") {
+    const value = compressionTest(s);
+    /* Con el acelerador cerrado la medida no sirve para descartar. */
+    return value === null ? "sin girar" : !s.throttleOpen ? "sin valor" : s.oil ? String(oilRaises(s.fault)) : band(value);
+  }
+  /* Con el pistón fuera de lugar hay válvulas abiertas y tampoco se descarta nada. */
+  if (!s.tdc && (r.tool === "F" || r.tool === "M" || r.tool === "G")) return "sin valor";
+  if (r.tool === "F") return mechanics(s.fault).leak.path;
+  if (r.tool === "M") return mechanics(s.fault).marks;
+  if (r.tool === "G") return feel(s.fault, r.red as Valve, Number(r.black));
   if (r.tool === "P") return waveform(s, r.red, r.black).peak;
   const m = measure(s, r.tool, r.red, r.black);
   return m.value === null ? m.reason : m.value;
@@ -90,7 +103,23 @@ export const lookAtFuses = (suspects: FaultId[], actual: FaultId) => suspects.fi
 export type Step =
   | { kind: "fusibles"; next: FaultId[] }
   | { kind: "chispa"; next: FaultId[] }
+  | { kind: "motor"; test: "C" | "F" | "M" | "G"; oil: boolean; valve?: Valve; result: string; healthy: string; next: FaultId[] }
   | { kind: "medir"; tool: "V" | "V~" | "P"; point: string; scenario: string; change: Controls; volts: number; healthy: number; next: FaultId[] };
+
+const LEAK_TEXT: Record<LeakPath, string> = {
+  ninguna: "casi no pierde",
+  carburador: "sopla por el carburador",
+  escape: "sopla por el escape",
+  respiradero: "sopla por el respiradero del cárter",
+  junta: "burbujea entre el cilindro y la culata",
+};
+const MARK_TEXT: Record<Marks, string> = { alineadas: "marcas alineadas y cadena tensa", corridas: "marcas corridas un diente", "cadena floja": "marcas alineadas, pero la cadena está floja" };
+export const kPa = (v: number) => `${v.toLocaleString("es-AR")} kPa (${(v / 98.07).toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg/cm²)`;
+export const resultText = (test: "C" | "F" | "M" | "G", value: number | string) =>
+  test === "C" ? (typeof value === "number" ? kPa(value) : "el motor no gira") : test === "F" ? LEAK_TEXT[value as LeakPath] : test === "M" ? MARK_TEXT[value as Marks] : `la lámina ${value}`;
+const valveText = (v: Valve) => (v === "adm" ? "admisión con la lámina de 0,08 mm" : "escape con la lámina de 0,12 mm");
+export const testName = (test: "C" | "F" | "M" | "G", oil = false, valve?: Valve) =>
+  test === "C" ? `compresión${oil ? " con aceite en el cilindro" : ""}` : test === "F" ? "fugas con aire comprimido" : test === "M" ? "marcas de la distribución" : `holgura de ${valveText(valve ?? "adm")}`;
 
 /* Mejor paso siguiente: el que deja, en promedio, menos lugares posibles. */
 export function bestStep(suspects: FaultId[], actual: FaultId, system: System): Step | null {
@@ -116,6 +145,36 @@ export function bestStep(suspects: FaultId[], actual: FaultId, system: System): 
     if (groups.length > 1 && score(groups) - 5 < bestScore) {
       bestScore = score(groups) - 5;
       best = { kind: "chispa", next: groups.find((g) => g.includes(actual))! };
+    }
+  }
+
+  /* Pruebas de motor, en el orden del manual: compresión, aceite y después válvulas. */
+  if (suspects.some(isMechanical)) {
+    const kpa = (oil: boolean) => (f: FaultId | null) => pressure(f, { throttleOpen: true, oil });
+    /* `of` agrupa; `show` es lo que se lee. */
+    const tests: { test: "C" | "F" | "M" | "G"; oil?: boolean; valve?: Valve; bias: number; of: (f: FaultId | null) => string; show?: (f: FaultId | null) => number }[] = [
+      { test: "C", bias: -4, of: (f) => band(kpa(false)(f)), show: kpa(false) },
+      { test: "F", bias: 0, of: (f) => mechanics(f).leak.path },
+      { test: "G", valve: "adm", bias: 0.1, of: (f) => feel(f, "adm", GAPS.adm) },
+      { test: "G", valve: "esc", bias: 0.1, of: (f) => feel(f, "esc", GAPS.esc) },
+      { test: "M", bias: 0.2, of: (f) => mechanics(f).marks },
+      { test: "C", oil: true, bias: 0.3, of: (f) => String(oilRaises(f)), show: kpa(true) },
+    ];
+    for (const t of tests) {
+      const same = (a: FaultId, b: FaultId) => t.of(a) === t.of(b);
+      const show = t.show ?? t.of;
+      const groups: FaultId[][] = [];
+      for (const f of suspects) {
+        const group = groups.find((g) => same(g[0], f));
+        if (group) group.push(f);
+        else groups.push([f]);
+      }
+      if (groups.length < 2) continue;
+      const value = score(groups) + t.bias;
+      if (value < bestScore - 0.001) {
+        bestScore = value;
+        best = { kind: "motor", test: t.test, oil: t.oil ?? false, valve: t.valve, result: resultText(t.test, show(actual)), healthy: resultText(t.test, show(null)), next: suspects.filter((f) => f === actual || same(f, actual)) };
+      }
     }
   }
 
@@ -170,8 +229,11 @@ const count = (n: number) => (n === 1 ? "un solo lugar posible" : `${n} lugares 
 
 const WHAT = { V: "tensión", "V~": "tensión alterna", P: "el pico de tensión" };
 
+/* Lo que cuesta un paso, para la factura del camino corto. */
+export const stepItem = (s: Step): Item | null => (s.kind === "fusibles" ? null : s.kind === "motor" ? { kind: "prueba", test: s.test } : { kind: "medir" });
+
 export const stepText = (s: Step) =>
-  s.kind === "fusibles" ? "Mirar los fusibles." : s.kind === "chispa" ? "Probar la chispa con una bujía buena." : `Medir ${WHAT[s.tool]} entre ${pointName(s.point)} y masa, ${s.scenario}: ${volt(s.volts)} (sana: ${volt(s.healthy)}).`;
+  s.kind === "motor" ? `Revisar ${testName(s.test, s.oil, s.valve)}: ${s.result} (sana: ${s.healthy}).` : s.kind === "fusibles" ? "Mirar los fusibles." : s.kind === "chispa" ? "Probar la chispa con una bujía buena." : `Medir ${WHAT[s.tool]} entre ${pointName(s.point)} y masa, ${s.scenario}: ${volt(s.volts)} (sana: ${volt(s.healthy)}).`;
 
 const sparkOfBike = (f: FaultId) => sparkTest(applyFuses({ ...newBike(f), key: true, start: true }));
 
@@ -180,9 +242,15 @@ export function hint(level: number, suspects: FaultId[], actual: FaultId, system
   const left = places(suspects).length;
   const step = bestStep(suspects, actual, system);
   if (!step) {
-    if (left !== 1) return "Las mediciones con tensión ya no alcanzan para separar lo que queda. Probá desconectar y medir resistencia.";
+    if (left !== 1) return "Las mediciones sugeridas ya no alcanzan para separar lo que queda. Probá desconectar y medir resistencia.";
     if (level < 2) return "Ya tenés datos suficientes: todo apunta a un solo lugar. Repasá lo que mediste.";
     return `Queda un solo sospechoso: ${placeName(places(suspects)[0])}.`;
+  }
+  if (step.kind === "motor") {
+    if (level === 0) return `Quedan ${count(left)}. ${step.test === "C" && !step.oil ? "La parte eléctrica ya no alcanza para explicarlo: medí la compresión." : "Seguí con las pruebas de motor."}`;
+    if (level === 1) return `En Mecánica, revisá ${testName(step.test, step.oil, step.valve)}.${step.test === "C" ? " Con el acelerador a fondo." : " Con el pistón arriba, en compresión."}`;
+    const names = places(step.next).map(placeName);
+    return `En una moto sana: ${step.healthy}. En esta: ${step.result}. ${names.length === 1 ? `Queda un solo lugar: ${names[0]}.` : `Quedan ${names.length}: ${names.join("; ")}.`}`;
   }
   if (level === 0) return `Quedan ${count(left)}. ${step.kind === "fusibles" ? "Antes de medir, empezá por lo que se ve a simple vista." : step.kind === "chispa" ? "Primero averiguá si hay chispa." : `Conviene medir ${WHAT[step.tool]} ${step.scenario}.`}`;
   if (level === 1) return step.kind === "fusibles" ? "Mirá si hay algún fusible cortado." : step.kind === "chispa" ? "Usá “Probar chispa” mientras das arranque: pone una bujía buena en el capuchón." : `${step.tool === "V" ? "" : `Pasá a ${step.tool === "P" ? "Pico" : "V~"}. `}Poné la roja en ${pointName(step.point)} y la negra en masa, ${step.scenario}.`;
@@ -200,6 +268,9 @@ export function lessonFor(fault: FaultId): { href: string; title: string } {
   const lesson = (path: string, title: string) => ({ href: `/motorvivo/${path}`, title });
   if (/^(regulador|estator)/.test(fault) || ("wire" in fix && ["rojo-blanco", "blanco", "amarillo-regulador", "verde-regulador"].includes(fix.wire))) return lesson("electricidad/carga", "El sistema de carga");
   if (("wire" in fix && ["rojo-negro-icm", "verde-icm", "azul-amarillo", "negro-amarillo"].includes(fix.wire)) || ("part" in fix && ["icm", "captador", "bobinaEnc", "bujia"].includes(fix.part))) return lesson("electricidad/encendido", "Encendido");
+  if ("part" in fix && ["reglajeAdm", "reglajeEsc"].includes(fix.part)) return lesson("distribucion/reglaje", "Reglaje de válvulas");
+  if ("part" in fix && ["distribucion", "tensor", "valvulaAdm", "valvulaEsc", "retenes"].includes(fix.part)) return lesson("distribucion/levas", "Levas y mando");
+  if ("part" in fix && ["segmentos", "juntaCulata", "camara"].includes(fix.part)) return lesson("motor-4-tiempos/cilindrada", "Cilindrada y compresión");
   if ("wire" in fix) return lesson("electricidad/circuito", "El circuito eléctrico");
   if (fix.part === "bateria") return lesson("electricidad/bateria", "La batería");
   if (["rele", "motor", "boton", "embrague", "diodo", "neutro"].includes(fix.part)) return lesson("transmision/arranque", "El arranque");

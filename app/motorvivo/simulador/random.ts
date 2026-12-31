@@ -1,4 +1,5 @@
 import { applyFuses, newBike, TEST_RPM, observe, type BikeState } from "./bike.ts";
+import { MECHANICAL } from "./mech.ts";
 import { wires, type FaultId, type System } from "./circuit.ts";
 
 /* No se notan en ninguna prueba: el relé de giros casi no consume, el alternador tiene otra masa y la señal del captador apenas lleva corriente. */
@@ -11,7 +12,7 @@ const FUSES = ["fusible15", "fusible10", "fusible5"];
 /* Las de los casos que no tienen equivalente entre las generadas. */
 const SPECIAL: FaultId[] = ["bateria", "contacto", "escobillas", "corto", "destellador", "bocina", "filamento",
   "regulador-carga", "regulador-alto", "regulador-luz", "estator-carga", "estator-luz", "faro-alta", "faro-baja", "posicion", "cambio-luces",
-  "icm", "captador", "captador-debil", "bobina-encendido", "bujia"];
+  "icm", "captador", "captador-debil", "bobina-encendido", "bujia", ...MECHANICAL];
 
 export function allFaults(): FaultId[] {
   const loose = wires.filter((w) => !w.internal && !w.sealed);
@@ -48,7 +49,7 @@ function symptoms(fault: FaultId): { system: System; text: string }[] {
   else if (crank.motor === "quieto") start("en punto muerto no arranca, pero con el embrague apretado sí");
   else if (crankClutch.motor === "quieto") start("en punto muerto arranca, pero con un cambio puesto y el embrague apretado no");
   else if (crank.motor === "lento" || crankClutch.motor === "lento") start("al arrancar gira muy lento");
-  if (crank.motor === "gira" && !crank.spark) out.push({ system: "encendido", text: "gira bien, pero no arranca" });
+  if (crank.motor === "gira" && !crank.starts) out.push({ system: crank.spark ? "mecanica" : "encendido", text: crank.backfire ? "gira bien, no arranca y pega explosiones por el carburador" : "gira bien, pero no arranca" });
   if (!idle.lamp && !deadStart) start("la lucecita verde de punto muerto no prende");
 
   const weak = [front.stop, rear.stop].includes("débil");
@@ -79,7 +80,13 @@ function symptoms(fault: FaultId): { system: System; text: string }[] {
   else if (horn.horn === "suena apenas") light("la bocina suena bajito");
 
   /* En marcha: solo lo puede contar si la moto arranca. */
-  if (crank.motor === "gira" && crank.spark) {
+  if (crank.starts) {
+    const running = see({ running: true, rpm: TEST_RPM });
+    const engine = (text: string) => out.push({ system: "mecanica", text });
+    if (running.weak) engine("arranca, pero no tiene fuerza");
+    if (running.noise) engine("se oye un tic-tic arriba del motor");
+    if (running.smoke) engine("echa humo azul");
+    if (running.ping) engine("cuando acelero a fondo cascabelea");
     const road = (text: string) => out.push({ system: "carga", text });
     const high = see({ running: true, rpm: TEST_RPM, headlight: "alta" });
     const low = see({ running: true, rpm: TEST_RPM, headlight: "baja" });
@@ -111,13 +118,13 @@ export function complaintFor(fault: FaultId): { complaint: string; system: Syste
 
 export type PracticeScope = "todo" | System;
 
-/* Elige una falla distinta de la anterior y del sistema pedido. */
+/* Con "todo", una moto que no arranca se abre en Encendido: decir "mecánica" ya sería una pista. Elige una falla distinta de la anterior y del sistema pedido. */
 export function randomCase(scope: PracticeScope, previous: FaultId | null, random: () => number = Math.random) {
   const pool = allFaults().filter((id) => id !== previous);
   for (let i = 0; ; i++) {
     /* Sumar `i` asegura recorrer todas aunque el azar se repita. */
     const fault = pool[(Math.floor(random() * pool.length) + i) % pool.length];
     const { complaint, system } = complaintFor(fault);
-    if (scope === "todo" || scope === system) return { id: "libre", system, fault, complaint };
+    if (scope === "todo" || scope === system) return { id: "libre", system: scope === "todo" && system === "mecanica" && /no arranca/.test(complaint) ? "encendido" : system, fault, complaint };
   }
 }

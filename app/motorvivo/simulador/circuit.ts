@@ -2,11 +2,13 @@
 export type PartId = "bateria" | "rele" | "fusible15" | "llave" | "fusible10" | "boton" | "embrague" | "diodo" | "neutro" | "testigo" | "motor"
   | "fusible5" | "frenoDel" | "frenoTras" | "stop" | "destellador" | "conmutador" | "giroDI" | "giroDD" | "giroTI" | "giroTD" | "testigoGiro" | "botonBocina" | "bocina"
   | "alternador" | "regulador" | "conmutadorFaro" | "faro" | "luzTablero" | "testigoAlta"
-  | "icm" | "captador" | "bobinaEnc" | "bujia";
+  | "icm" | "captador" | "bobinaEnc" | "bujia"
+  | "reglajeAdm" | "reglajeEsc" | "valvulaAdm" | "valvulaEsc" | "segmentos" | "juntaCulata" | "distribucion" | "tensor" | "retenes" | "camara";
 
-export type System = "arranque" | "luces" | "carga" | "encendido";
+export type System = "arranque" | "luces" | "carga" | "encendido" | "mecanica";
 
-export const parts: Record<PartId, { name: string; pins: Record<string, string>; note: string }> = {
+/* `action` y `done`: para los trabajos de motor, que no son un simple cambio de pieza. */
+export const parts: Record<PartId, { name: string; pins: Record<string, string>; note: string; action?: string; done?: string }> = {
   bateria: { name: "Batería", pins: { "+": "Positivo", "-": "Negativo" }, note: "12 V – 6 Ah" },
   rele: { name: "Relé de arranque", pins: { B: "Cable de batería", M: "Cable del motor", F: "Rojo", C: "Rojo/Blanco", "S+": "Amarillo/Rojo", "S-": "Verde/Rojo" }, note: "La bobina cierra el contacto entre B y M" },
   fusible15: { name: "Fusible principal", pins: { 1: "Entrada", 2: "Salida" }, note: "15 A" },
@@ -40,6 +42,16 @@ export const parts: Record<PartId, { name: string; pins: Record<string, string>;
   captador: { name: "Captador", pins: { P: "Azul/Amarillo" }, note: "Pico mínimo: 0,7 V al dar arranque. Su carcasa es la masa" },
   bobinaEnc: { name: "Bobina de encendido", pins: { P: "Negro/Amarillo", HT: "Cable de bujía" }, note: "Pico mínimo en el primario: 100 V al dar arranque" },
   bujia: { name: "Bujía", pins: { T: "Capuchón" }, note: "Separación: 0,8 a 0,9 mm. Hace masa por la rosca" },
+  reglajeAdm: { name: "Reglaje de admisión", pins: {}, note: "Holgura con motor frío: 0,08 mm", action: "Reglar a 0,08 mm", done: "Reglé la válvula de admisión" },
+  reglajeEsc: { name: "Reglaje de escape", pins: {}, note: "Holgura con motor frío: 0,12 mm", action: "Reglar a 0,12 mm", done: "Reglé la válvula de escape" },
+  valvulaAdm: { name: "Válvula de admisión", pins: {}, note: "Tiene que cerrar contra su asiento", action: "Cambiar la válvula y asentarla", done: "Cambié y asenté la válvula de admisión" },
+  valvulaEsc: { name: "Válvula de escape", pins: {}, note: "Trabaja muy caliente", action: "Cambiar la válvula y asentarla", done: "Cambié y asenté la válvula de escape" },
+  segmentos: { name: "Cilindro, pistón y segmentos", pins: {}, note: "Cilindro: 57,30 mm; límite 57,40 mm", action: "Reparar cilindro, pistón y segmentos", done: "Reparé cilindro, pistón y segmentos" },
+  juntaCulata: { name: "Junta de culata", pins: {}, note: "Sella entre el cilindro y la culata", action: "Cambiar la junta", done: "Cambié la junta de culata" },
+  distribucion: { name: "Puesta a punto de la distribución", pins: {}, note: "Las marcas tienen que coincidir con el pistón arriba", action: "Poner a punto", done: "Puse a punto la distribución" },
+  tensor: { name: "Cadena y tensor de distribución", pins: {}, note: "El tensor mantiene la cadena sin juego", action: "Cambiar cadena y tensor", done: "Cambié cadena y tensor de distribución" },
+  retenes: { name: "Retenes de válvula", pins: {}, note: "No dejan que el aceite baje por las guías", action: "Cambiar los retenes", done: "Cambié los retenes de válvula" },
+  camara: { name: "Cámara de combustión", pins: {}, note: "La carbonilla ocupa lugar y sube la compresión", action: "Limpiar la carbonilla", done: "Limpié la carbonilla de la cámara" },
   testigoAlta: { name: "Testigo de luz alta", pins: { 1: "Azul", 2: "Verde" }, note: "12 V – 3 W" },
 };
 
@@ -156,7 +168,8 @@ export const wires: { id: string; from: string; to: string; name: string; colors
 type NamedFault = "fusible" | "bateria" | "contacto" | "escobillas" | "boton" | "verde-rojo" | "masa" | "corto"
   | "freno-delantero" | "filamento" | "fusible-giros" | "destellador" | "masa-trasera" | "bocina" | "lampara-giro" | "cable-giro"
   | "regulador-carga" | "regulador-alto" | "regulador-luz" | "estator-carga" | "estator-luz" | "faro-alta" | "faro-baja" | "posicion" | "cambio-luces"
-  | "icm" | "captador" | "captador-debil" | "bobina-encendido" | "bujia";
+  | "icm" | "captador" | "captador-debil" | "bobina-encendido" | "bujia"
+  | "apretada-adm" | "apretada-esc" | "floja-adm" | "floja-esc" | "valvula-adm" | "valvula-esc" | "valvula-adm-leve" | "valvula-esc-leve" | "segmentos" | "segmentos-rotos" | "junta-culata" | "distribucion" | "tensor" | "retenes" | "carbonilla";
 
 /* Fallas generadas: cable cortado, contacto sulfatado en un cable, lámpara quemada, interruptor que no cierra y fusible fundido. */
 type FaultKind = "corte" | "sulfato" | "quemada" | "abierto" | "fundido";
@@ -218,6 +231,21 @@ const faults: Record<NamedFault, { fix: { part: PartId } | { wire: string }; exp
   "captador-debil": { fix: { part: "captador" }, explanation: "El captador daba un pico menor a 0,7 V y el módulo no lo reconocía." },
   "bobina-encendido": { fix: { part: "bobinaEnc" }, explanation: "El primario recibía más de 100 V, pero no salía alta tensión hacia la bujía." },
   bujia: { fix: { part: "bujia" }, explanation: "La bujía estaba en corto. Con una bujía buena en el capuchón había chispa." },
+  "apretada-adm": { fix: { part: "reglajeAdm" }, explanation: "La válvula de admisión no tenía holgura: quedaba apenas abierta y se escapaba compresión por el carburador." },
+  "apretada-esc": { fix: { part: "reglajeEsc" }, explanation: "La válvula de escape no tenía holgura: quedaba apenas abierta y se escapaba compresión por el escape." },
+  "floja-adm": { fix: { part: "reglajeAdm" }, explanation: "La válvula de admisión tenía holgura de más y golpeaba. La compresión estaba bien." },
+  "floja-esc": { fix: { part: "reglajeEsc" }, explanation: "La válvula de escape tenía holgura de más y golpeaba. La compresión estaba bien." },
+  "valvula-adm": { fix: { part: "valvulaAdm" }, explanation: "La válvula de admisión no sellaba: el aire salía por el carburador aunque la holgura era correcta." },
+  "valvula-esc": { fix: { part: "valvulaEsc" }, explanation: "La válvula de escape estaba quemada: el aire salía por el escape aunque la holgura era correcta." },
+  "valvula-adm-leve": { fix: { part: "valvulaAdm" }, explanation: "La válvula de admisión sellaba mal: el aire salía por el carburador aunque la holgura era correcta." },
+  "valvula-esc-leve": { fix: { part: "valvulaEsc" }, explanation: "La válvula de escape sellaba mal: el aire salía por el escape aunque la holgura era correcta." },
+  segmentos: { fix: { part: "segmentos" }, explanation: "Segmentos gastados: con aceite la compresión subía y el aire pasaba al cárter. El aceite que subía daba humo azul." },
+  "segmentos-rotos": { fix: { part: "segmentos" }, explanation: "Segmentos rotos: la compresión era muy baja, subía mucho con aceite y el aire pasaba al cárter." },
+  "junta-culata": { fix: { part: "juntaCulata" }, explanation: "La junta de culata perdía: el aire salía entre el cilindro y la culata." },
+  distribucion: { fix: { part: "distribucion" }, explanation: "La distribución estaba corrida un diente: había poca compresión, pero con las válvulas cerradas no se escapaba aire." },
+  tensor: { fix: { part: "tensor" }, explanation: "La cadena de distribución estaba floja y golpeaba. Las holguras eran correctas." },
+  retenes: { fix: { part: "retenes" }, explanation: "Los retenes de válvula dejaban pasar aceite. El cilindro sellaba bien, así que la compresión era normal." },
+  carbonilla: { fix: { part: "camara" }, explanation: "La carbonilla achicaba la cámara: la compresión estaba por encima de lo normal y el motor cascabeleaba." },
   posicion: { fix: { part: "stop" }, explanation: "El filamento de posición estaba cortado. El de freno, en la misma lámpara, andaba." },
   "cambio-luces": { fix: { part: "conmutadorFaro" }, explanation: "El cambio de luces no hacía contacto en baja: entraba tensión por el amarillo y no salía por el blanco." },
 };

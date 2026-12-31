@@ -137,7 +137,7 @@ function PartDetail({
         </ul>
       )}
       <Button variant="outline" onClick={() => onReplace(part)} className="w-full">
-        Cambiar por una nueva
+        {parts[part].action ?? "Cambiar por una nueva"}
       </Button>
     </div>
   );
@@ -207,7 +207,7 @@ export function DeliveryPanel({
           </Button>
           {state === "refused" && (
             <p role="status" className="rounded-lg bg-rose-50 p-3 text-sm leading-relaxed text-rose-900 ring-1 ring-rose-200">
-              Todavía no: algo no funciona bien o quedó desconectado. Probá arranque, frenos, giros, bocina y luces, y medí la carga.
+              Todavía no: algo no funciona bien o quedó desconectado. Probá arranque, frenos, giros, bocina y luces, y medí la carga, y escuchá el motor en marcha.
             </p>
           )}
         </>
@@ -393,7 +393,7 @@ export function CargaRow({
 
 const GLOW_TEXT = { encendida: "encendido", débil: "débil", apagada: "apagado" } as const;
 
-export function CargaStatus({ stable, bike, notice }: { stable: ReturnType<typeof observe>; bike: BikeState; notice: string | null }) {
+export function CargaStatus({ stable, bike, notice, facts = [] }: { stable: ReturnType<typeof observe>; bike: BikeState; notice: string | null; facts?: string[] }) {
   const faro = bike.headlight === "alta" ? stable.high : stable.lowBeam;
   return (
     <div className="space-y-2">
@@ -403,6 +403,9 @@ export function CargaStatus({ stable, bike, notice }: { stable: ReturnType<typeo
         <li>{`Posición: ${stable.tail}`}</li>
         <li>{`Tablero: ${GLOW_TEXT[stable.dash]}`}</li>
         <li>{`Testigo de alta: ${GLOW_TEXT[stable.highLamp]}`}</li>
+        {facts.map((f) => (
+          <li key={f}>{f}</li>
+        ))}
       </ul>
       {stable.glare && <p className="rounded-lg bg-amber-50 p-3 text-sm font-semibold text-amber-950 ring-1 ring-amber-200">Las luces alumbran de más.</p>}
       {notice && (
@@ -463,7 +466,7 @@ export function EncendidoRow({
   );
 }
 
-export function EncendidoStatus({ bike, notice }: { bike: BikeState; notice: string | null }) {
+export function EncendidoStatus({ bike, notice, facts = [] }: { bike: BikeState; notice: string | null; facts?: string[] }) {
   const motor = observe(bike).motor;
   const text = bike.running
     ? `Motor: en marcha a ${bike.rpm.toLocaleString("es-AR")} rpm`
@@ -478,6 +481,9 @@ export function EncendidoStatus({ bike, notice }: { bike: BikeState; notice: str
     <div className="space-y-2">
       <ul className="flex flex-wrap gap-x-6 gap-y-1 rounded-lg bg-white px-4 py-3 text-sm font-semibold shadow-sm ring-1 ring-slate-200">
         <li>{text}</li>
+        {facts.map((f) => (
+          <li key={f}>{f}</li>
+        ))}
       </ul>
       {notice && (
         <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm font-semibold text-rose-900 ring-1 ring-rose-200">

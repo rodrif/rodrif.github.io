@@ -36,6 +36,16 @@ export const spots: Record<PartId, { at: [number, number, number]; from: [number
   bobinaEnc: { at: [0.03, 0.78, 0.17], from: [0.85, 1.15, 0.45], place: "Bajo el tanque, adelante" },
   bujia: { at: [0.075, 0.66, 0.2], from: [0.75, 0.95, 0.75], place: "En la culata" },
   captador: { at: [0.12, 0.43, 0.17], from: [0.95, 0.6, 0.45], place: "Detrás de la tapa izquierda del motor" },
+  reglajeAdm: { at: [0.02, 0.72, 0.09], from: [0.85, 1.05, 0.2], place: "Bajo la tapa de la culata, atrás" },
+  reglajeEsc: { at: [0.02, 0.7, 0.2], from: [0.85, 1.0, 0.55], place: "Bajo la tapa de la culata, adelante" },
+  retenes: { at: [0.02, 0.68, 0.14], from: [0.9, 0.95, 0.35], place: "En las guías de válvula" },
+  valvulaAdm: { at: [0.02, 0.65, 0.1], from: [0.9, 0.85, 0.05], place: "En la culata, lado del carburador" },
+  valvulaEsc: { at: [0.02, 0.63, 0.19], from: [0.85, 0.8, 0.6], place: "En la culata, lado del escape" },
+  camara: { at: [0.02, 0.61, 0.14], from: [0.95, 0.8, 0.3], place: "Entre el pistón y la culata" },
+  juntaCulata: { at: [0.02, 0.59, 0.14], from: [0.95, 0.65, 0.35], place: "Entre el cilindro y la culata" },
+  segmentos: { at: [0.02, 0.54, 0.12], from: [0.95, 0.6, 0.3], place: "En el cilindro" },
+  distribucion: { at: [0.09, 0.68, 0.14], from: [0.9, 0.9, 0.35], place: "En la culata, lado izquierdo" },
+  tensor: { at: [0.08, 0.53, 0.06], from: [0.9, 0.7, 0], place: "En el cilindro, lado izquierdo" },
   testigoAlta: { at: [-0.04, 1.13, 0.47], from: [0.16, 1.73, -0.13], place: "En el tablero" },
 };
 

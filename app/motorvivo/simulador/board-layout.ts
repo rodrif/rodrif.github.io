@@ -148,9 +148,24 @@ const sparkPaths: Record<string, [number, number][]> = {
   "cable-bujia": [[860, TOP], [860, 378]],
 };
 
+/* Corte del motor: cada caja es la zona sensible de esa parte en el dibujo. */
+export const engineBoxes: Partial<Record<PartId, Box>> = {
+  reglajeAdm: { x: 168, y: 62, w: 84, h: 62, side: "top", pins: {} },
+  reglajeEsc: { x: 348, y: 62, w: 84, h: 62, side: "top", pins: {} },
+  retenes: { x: 212, y: 124, w: 36, h: 36, side: "top", pins: {} },
+  valvulaAdm: { x: 198, y: 166, w: 62, h: 84, side: "top", pins: {} },
+  valvulaEsc: { x: 340, y: 166, w: 62, h: 84, side: "top", pins: {} },
+  camara: { x: 264, y: 214, w: 72, h: 40, side: "top", pins: {} },
+  juntaCulata: { x: 172, y: 262, w: 256, h: 20, side: "top", pins: {} },
+  segmentos: { x: 206, y: 288, w: 188, h: 120, side: "top", pins: {} },
+  distribucion: { x: 556, y: 48, w: 104, h: 104, side: "top", pins: {} },
+  tensor: { x: 556, y: 160, w: 104, h: 220, side: "top", pins: {} },
+};
+
 export const boards: Record<System, BoardLayout> = {
   arranque: { width: 1200, height: 680, chassisY: 640, groundX: 600, boxes: startBoxes, paths: startPaths },
   luces: { width: 1360, height: 730, chassisY: CHASSIS, groundX: 600, splice: [685, 412], boxes: lightBoxes, paths: lightPaths },
   carga: { width: 1150, height: 750, chassisY: FLOOR, groundX: 480, splice: [1030, 412], boxes: chargeBoxes, paths: chargePaths },
   encendido: { width: 980, height: 620, chassisY: 580, groundX: 620, boxes: sparkBoxes, paths: sparkPaths },
+  mecanica: { width: 690, height: 580, chassisY: 0, groundX: 0, boxes: engineBoxes, paths: {} },
 };

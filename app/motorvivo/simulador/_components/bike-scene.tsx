@@ -12,6 +12,7 @@ import { spots } from "../bike-view.ts";
 
 export type SceneStatus = {
   spark?: boolean;
+  smoke?: boolean;
   running?: boolean;
   headlight?: "alta" | "baja";
   high?: "apagada" | "débil" | "encendida";
@@ -168,6 +169,38 @@ function buildPart(part: PartId): THREE.Group {
       add(cyl(0.02, 0.018, "#b45309")).rotation.z = -Math.PI / 3;
       add(halo("#60a5fa", 0.09));
       break;
+    /* Partes internas del motor, ubicadas de forma aproximada dentro del cilindro y la culata. */
+    case "reglajeAdm":
+    case "reglajeEsc":
+      add(cyl(0.008, 0.04, "#cbd5e1"));
+      add(box(0.02, 0.012, 0.06, "#64748b"), 0, 0.012, part === "reglajeAdm" ? 0.025 : -0.025);
+      break;
+    case "valvulaAdm":
+    case "valvulaEsc":
+      add(cyl(0.005, 0.08, "#e2e8f0"), 0, 0.02, 0);
+      add(cyl(0.024, 0.008, part === "valvulaAdm" ? "#60a5fa" : "#f97316"), 0, -0.02, 0);
+      break;
+    case "retenes":
+      for (const z of [-0.045, 0.045]) add(cyl(0.013, 0.016, "#16a34a"), 0, 0, z);
+      break;
+    case "camara":
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: "#facc15", roughness: 0.6 }))).scale.set(1, 0.5, 1);
+      break;
+    case "juntaCulata":
+      add(box(0.14, 0.006, 0.15, "#dc2626"));
+      break;
+    case "segmentos":
+      add(cyl(0.05, 0.06, "#cbd5e1"));
+      for (const y of [0.012, 0.02]) add(cyl(0.052, 0.003, "#0f172a"), 0, y, 0);
+      break;
+    case "distribucion":
+      add(cyl(0.035, 0.01, "#7c3aed")).rotation.z = Math.PI / 2;
+      break;
+    case "tensor": {
+      const loop = new THREE.CatmullRomCurve3([[0.12, 0.03], [0.17, 0.06], [0.12, 0.1], [-0.12, 0.03], [-0.15, 0.005], [-0.12, -0.02]].map(([y, z]) => new THREE.Vector3(0, y, z)), true);
+      add(new THREE.Mesh(new THREE.TubeGeometry(loop, 48, 0.006, 6, true), new THREE.MeshStandardMaterial({ color: "#475569", roughness: 0.5 })));
+      break;
+    }
     case "alternador": {
       add(cyl(0.07, 0.03, "#92400e")).rotation.z = Math.PI / 2;
       const rotor = new THREE.Group();
@@ -442,6 +475,7 @@ function Scene(props: Props & { onReady: (r: { bodyMeshes: THREE.Mesh[] }) => vo
       </mesh>
       <Model onLoaded={onLoaded} onError={onFail} />
       {body && <primitive object={body} />}
+      {props.status.smoke && <Smoke reduced={props.reduced} />}
       {systemParts.map((part) => (
         <primitive key={part} object={built[part]!} />
       ))}
@@ -469,6 +503,38 @@ function Scene(props: Props & { onReady: (r: { bodyMeshes: THREE.Mesh[] }) => vo
         </mesh>
       ))}
     </>
+  );
+}
+
+/* Humo azul en la punta del escape. */
+const PUFFS = 7;
+function Smoke({ reduced }: { reduced: boolean }) {
+  const group = useRef<THREE.Group>(null);
+  const inv = useThree((state) => state.invalidate);
+  useEffect(() => {
+    let frame = 0;
+    const draw = (now: number) => {
+      group.current?.children.forEach((puff, i) => {
+        const age = (now / 2200 + i / PUFFS) % 1;
+        puff.position.set(0.03 * Math.sin(i * 2 + age * 4), age * 0.32, -age * 0.35);
+        puff.scale.setScalar(0.03 + age * 0.09);
+        ((puff as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.5 * (1 - age);
+      });
+      inv();
+      if (!reduced) frame = requestAnimationFrame(draw);
+    };
+    draw(reduced ? 0 : performance.now());
+    return () => cancelAnimationFrame(frame);
+  }, [reduced, inv]);
+  return (
+    <group ref={group} position={[-0.135, 0.53, -0.88]}>
+      {Array.from({ length: PUFFS }, (_, i) => (
+        <mesh key={i}>
+          <sphereGeometry args={[1, 14, 10]} />
+          <meshBasicMaterial color="#6b8fc4" transparent opacity={0} depthWrite={false} />
+        </mesh>
+      ))}
+    </group>
   );
 }
 

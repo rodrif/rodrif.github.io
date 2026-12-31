@@ -1,8 +1,9 @@
 /* node --test app/motorvivo/simulador/bike.test.mjs */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyFuses, delivers, engine, sparkTest, waveform, testLamp, measure, newBike, observe, repairWire, replacePart } from "./bike.ts";
+import { applyFuses, compressionTest, delivers, engine, sparkTest, waveform, testLamp, measure, newBike, observe, repairWire, replacePart } from "./bike.ts";
 import { faultInfo } from "./circuit.ts";
+import { feel, mechanics, MECHANICAL } from "./mech.ts";
 import { cases } from "./cases.ts";
 import { bestStep, hint, lessonFor, narrow, placesLeft, shortPath, suspectsFor } from "./diagnosis.ts";
 import { allFaults, complaintFor, randomCase } from "./random.ts";
@@ -156,7 +157,7 @@ test("fallas generadas: todas se notan, tienen queja y se arreglan", () => {
     const bike = newBike(id);
     assert.equal(delivers(bike), false, id);
     const { complaint, system } = complaintFor(id);
-    assert.ok(complaint.length > 10 && ["arranque", "luces", "carga", "encendido"].includes(system), id);
+    assert.ok(complaint.length > 10 && ["arranque", "luces", "carga", "encendido", "mecanica"].includes(system), id);
     const { fix } = faultInfo(id);
     const { state } = "part" in fix ? replacePart(bike, fix.part) : repairWire(bike, fix.wire);
     assert.ok(delivers(state), id);
@@ -174,7 +175,7 @@ test("lámpara de prueba", () => {
 });
 
 test("el sorteo respeta el sistema y no repite", () => {
-  for (const scope of ["arranque", "luces", "carga", "encendido"]) assert.equal(randomCase(scope, null, () => 0).system, scope);
+  for (const scope of ["arranque", "luces", "carga", "encendido", "mecanica"]) assert.equal(randomCase(scope, null, () => 0).system, scope);
   const first = randomCase("todo", null, () => 0.5);
   assert.notEqual(randomCase("todo", first.fault, () => 0.5).fault, first.fault);
 });
@@ -297,4 +298,43 @@ test("fallas de encendido", () => {
   assert.ok(volts(bad, "icm.B") < 3);
   /* Sin masa el módulo tiene tensión en sus dos cables. */
   assert.ok(volts(on("corte:verde-icm"), "icm.G") > 9);
+});
+
+test("motor: compresión y holgura del manual", () => {
+  const open = { ...newBike(null), throttleOpen: true };
+  near(compressionTest(open), 1402, 10);
+  /* Con el acelerador cerrado la medida engaña. */
+  assert.ok(compressionTest(newBike(null)) < 1000);
+  assert.equal(compressionTest({ ...newBike("escobillas"), throttleOpen: true }), null);
+  assert.equal(feel(null, "adm", 0.08), "roza apenas");
+  assert.equal(feel(null, "esc", 0.12), "roza apenas");
+  assert.equal(feel("apretada-esc", "esc", 0.12), "no entra");
+  assert.equal(feel("floja-esc", "esc", 0.12), "pasa floja");
+});
+
+test("la prueba con aceite separa segmentos de válvulas", () => {
+  const rise = (f) => compressionTest({ ...newBike(f), throttleOpen: true, oil: true }) - compressionTest({ ...newBike(f), throttleOpen: true });
+  assert.ok(rise("segmentos") > 150 && rise("segmentos-rotos") > 150);
+  assert.ok(rise("valvula-esc") < 50 && rise("valvula-adm") < 50);
+});
+
+test("fallas mecánicas: arrancan o no según la compresión", () => {
+  for (const f of ["valvula-adm", "valvula-esc", "segmentos-rotos", "distribucion"]) {
+    const o = observe(press(f));
+    assert.ok(o.spark && !o.starts, f);
+    assert.equal(engine(press(f)).running, false, f);
+  }
+  assert.equal(engine(press("retenes")).running, true);
+  assert.equal(mechanics("distribucion").leak.path, "ninguna");
+  /* A simple vista, sin compresión se confunde con sin chispa. */
+  const group = suspectsFor("valvula-esc");
+  assert.ok(group.includes("icm") && group.includes("bujia"));
+  assert.equal(MECHANICAL.length, 15);
+  /* La compresión sola no alcanza para nombrar la pieza. */
+  const measured = narrow(suspectsFor("apretada-esc"), "apretada-esc", { tool: "C", red: "", black: "", bike: { ...newBike("apretada-esc"), throttleOpen: true }, repaired: [], started: false });
+  assert.ok(placesLeft(measured) > 1);
+  /* Sin el pistón arriba, la prueba de fugas no descarta. */
+  const leak = (tdc) => narrow(measured, "apretada-esc", { tool: "F", red: "", black: "", bike: { ...newBike("apretada-esc"), tdc }, repaired: [], started: false });
+  assert.equal(leak(false).length, measured.length);
+  assert.deepEqual(leak(true).sort(), ["apretada-esc", "valvula-esc-leve"]);
 });
