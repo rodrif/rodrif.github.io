@@ -51,6 +51,8 @@ function Button({
     asChild?: boolean
   }) {
   const Comp = asChild ? Slot.Root : "button"
+  /* Firefox recuerda si un botón estaba habilitado al recargar, y no coincide con lo que manda el servidor. */
+  const forget = asChild ? {} : { autoComplete: "off" }
 
   return (
     <Comp
@@ -58,6 +60,7 @@ function Button({
       data-variant={variant}
       data-size={size}
       className={cn(buttonVariants({ variant, size, className }))}
+      {...forget}
       {...props}
     />
   )

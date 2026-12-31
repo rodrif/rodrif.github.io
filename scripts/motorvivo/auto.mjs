@@ -29,7 +29,7 @@ const pick = async (name) => {
   await b.tap(name);
 };
 const probe = async (module, pin) => {
-  if (module === "masa") return b.click("Punta a masa");
+  if (module === "masa") return b.click("Masa");
   await b.tap(module);
   await b.click(`Medir en el pin ${pin},`);
 };
@@ -137,6 +137,30 @@ try {
   await b.click("Conector de diagnóstico");
   await expect("Hay mensajes", "sin la dirección la red tenía que volver");
   await b.shot("auto-osciloscopio", "[aria-label='Osciloscopio']");
+  /* Al abrir ya hay pines a la vista, y se puede medir tocando el dibujo. */
+  await b.click("Caso 6");
+  await expect("Pines: Conector de diagnóstico", "no muestra pines al empezar");
+  for (const pin of ["pin 6", "pin 14"]) {
+    await b.run(`[...document.querySelectorAll('svg g[aria-hidden]')].find((g)=>g.textContent==='Conector de diagnóstico, ${pin}').dispatchEvent(new MouseEvent('click',{bubbles:true}))`);
+    await sleep(150);
+  }
+  await expect("102 Ω", "no se puede medir desde el dibujo");
+  /* Con la negra fija, la roja se mueve las veces que haga falta. */
+  await b.click("Retirar puntas");
+  await b.click("Llave: OFF");
+  await b.click("V");
+  await b.click("Medir en el pin 6,");
+  await b.click("Masa");
+  for (const [pin, label] of [["14", "CAN-L"], ["16", "Batería"], ["6", "CAN-H"], ["16", "Batería"]]) {
+    await b.click(`Medir en el pin ${pin},`);
+    await expect(`pin ${pin} (${label}) → Masa (chasis)`, `la negra no quedó fija al mover la roja al pin ${pin}`);
+  }
+  await b.click("Negra");
+  for (const [pin, label] of [["4", "Masa"], ["14", "CAN-L"]]) {
+    await b.click(`Medir en el pin ${pin},`);
+    await expect(`pin 16 (Batería) → Conector de diagnóstico, pin ${pin} (${label})`, `la roja no quedó fija al mover la negra al pin ${pin}`);
+  }
+  await b.shot("auto-pines", "[aria-label='Red']");
   /* El airbag no se mide. */
   await b.click("El auto y la red");
   await b.tap("Módulo de airbag");

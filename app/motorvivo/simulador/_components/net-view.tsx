@@ -68,7 +68,7 @@ const press = (act: () => void) => (e: React.KeyboardEvent) => {
   act();
 };
 
-export function NetView({ car, selection, probes, onSelect }: { car: CarState; selection: NetSelection; probes: Record<Color, string | null>; onSelect: (next: NetSelection) => void }) {
+export function NetView({ car, selection, probes, onSelect, onPin }: { car: CarState; selection: NetSelection; probes: Record<Color, string | null>; onSelect: (next: NetSelection) => void; onPin: (point: string) => void }) {
   return (
     <svg viewBox="0 0 960 600" role="group" aria-label="Auto visto desde arriba, con sus redes" className="block h-auto w-full min-w-[860px] select-none lg:min-w-0">
       <rect width={960} height={600} rx={18} fill="#f8fafc" />
@@ -132,6 +132,28 @@ export function NetView({ car, selection, probes, onSelect }: { car: CarState; s
           </g>
         );
       })}
+
+      {/* Atajo para el mouse: los mismos pines están como botones arriba del dibujo. En el airbag no se mide. */}
+      {Object.entries(PINS)
+        .filter(([pin]) => !pin.startsWith("srs"))
+        .map(([pin, [x, y]]) => {
+          const [module] = pin.split(".");
+          return (
+            <g
+              key={pin}
+              aria-hidden
+              className="cursor-crosshair [&:hover>circle:last-of-type]:fill-amber-300"
+              onClick={() => {
+                onSelect({ kind: "module", id: module as CarModule });
+                onPin(module === "c201" ? pin : `${pin}~`);
+              }}
+            >
+              <circle cx={x} cy={y} r={8.5} fill="transparent" />
+              <circle cx={x} cy={y} r={6.5} fill="#ffffff" stroke={INK} strokeWidth={2.5} />
+              <title>{`${carModules[module as CarModule].name}, pin ${pin.split(".")[1].replace("~", "")}`}</title>
+            </g>
+          );
+        })}
 
       {(["red", "black"] as Color[]).map((color) => {
         const point = probes[color];

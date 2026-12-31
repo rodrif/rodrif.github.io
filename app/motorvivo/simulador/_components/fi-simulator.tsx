@@ -23,6 +23,7 @@ import { nearestPoint, pointPositions, type Pt } from "./geometry.ts";
 import { Toolbar, displayFor, type Tool } from "./meter.tsx";
 import { DeliveryPanel, InvoicePanel, LogPanel, SelectionPanel } from "./panels.tsx";
 import { PinBox } from "./pin-box.tsx";
+import { nextProbe } from "./probe-picker.tsx";
 import { Scanner, type ScanChannel, type Screen } from "./scanner.tsx";
 
 const BikeScene = dynamic(() => import("./bike-scene.tsx"), { ssr: false, loading: () => <p className="flex h-full items-center justify-center text-sm text-slate-600">Cargando la moto…</p> });
@@ -446,7 +447,7 @@ export function FiSimulator() {
     const next = { ...probes, [color]: point };
     setProbes(next);
     setArmed(color === "red" && !next.black ? "black" : null);
-    setTurn(color === "red" ? "black" : "red");
+    setTurn(nextProbe(color, probes));
     setHint(null);
     if (!next.red || !next.black) return;
     recordProbes(bike, tool, next);
@@ -626,7 +627,7 @@ export function FiSimulator() {
       {work && (
         <>
       <div className="sticky top-0 z-30 bg-slate-50 pt-1">
-        <Toolbar tools={TOOLS} peak={peak === null ? null : peakText(peak)} mode={tool} onMode={(t) => { setTool(t); recordProbes(bike, t); }} armed={armed} onArm={(c) => { setArmed(c); setHint(null); }} onRetire={() => { setProbes(NO_PROBES); setArmed(null); setTurn("red"); setHint(null); }} reading={reading} lamp={lamp} readout={readout} probesSet={Boolean(probes.red || probes.black)} />
+        <Toolbar tools={TOOLS} peak={peak === null ? null : peakText(peak)} mode={tool} onMode={(t) => { setTool(t); recordProbes(bike, t); }} armed={armed} onArm={(c) => { setArmed(c); setTurn(c); setHint(null); }} onRetire={() => { setProbes(NO_PROBES); setArmed(null); setTurn("red"); setHint(null); }} reading={reading} lamp={lamp} readout={readout} probesSet={Boolean(probes.red || probes.black)} />
       </div>
       <div className="z-20 space-y-2 bg-slate-50 pb-2 md:sticky md:top-[108px]">
         <section aria-label="La moto" className="grid grid-cols-2 gap-2 rounded-xl bg-white p-2 shadow-sm ring-1 ring-slate-200 md:flex md:items-center">
@@ -669,7 +670,7 @@ export function FiSimulator() {
 
       <div className="grid gap-4 md:grid-cols-2">
         <FaultLight light={bike.key ? seen.light : "apagada"} shown={seen.shown} bulbCheck={bulbCheck} reduced={reduced} jumper={bike.jumper} erasing={bike.eraseReady ? erasing : null} onJumper={toggleJumper} />
-        <PinBox connected={boxed} onConnect={toggleBox} probes={probes} onPin={(point) => place(armed ?? turn, point)} />
+        <PinBox connected={boxed} onConnect={toggleBox} probes={probes} active={armed ?? turn} onPick={(c) => { setTurn(c); setArmed(null); }} onPin={(point) => place(armed ?? turn, point)} />
       </div>
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">

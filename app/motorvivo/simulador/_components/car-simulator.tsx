@@ -13,12 +13,13 @@ import { bestStore, EMPTY_PRACTICE, parseBest, practiceStore } from "../practice
 import { BikeSwitch } from "./bike-switch.tsx";
 import type { Color } from "./board.tsx";
 import { CarDash } from "./car-dash.tsx";
-import { CarDetail } from "./car-detail.tsx";
+import { CarDetail, PinStrip } from "./car-detail.tsx";
 import { CarScope, type ScopePlace } from "./car-scope.tsx";
 import { HintPanel, PracticeNumbers, ReportPanel, type Report } from "./guide-panels.tsx";
 import { Toolbar, displayFor, type Tool } from "./meter.tsx";
 import { NetView, type NetSelection } from "./net-view.tsx";
 import { DeliveryPanel, InvoicePanel, LogPanel } from "./panels.tsx";
+import { nextProbe } from "./probe-picker.tsx";
 import { Scanner, type Screen } from "./scanner.tsx";
 
 type Probes = Record<Color, string | null>;
@@ -43,6 +44,8 @@ const PLACES: ScopePlace[] = [
   { id: "eps", label: "Dirección", points: ["eps.5~", "eps.3~"], bus: "motor" },
   { id: "micu", label: "Carrocería", points: ["micu.Q3~"], bus: "carroceria" },
 ];
+/* Se empieza en el conector de diagnóstico: es donde primero se mide. */
+const START: NetSelection = { kind: "module", id: "dlc" };
 const TOOLS: Tool[] = ["V", "Ω"];
 const NO_PROBES: Probes = { red: null, black: null };
 const IDLE = 800;
@@ -84,11 +87,10 @@ export function CarSimulator() {
   const caseId = work?.id;
   const [car, setCar] = useState<CarState>(() => newCar(carCases[0].fault));
   const [section, setSection] = useState<Section>("auto");
-  const [selection, setSelection] = useState<NetSelection>(null);
+  const [selection, setSelection] = useState<NetSelection>(START);
   const [tool, setTool] = useState<Tool>("Ω");
   const [probes, setProbes] = useState<Probes>(NO_PROBES);
-  const [armed, setArmed] = useState<Color | null>(null);
-  const [turn, setTurn] = useState<Color>("red");
+  const [active, setActive] = useState<Color>("red");
   const [place, setPlace] = useState(PLACES[0].id);
   const [plugged, setPlugged] = useState(false);
   const [screen, setScreen] = useState<Screen>("inicio");
@@ -171,10 +173,9 @@ export function CarSimulator() {
     readKeys.current = new Set();
     repaired.current = [];
     setSection("auto");
-    setSelection(null);
+    setSelection(START);
     setProbes(NO_PROBES);
-    setArmed(null);
-    setTurn("red");
+    setActive("red");
     setPlugged(false);
     setScreen("inicio");
     setFuse(null);
@@ -232,8 +233,7 @@ export function CarSimulator() {
   const put = (color: Color, point: string) => {
     const next = { ...probes, [color]: point };
     setProbes(next);
-    setArmed(null);
-    setTurn(color === "red" ? "black" : "red");
+    setActive(nextProbe(color, probes));
     if (!next.red || !next.black) return;
     recordProbes(car, tool, next);
     const key = `${next.red}|${next.black}`;
@@ -334,7 +334,7 @@ export function CarSimulator() {
   const withText = (list: CarCode[]) => list.map((c) => ({ code: c.code, text: CODE_TEXT[c.code], from: carModules[c.module].name }));
   const rpm = car.running ? IDLE : 0;
   const { answers } = signs;
-  const readout = shown.hint ?? (armed ? `Elegí el pin para la punta ${armed === "red" ? "roja" : "negra"}.` : probes.red && probes.black ? `${carPointName(probes.red)}  →  ${carPointName(probes.black)}` : probes.red ? `Roja: ${carPointName(probes.red)}` : "Tocá un módulo y después sus pines. La primera va con la roja y la segunda, con la negra.");
+  const readout = shown.hint ?? (probes.red && probes.black ? `${carPointName(probes.red)}  →  ${carPointName(probes.black)}` : probes.red ? `Roja: ${carPointName(probes.red)}` : probes.black ? `Negra: ${carPointName(probes.black)}` : "Tocá un pin para poner la punta elegida.");
 
   return (
     <div className="space-y-4 xl:-mx-16">
@@ -436,12 +436,11 @@ export function CarSimulator() {
                 setTool(t);
                 recordProbes(car, t);
               }}
-              armed={armed}
-              onArm={setArmed}
+              armed={active}
+              onArm={setActive}
               onRetire={() => {
                 setProbes(NO_PROBES);
-                setArmed(null);
-                setTurn("red");
+                setActive("red");
               }}
               reading={reading}
               lamp={null}
@@ -454,14 +453,6 @@ export function CarSimulator() {
               </Button>
               <Button variant="outline" aria-pressed={car.running} disabled={!car.key} onClick={() => (car.unplugged.includes("central") ? setNotice("Sin la central del motor no arranca.") : update({ ...car, running: !car.running }))} className={control(car.running)}>
                 {car.running ? "Apagar el motor" : "Arrancar el motor"}
-              </Button>
-              <Button
-                variant="outline"
-                disabled={!probes.red && !armed}
-                onClick={() => put(armed ?? turn, GROUND)}
-                className={control(false)}
-              >
-                Punta a masa
               </Button>
             </section>
           </div>
@@ -482,8 +473,15 @@ export function CarSimulator() {
           </div>
 
           {section === "auto" && (
-            <section aria-label="Red" className="overflow-x-auto rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200">
-              <NetView car={car} selection={selection} probes={probes} onSelect={setSelection} />
+            <section aria-label="Red" className="space-y-3 rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200">
+              {selection?.kind === "module" ? (
+                <PinStrip car={car} module={selection.id} probes={probes} active={active} onPick={setActive} onPin={(point) => put(active, point)} onGround={() => put(active, GROUND)} onUnplug={unplug} onPlug={plug} />
+              ) : (
+                <p className="rounded-lg bg-slate-100 p-3 text-sm">Tocá un módulo del dibujo para ver sus pines acá. El cable elegido se repara más abajo.</p>
+              )}
+              <div className="overflow-x-auto">
+                <NetView car={car} selection={selection} probes={probes} onSelect={setSelection} onPin={(point) => put(active, point)} />
+              </div>
             </section>
           )}
           {section === "escaner" && (
@@ -522,7 +520,7 @@ export function CarSimulator() {
           {section === "osciloscopio" && <CarScope places={PLACES} place={scopePlace} onPlace={choosePlace} traces={traces} decay={scopePlace.bus === "motor" ? carDecay(car) : 0.08} on={car.key} />}
 
           <div className="grid gap-6 md:grid-cols-2">
-            <CarDetail car={car} selection={selection} probes={probes} feedback={feedback} fuse={fuse} onPin={(point) => put(armed ?? turn, point)} onUnplug={unplug} onPlug={plug} onReplace={replace} onRepair={repairWire} onWire={(id) => setSelection({ kind: "wire", id })} onFuse={lookFuse} />
+            <CarDetail selection={selection} feedback={feedback} fuse={fuse} onReplace={replace} onRepair={repairWire} onWire={(id) => setSelection({ kind: "wire", id })} onFuse={lookFuse} />
             <div className="space-y-6">
               <InvoicePanel bill={bill} note={costNote} />
               <HintPanel level={hintLevel} history={hintHistory} disabled={delivery === "done" || gaveUp || hintBusy} onAsk={askHint} />

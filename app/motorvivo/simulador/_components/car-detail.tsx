@@ -5,6 +5,7 @@ import { carModules, carWires, wireAt, type CarModule } from "../car-net.ts";
 import type { CarState } from "../car.ts";
 import type { Color } from "./board.tsx";
 import type { NetSelection } from "./net-view.tsx";
+import { ProbePicker } from "./probe-picker.tsx";
 
 /* Un pin: tocarlo pone la punta que sigue. */
 function PinRow({ module, side, probes, onPin }: { module: CarModule; side: "" | "~"; probes: Record<Color, string | null>; onPin: (point: string) => void }) {
@@ -26,29 +27,63 @@ function PinRow({ module, side, probes, onPin }: { module: CarModule; side: "" |
   );
 }
 
+/* Pines y conector del módulo elegido, pegados al dibujo. */
+export function PinStrip({ car, module, probes, active, onPick, onPin, onGround, onUnplug, onPlug }: { car: CarState; module: CarModule; probes: Record<Color, string | null>; active: Color; onPick: (color: Color) => void; onPin: (point: string) => void; onGround: () => void; onUnplug: (m: CarModule) => void; onPlug: (m: CarModule) => void }) {
+  const m = carModules[module];
+  const off = car.unplugged.includes(module);
+  const grounded = probes.red === "masa" || probes.black === "masa";
+  return (
+    <section aria-labelledby="pines-modulo" className="space-y-3 rounded-lg bg-slate-100 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="pines-modulo" className="text-base font-semibold">
+          Pines: {m.name}
+        </h2>
+        {m.connector && (
+          <Button variant="outline" onClick={() => (off ? onPlug(module) : onUnplug(module))} className="h-9 bg-white">
+            {off ? "Conectar" : "Desconectar"}
+          </Button>
+        )}
+      </div>
+      {module === "srs" ? (
+        <p className="rounded-lg bg-amber-50 p-3 text-sm leading-relaxed text-amber-950">En el airbag no se mide: una punta mal puesta lo puede disparar. Medí la red desde el conector de diagnóstico.</p>
+      ) : (
+        <>
+          <ProbePicker active={active} onPick={onPick} />
+          <div className="space-y-2">
+            {off && <h3 className="text-sm font-semibold">{module === "c201" ? "Lado del habitáculo" : "Lado del cableado"}</h3>}
+            <div className="flex flex-wrap gap-2">
+              <PinRow module={module} side="~" probes={probes} onPin={onPin} />
+              <button type="button" aria-pressed={grounded} onClick={onGround} className={`min-h-11 rounded-md border px-3 py-1 text-left text-sm leading-tight ${probes.red === "masa" ? "border-red-600 bg-red-600 text-white" : probes.black === "masa" ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-900 hover:bg-slate-50"}`}>
+                <span className="font-semibold">Masa</span>
+                <span className="block text-xs">Chapa del auto</span>
+              </button>
+            </div>
+            {off && (
+              <>
+                <h3 className="text-sm font-semibold">{module === "c201" ? "Lado del vano motor" : "Lado del módulo"}</h3>
+                <PinRow module={module} side="" probes={probes} onPin={onPin} />
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 export function CarDetail({
-  car,
   selection,
-  probes,
   feedback,
   fuse,
-  onPin,
-  onUnplug,
-  onPlug,
   onReplace,
   onRepair,
   onWire,
   onFuse,
 }: {
-  car: CarState;
   selection: NetSelection;
-  probes: Record<Color, string | null>;
   feedback: string | null;
   /* Lo que se vio al mirar el fusible. */
   fuse: string | null;
-  onPin: (point: string) => void;
-  onUnplug: (m: CarModule) => void;
-  onPlug: (m: CarModule) => void;
   onReplace: (m: CarModule) => void;
   onRepair: (wire: string) => void;
   onWire: (wire: string) => void;
@@ -57,13 +92,12 @@ export function CarDetail({
   const id = selection?.kind === "module" ? selection.id : null;
   const wire = selection?.kind === "wire" ? carWires.find((w) => w.id === selection.id) : null;
   const m = id && carModules[id];
-  const off = id !== null && car.unplugged.includes(id);
   return (
     <section aria-labelledby="seleccion-auto" className="space-y-4 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
       <h2 id="seleccion-auto" className="text-lg font-semibold">
         {m ? m.name : wire ? "Cable seleccionado" : "Módulo o cable"}
       </h2>
-      {!selection && <p className="text-sm leading-relaxed text-slate-600">Tocá un módulo del dibujo para medir en sus pines, o un cable para repararlo.</p>}
+      {!selection && <p className="text-sm leading-relaxed text-slate-600">Tocá un módulo del dibujo para saber qué hace o cambiarlo, o un cable para repararlo.</p>}
       {wire && (
         <>
           <p className="text-base">{wire.name}.</p>
@@ -78,32 +112,6 @@ export function CarDetail({
           <p className="text-sm leading-relaxed text-slate-700">
             {m.place}. {m.note}
           </p>
-          {m.connector && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg p-3 ring-1 ring-slate-200">
-              <p className="text-sm">
-                {m.connector}: <strong className="font-semibold">{off ? "desconectado" : "conectado"}</strong>
-              </p>
-              <Button variant="outline" onClick={() => (off ? onPlug(id) : onUnplug(id))} className="h-9">
-                {off ? "Conectar" : "Desconectar"}
-              </Button>
-            </div>
-          )}
-          {id === "srs" ? (
-            <p className="rounded-lg bg-amber-50 p-3 text-sm leading-relaxed text-amber-950">En el airbag no se mide: una punta mal puesta lo puede disparar. Medí la red desde el conector de diagnóstico.</p>
-          ) : (
-            <>
-              <div className="space-y-2">
-                <h3 className="text-sm font-semibold">{off ? (id === "c201" ? "Lado del habitáculo" : "Lado del cableado") : "Pines"}</h3>
-                <PinRow module={id} side="~" probes={probes} onPin={onPin} />
-              </div>
-              {off && (
-                <div className="space-y-2">
-                  <h3 className="text-sm font-semibold">{id === "c201" ? "Lado del vano motor" : "Lado del módulo"}</h3>
-                  <PinRow module={id} side="" probes={probes} onPin={onPin} />
-                </div>
-              )}
-            </>
-          )}
           {id === "fusibles" ? (
             <div className="space-y-2">
               <Button variant="outline" onClick={onFuse} className="w-full">
