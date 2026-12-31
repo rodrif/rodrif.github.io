@@ -7,8 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:sim": "node app/motorvivo/simulador/bike.test.mjs",
-    "test:sim:pantalla": "node scripts/motorvivo/casos.mjs && node scripts/motorvivo/desarme.mjs"
+    "test:sim": "node app/motorvivo/simulador/bike.test.mjs && node app/motorvivo/simulador/fi.test.mjs",
+    "test:sim:pantalla": "node scripts/motorvivo/casos.mjs && node scripts/motorvivo/desarme.mjs && node scripts/motorvivo/inyeccion.mjs"
   },
   "dependencies": {
     "@radix-ui/react-avatar": "^1.3.1",

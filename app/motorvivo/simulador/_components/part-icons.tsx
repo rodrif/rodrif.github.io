@@ -15,6 +15,7 @@ export type IconState = {
   horn?: "callada" | "suena apenas" | "suena";
   headlight?: "alta" | "baja";
   spark?: boolean;
+  fi?: { mil: boolean; pump: boolean; injecting: boolean; jumper: boolean; tilted: boolean };
 };
 
 const GLOW_OPACITY = { apagada: 0.12, débil: 0.5, encendida: 1 } as const;
@@ -26,6 +27,7 @@ const LINE = "#334155";
 export function PartIcon({ part, state }: { part: PartId; state: IconState }) {
   switch (part) {
     case "bateria":
+    case "fiBateria":
       return (
         <g aria-hidden>
           <rect x={4} y={10} width={32} height={22} rx={3} fill="#d1d5db" stroke={INK} strokeWidth={1.5} />
@@ -47,6 +49,8 @@ export function PartIcon({ part, state }: { part: PartId; state: IconState }) {
     case "fusible15":
     case "fusible10":
     case "fusible5":
+    case "fiFusible15":
+    case "fiFusible10":
       return (
         <g aria-hidden>
           <rect x={14} y={0} width={12} height={5} fill="#94a3b8" stroke={LINE} />
@@ -59,6 +63,7 @@ export function PartIcon({ part, state }: { part: PartId; state: IconState }) {
           )}
         </g>
       );
+    case "fiLlave":
     case "llave": {
       const angle = state.key ? 90 : -90;
       const rad = (angle * Math.PI) / 180;
@@ -215,6 +220,7 @@ export function PartIcon({ part, state }: { part: PartId; state: IconState }) {
           </g>
         </g>
       );
+    case "fiRegulador":
     case "regulador":
       return (
         <g aria-hidden>
@@ -281,6 +287,7 @@ export function PartIcon({ part, state }: { part: PartId; state: IconState }) {
         </g>
       );
     }
+    case "fiBobina":
     case "bobinaEnc":
       return (
         <g aria-hidden>
@@ -308,6 +315,105 @@ export function PartIcon({ part, state }: { part: PartId; state: IconState }) {
               <polyline points="20,33 18,35 22,36 20,39" fill="none" stroke="#1d4ed8" strokeWidth={1.8} strokeLinejoin="round" />
             </>
           )}
+        </g>
+      );
+    case "fiCentral":
+      return (
+        <g aria-hidden>
+          <rect x={4} y={6} width={32} height={18} rx={2} fill="#cbd5e1" stroke={LINE} strokeWidth={1.5} />
+          {[10, 14, 18, 22, 26, 30].map((x) => (
+            <line key={x} x1={x} y1={8} x2={x} y2={22} stroke={LINE} strokeWidth={1} />
+          ))}
+          <rect x={8} y={24} width={24} height={7} rx={1} fill={INK} />
+        </g>
+      );
+    case "fiUnidad":
+      return (
+        <g aria-hidden>
+          <rect x={6} y={8} width={28} height={20} rx={3} fill="#9ca3af" stroke={LINE} strokeWidth={1.5} />
+          {[12, 20, 28].map((x) => (
+            <circle key={x} cx={x} cy={30} r={2.5} fill="#e5e7eb" stroke={INK} strokeWidth={1} />
+          ))}
+        </g>
+      );
+    case "fiTemperatura":
+    case "fiOxigeno":
+      return (
+        <g aria-hidden>
+          <polygon points="12,4 28,4 33,10 28,16 12,16 7,10" fill={part === "fiOxigeno" ? "#cbd5e1" : "#b89b5e"} stroke={LINE} strokeWidth={1.2} />
+          <rect x={17} y={16} width={6} height={12} fill="#94a3b8" stroke={LINE} />
+          {[19, 22, 25].map((y) => (
+            <line key={y} x1={17} y1={y} x2={23} y2={y} stroke={LINE} strokeWidth={1} />
+          ))}
+          {part === "fiOxigeno" ? (
+            <>
+              <rect x={18} y={28} width={4} height={4} fill="#64748b" stroke={LINE} />
+              {[19, 21].map((x) => (
+                <circle key={x} cx={x} cy={33} r={0.7} fill="#e2e8f0" />
+              ))}
+            </>
+          ) : (
+            <path d="M20 28 L20 34" stroke={INK} strokeWidth={2} />
+          )}
+        </g>
+      );
+    case "fiInclinacion":
+      return (
+        <g aria-hidden>
+          <rect x={8} y={6} width={24} height={20} rx={3} fill="#e2e8f0" stroke={LINE} strokeWidth={1.5} />
+          <g transform={state.fi?.tilted ? "rotate(40 20 10)" : undefined}>
+            <line x1={20} y1={10} x2={20} y2={24} stroke={INK} strokeWidth={2} />
+            <circle cx={20} cy={24} r={2.5} fill={INK} />
+          </g>
+        </g>
+      );
+    case "fiCaptador":
+      return (
+        <g aria-hidden>
+          <circle cx={16} cy={18} r={11} fill="#e2e8f0" stroke={LINE} strokeWidth={1.5} />
+          {Array.from({ length: 10 }, (_, i) => (
+            <line key={i} x1={27} y1={18} x2={30} y2={18} transform={`rotate(${i * 36} 16 18)`} stroke={INK} strokeWidth={2.2} />
+          ))}
+          <rect x={28} y={6} width={8} height={10} rx={1} fill="#475569" />
+        </g>
+      );
+    case "fiInyector":
+      return (
+        <g aria-hidden>
+          <rect x={16} y={4} width={8} height={18} rx={2} fill="#334155" stroke={LINE} strokeWidth={1.2} />
+          <rect x={18} y={22} width={4} height={6} fill="#94a3b8" stroke={LINE} />
+          {state.fi?.injecting &&
+            [
+              [16, 32, 12, 34],
+              [20, 32, 20, 35],
+              [24, 32, 28, 34],
+            ].map(([x1, y1, x2, y2]) => <line key={x1} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#2563eb" strokeWidth={1.6} strokeLinecap="round" />)}
+        </g>
+      );
+    case "fiBomba":
+      return (
+        <g aria-hidden>
+          <rect x={10} y={4} width={16} height={24} rx={3} fill="#cbd5e1" stroke={LINE} strokeWidth={1.5} />
+          <rect x={12} y={18} width={12} height={8} fill={state.fi?.pump ? "#22c55e" : "#e2e8f0"} />
+          <rect x={26} y={20} width={8} height={5} fill="#94a3b8" stroke={LINE} />
+          <path d="M30 26 Q31 30 30 31 Q29 30 30 26 Z" fill="#2563eb" />
+        </g>
+      );
+    case "fiMil":
+      return (
+        <g aria-hidden>
+          {state.fi?.mil && <circle cx={20} cy={18} r={18} fill="#fde047" opacity={0.35} />}
+          <path d="M8 22 L8 14 L14 14 L16 10 L26 10 L28 14 L32 14 L32 22 L26 26 L14 26 Z" fill={state.fi?.mil ? "#f59e0b" : "#cbd5e1"} stroke={LINE} strokeWidth={1.5} strokeLinejoin="round" />
+        </g>
+      );
+    case "fiConector":
+      return (
+        <g aria-hidden>
+          <rect x={6} y={10} width={28} height={14} rx={3} fill="#b91c1c" stroke="#7f1d1d" strokeWidth={1.2} />
+          {[11, 17, 23, 29].map((x) => (
+            <rect key={x} x={x - 1.5} y={14} width={3} height={6} fill="#e5e7eb" />
+          ))}
+          {state.fi?.jumper && <path d="M11 14 V6 H29 V14" fill="none" stroke={INK} strokeWidth={2} />}
         </g>
       );
     default:

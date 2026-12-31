@@ -1,6 +1,7 @@
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { observe, type BikeState } from "../bike.ts";
-import { connectors, parts, wires, type PartId } from "../circuit.ts";
+import { allConnectors, allWires, parts, type PartId } from "../circuit.ts";
 import type { Selection } from "./board.tsx";
 
 type Status = { relay: boolean; lamp: boolean; motor: "quieto" | "lento" | "gira" };
@@ -63,7 +64,7 @@ export function SelectionPanel({
   onReplace,
   onRepairWire,
 }: {
-  bike: BikeState;
+  bike: Pick<BikeState, "unplugged">;
   selection: Selection;
   feedback: string | null;
   onUnplug: (id: string) => void;
@@ -80,8 +81,8 @@ export function SelectionPanel({
       {selection?.kind === "part" && <PartDetail bike={bike} part={selection.id} onUnplug={onUnplug} onPlug={onPlug} onReplace={onReplace} />}
       {selection?.kind === "wire" && (
         <div className="space-y-3">
-          <p className="font-semibold">{wires.find((w) => w.id === selection.id)?.name}</p>
-          {wires.find((w) => w.id === selection.id)?.sealed ? (
+          <p className="font-semibold">{allWires.find((w) => w.id === selection.id)?.name}</p>
+          {allWires.find((w) => w.id === selection.id)?.sealed ? (
             <p className="text-sm leading-relaxed text-slate-700">Viene con la bobina: se cambia junto con ella.</p>
           ) : (
             <Button variant="outline" onClick={() => onRepairWire(selection.id)} className="w-full">
@@ -106,13 +107,13 @@ function PartDetail({
   onPlug,
   onReplace,
 }: {
-  bike: BikeState;
+  bike: Pick<BikeState, "unplugged">;
   part: PartId;
   onUnplug: (id: string) => void;
   onPlug: (id: string) => void;
   onReplace: (part: PartId) => void;
 }) {
-  const own = connectors.filter((c) => c.part === part);
+  const own = allConnectors.filter((c) => c.part === part);
   return (
     <div className="space-y-4">
       <div>
@@ -172,7 +173,9 @@ export function InvoicePanel({ bill, note }: { bill: { minutes: number; labour: 
 
 export function DeliveryPanel({
   state,
-  openMotor,
+  openMotor = false,
+  reason,
+  lesson,
   explanation,
   measured,
   changed,
@@ -185,7 +188,10 @@ export function DeliveryPanel({
   onRepeat,
 }: {
   state: "idle" | "refused" | "done";
-  openMotor: boolean;
+  openMotor?: boolean;
+  /* Por qué no se puede entregar, si se sabe. */
+  reason?: string | null;
+  lesson?: { href: string; title: string };
   explanation: string;
   measured: number;
   changed: number;
@@ -209,7 +215,7 @@ export function DeliveryPanel({
           </Button>
           {state === "refused" && (
             <p role="status" className="rounded-lg bg-rose-50 p-3 text-sm leading-relaxed text-rose-900 ring-1 ring-rose-200">
-              Todavía no: algo no funciona bien o quedó desconectado. Probá arranque, frenos, giros, bocina y luces, y medí la carga, y escuchá el motor en marcha.{openMotor && " El motor está desarmado."}
+              {reason ? `Todavía no. ${reason}` : "Todavía no: algo no funciona bien o quedó desconectado. Probá arranque, frenos, giros, bocina y luces, y medí la carga, y escuchá el motor en marcha."}{openMotor && " El motor está desarmado."}
             </p>
           )}
         </>
@@ -218,6 +224,11 @@ export function DeliveryPanel({
         <div role="status" className="space-y-3 text-sm leading-relaxed">
           <p className="rounded-lg bg-emerald-50 p-3 font-semibold text-emerald-900 ring-1 ring-emerald-200">Caso resuelto.</p>
           <p>{explanation}</p>
+          {lesson && (
+            <Link href={lesson.href} className="inline-block font-semibold underline">
+              Para repasar: {lesson.title}
+            </Link>
+          )}
           <ul className="space-y-1">
             <li>Mediciones hechas: {measured}</li>
             <li>

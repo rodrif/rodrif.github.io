@@ -9,9 +9,11 @@ import type { PartId, System } from "../circuit.ts";
 import { boards } from "../board-layout.ts";
 import type { BikeState } from "../bike.ts";
 import { spots } from "../bike-view.ts";
+import { fiPowerBoard, fiSensorBoard } from "../fi-layout.ts";
 
 export type SceneStatus = {
   spark?: boolean;
+  mil?: boolean;
   smoke?: boolean;
   running?: boolean;
   headlight?: "alta" | "baja";
@@ -106,6 +108,7 @@ function buildPart(part: PartId): THREE.Group {
   };
   switch (part) {
     case "bateria":
+    case "fiBateria":
       add(box(0.07, 0.085, 0.12, "#334155"));
       add(box(0.072, 0.03, 0.122, "#e2e8f0"), 0, 0.045, 0);
       add(cyl(0.01, 0.016, "#dc2626"), 0.015, 0.067, 0.04);
@@ -119,10 +122,13 @@ function buildPart(part: PartId): THREE.Group {
     case "fusible15":
     case "fusible10":
     case "fusible5":
+    case "fiFusible15":
+    case "fiFusible10":
       add(box(0.02, 0.025, 0.006, "#fbbf24"));
       add(box(0.012, 0.004, 0.008, "#9ca3af"), 0, 0.0145, 0);
       add(box(0.012, 0.004, 0.008, "#9ca3af"), 0, -0.0145, 0);
       break;
+    case "fiLlave":
     case "llave": {
       add(cyl(0.02, 0.02, "#374151"));
       add(box(0.004, 0.012, 0.004, "#e5e7eb"), 0, 0.012, 0).rotation.y = 0;
@@ -143,6 +149,7 @@ function buildPart(part: PartId): THREE.Group {
       add(cyl(0.01, 0.02, "#84cc16"));
       break;
     case "testigo":
+    case "fiMil":
       add(new THREE.Mesh(new THREE.SphereGeometry(0.008, 16, 12), new THREE.MeshStandardMaterial({ color: "#facc15", emissive: "#000000" })));
       break;
     case "icm":
@@ -151,14 +158,16 @@ function buildPart(part: PartId): THREE.Group {
       add(cyl(0.008, 0.02, "#f59e0b"), 0.024, 0.006, 0.012);
       break;
     case "captador":
+    case "fiCaptador":
       add(box(0.03, 0.05, 0.03, "#7c3aed"));
       add(box(0.02, 0.018, 0.03, "#e2e8f0"), 0, 0, -0.025);
       break;
+    case "fiBobina":
     case "bobinaEnc": {
       add(box(0.05, 0.05, 0.05, "#1d4ed8"));
       add(box(0.02, 0.075, 0.025, "#94a3b8"));
       /* Cable de alta hasta la bujía. */
-      const [from, to] = [new THREE.Vector3(...spots.bobinaEnc.at), new THREE.Vector3(...spots.bujia.at)];
+      const [from, to] = [new THREE.Vector3(...spots[part === "fiBobina" ? "fiBobina" : "bobinaEnc"].at), new THREE.Vector3(...spots.bujia.at)];
       const end = to.sub(from).add(new THREE.Vector3(0.05, 0.02, 0.01));
       const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0.02, -0.02, 0), new THREE.Vector3(0.09, end.y * 0.4, 0.05), end]);
       add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.007, 8), new THREE.MeshStandardMaterial({ color: "#111827", roughness: 0.6 })));
@@ -219,6 +228,31 @@ function buildPart(part: PartId): THREE.Group {
     case "cilindro":
       add(cyl(0.03, 0.06, "#475569"));
       break;
+    case "fiCentral":
+      add(box(0.1, 0.03, 0.08, "#1f2937"));
+      for (let i = 0; i < 4; i++) add(box(0.004, 0.036, 0.08, "#64748b"), -0.04 + i * 0.027, 0, 0);
+      break;
+    case "fiUnidad":
+      add(box(0.04, 0.03, 0.03, "#111827"));
+      break;
+    case "fiTemperatura":
+      add(cyl(0.008, 0.02, "#b89b5e"));
+      break;
+    case "fiInclinacion":
+      add(box(0.025, 0.02, 0.02, "#64748b"));
+      break;
+    case "fiOxigeno":
+      add(cyl(0.008, 0.03, "#cbd5e1")).rotation.z = 0.5;
+      break;
+    case "fiInyector":
+      add(cyl(0.006, 0.03, "#16a34a"));
+      break;
+    case "fiBomba":
+      add(cyl(0.03, 0.08, "#f97316"));
+      break;
+    case "fiConector":
+      add(box(0.03, 0.02, 0.02, "#b91c1c"));
+      break;
     case "alternador": {
       add(cyl(0.07, 0.03, "#92400e")).rotation.z = Math.PI / 2;
       const rotor = new THREE.Group();
@@ -227,6 +261,7 @@ function buildPart(part: PartId): THREE.Group {
       g.add(rotor);
       break;
     }
+    case "fiRegulador":
     case "regulador":
       add(box(0.06, 0.03, 0.03, "#64748b"));
       for (let i = 0; i < 4; i++) add(box(0.004, 0.034, 0.034, "#94a3b8"), -0.02 + i * 0.013, 0, 0);
@@ -340,7 +375,10 @@ function Scene(props: Props & { onReady: (r: { bodyMeshes: THREE.Mesh[] }) => vo
   }, []);
   const { onReady } = props;
   const st = props.status;
-  const systemParts = useMemo(() => (Object.keys(spots) as PartId[]).filter((part) => boards[props.system].boxes[part]), [props.system]);
+  const systemParts = useMemo(
+    () => (Object.keys(spots) as PartId[]).filter((part) => (props.system.startsWith("fi-") ? Boolean(fiSensorBoard.boxes[part] || fiPowerBoard.boxes[part]) : Boolean(boards[props.system].boxes[part]))),
+    [props.system],
+  );
   const onLoaded = useCallback(
     (group: THREE.Group) => {
       group.traverse((o) => {
@@ -421,14 +459,14 @@ function Scene(props: Props & { onReady: (r: { bodyMeshes: THREE.Mesh[] }) => vo
         if (!mesh.isMesh || mesh.userData.lens) return;
         const mat = mesh.material as THREE.MeshStandardMaterial;
         if (!mat.emissive) return;
-        const lit = (part === "testigo" && props.status.lamp) || (part === "fusible15" && props.status.blown.includes(part)) || ((part === "fusible10" || part === "fusible5") && props.status.blown.includes(part));
+        const lit = (part === "fiMil" && props.status.mil) || (part === "testigo" && props.status.lamp) || ((part === "fusible15" || part === "fiFusible15") && props.status.blown.includes(part)) || ((part === "fusible10" || part === "fusible5" || part === "fiFusible10") && props.status.blown.includes(part));
         const active = props.selected === part ? 0.7 : props.hovered === part ? 0.35 : 0;
-        mat.emissive.set(part === "testigo" && props.status.lamp ? "#facc15" : props.selected === part ? "#2563eb" : "#60a5fa");
+        mat.emissive.set(part === "fiMil" && props.status.mil ? "#f59e0b" : part === "testigo" && props.status.lamp ? "#facc15" : props.selected === part ? "#2563eb" : "#60a5fa");
         mat.emissiveIntensity = lit ? 0.9 : active;
       });
     }
     inv();
-  }, [built, props.selected, props.hovered, props.status.lamp, props.status.blown, inv]);
+  }, [built, props.selected, props.hovered, props.status.lamp, props.status.blown, props.status.mil, inv]);
 
   useEffect(() => {
     const levelOf = (part: PartId) => {

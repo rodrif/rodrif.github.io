@@ -1,8 +1,11 @@
 import { useRef } from "react";
-import { GROUND, connectors, parts, wires, type PartId, type System } from "../circuit.ts";
+import { GROUND, allConnectors, parts, allWires, type PartId, type System } from "../circuit.ts";
 import { pointName, type BikeState, type observe } from "../bike.ts";
 
 type Observed = ReturnType<typeof observe>;
+/* Lo que el tablero necesita saber para dibujar, sea cual sea la moto. */
+export type BoardBike = Pick<BikeState, "unplugged" | "headlight" | "key" | "start" | "clutch" | "flash" | "turn" | "brakeFront" | "brakeRear" | "horn"> & { blown: PartId[] };
+export type BoardStatus = Omit<Observed, "starts" | "backfire" | "weak" | "noise" | "smoke" | "ping" | "fastBlink" | "glare" | "charge"> & { fi?: { mil: boolean; pump: boolean; injecting: boolean; jumper: boolean; tilted: boolean } };
 import { boards, type BoardLayout } from "../board-layout.ts";
 import { PartIcon } from "./part-icons.tsx";
 import { focusViewBox, meterPort, type Positions, type Pt, wirePoints, wrap } from "./geometry.ts";
@@ -11,8 +14,8 @@ export type Selection = { kind: "part"; id: PartId } | { kind: "wire"; id: strin
 export type Color = "red" | "black";
 
 export type BoardProps = {
-  bike: BikeState;
-  status: Observed;
+  bike: BoardBike;
+  status: BoardStatus;
   pos: Positions;
   probes: Record<Color, string | null>;
   tips: Record<Color, Pt | null>;
@@ -32,7 +35,7 @@ export type BoardProps = {
 const METER_LABEL_Y = (l: { height: number }) => l.height - 12;
 const INK = "#0f172a";
 
-function iconGlow(part: PartId, status: Observed, headlight: "alta" | "baja") {
+function iconGlow(part: PartId, status: BoardStatus, headlight: "alta" | "baja") {
   if (part === "stop") return status.stop !== "apagada" ? status.stop : status.tail === "apagada" ? "apagada" : "débil";
   if (part === "faro") return headlight === "alta" ? status.high : status.lowBeam;
   if (part === "luzTablero") return status.dash;
@@ -42,7 +45,7 @@ function iconGlow(part: PartId, status: Observed, headlight: "alta" | "baja") {
   return undefined;
 }
 
-function pressedOf(part: PartId, bike: BikeState) {
+function pressedOf(part: PartId, bike: BoardBike) {
   if (part === "frenoDel") return bike.brakeFront;
   if (part === "frenoTras") return bike.brakeRear;
   if (part === "botonBocina") return bike.horn;
@@ -105,7 +108,7 @@ export function Board(p: BoardProps) {
       viewBox={p.focus ? focusViewBox(p.focus, p.pos, 40, L) : `0 0 ${L.width} ${L.height}`}
       role="group"
       aria-label="Tablero del circuito"
-      className={p.focus ? "block h-auto max-h-[420px] w-full select-none" : "block h-auto w-full min-w-[900px] select-none md:min-w-0"}
+      className={p.focus ? `block h-auto max-h-[420px] w-full select-none ${p.focus === "fiCentral" ? "min-w-[1000px]" : ""}` : "block h-auto w-full min-w-[900px] select-none md:min-w-0"}
       onPointerMove={(e) => {
         const at = toBoard(e.clientX, e.clientY);
         p.onDragMove(at.x, at.y);
@@ -116,7 +119,7 @@ export function Board(p: BoardProps) {
       <rect x={0} y={0} width={L.width} height={L.height} rx={18} fill="#f8fafc" />
 
       {/* Uniones internas del relé: van por debajo de su carcasa. */}
-      {wires
+      {allWires
         .filter((w) => w.internal && L.paths[w.id])
         .map((w) => (
           <Wire key={w.id} id={w.id} pos={p.pos} layout={L} selected={p.selection?.kind === "wire" && p.selection.id === w.id} onSelect={p.onSelectWire} />
@@ -131,8 +134,15 @@ export function Board(p: BoardProps) {
           <g key={part} role="button" tabIndex={0} aria-label={parts[part].name} onClick={() => p.onSelectPart(part)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && p.onSelectPart(part)} style={{ cursor: "pointer" }}>
             <rect x={box.x} y={box.y} width={box.w} height={box.h} rx={8} fill={lamp ? "#fefce8" : "#ffffff"} stroke={selected ? "#2563eb" : LINE} strokeWidth={selected ? 4 : 2} />
             <g transform={`translate(${art.icon.x}, ${art.icon.y}) scale(${art.icon.scale})`}>
-              <PartIcon part={part} state={{ relay: p.status.relay, lamp: p.status.lamp, motor: p.status.motor, key: p.bike.key, start: p.bike.start, clutch: p.bike.clutch, blown: p.bike.blown.includes(part), glow: iconGlow(part, p.status, p.bike.headlight), headlight: p.bike.headlight, spark: p.status.spark, flash: p.bike.flash, turn: p.bike.turn, pressed: pressedOf(part, p.bike), horn: p.status.horn }} />
+              <PartIcon part={part} state={{ relay: p.status.relay, lamp: p.status.lamp, motor: p.status.motor, key: p.bike.key, start: p.bike.start, clutch: p.bike.clutch, blown: p.bike.blown.includes(part), glow: iconGlow(part, p.status, p.bike.headlight), headlight: p.bike.headlight, spark: p.status.spark, flash: p.bike.flash, turn: p.bike.turn, pressed: pressedOf(part, p.bike), horn: p.status.horn, fi: p.status.fi }} />
             </g>
+            {/* El manual nombra los pines de la central por su número. */}
+            {part === "fiCentral" &&
+              Object.entries(box.pins).map(([pin, x]) => (
+                <text key={pin} x={x} y={box.y + box.h - 14} textAnchor="middle" fontSize={15} fontWeight={700} fill={INK}>
+                  {pin}
+                </text>
+              ))}
             {art.labels.map((label, i) => (
               <text key={i} x={label.x} y={label.y} textAnchor={label.anchor} fontSize={14} fontWeight={700} fill={INK}>
                 {label.text}
@@ -149,13 +159,15 @@ export function Board(p: BoardProps) {
       {L.boxes.motor && <line x1={630} y1={L.boxes.motor.y + L.boxes.motor.h} x2={630} y2={L.chassisY} stroke="#475569" strokeWidth={5} />}
       {L.boxes.neutro && <line x1={1080} y1={L.boxes.neutro.y + L.boxes.neutro.h} x2={1080} y2={L.chassisY} stroke="#475569" strokeWidth={5} />}
 
-      {connectors.map((c) => {
+      {allConnectors.map((c) => {
         const box = L.boxes[c.part];
         if (!box) return null;
         const top = box.side === "top";
         const edge = top ? box.y : box.y + box.h;
-        const loomY = p.pos[`${c.part}.${c.pins[0]}~`].y;
-        const xs = c.pins.map((pin) => box.pins[pin]);
+        /* La central tiene pines en los dos tableros: acá van los de este. */
+        const pins = c.pins.filter((pin) => box.pins[pin] !== undefined);
+        const loomY = p.pos[`${c.part}.${pins[0]}~`].y;
+        const xs = pins.map((pin) => box.pins[pin]);
         const left = Math.min(...xs) - 12;
         const right = Math.max(...xs) + 12;
         const separated = isUnplugged(c.id);
@@ -178,12 +190,12 @@ export function Board(p: BoardProps) {
 
       {L.splice && <circle cx={L.splice[0]} cy={L.splice[1]} r={6} fill={INK} />}
 
-      {connectors.map((c) => {
+      {allConnectors.map((c) => {
         const box = L.boxes[c.part];
         if (!box) return null;
-        return c.pins.map((pin) => {
+        return c.pins.filter((pin) => box.pins[pin] !== undefined).map((pin) => {
           const node = `${c.part}.${pin}`;
-          const used = wires.some((w) => L.paths[w.id] && (w.from.replace("*", "") === node || w.to.replace("*", "") === node));
+          const used = allWires.some((w) => L.paths[w.id] && (w.from.replace("*", "") === node || w.to.replace("*", "") === node));
           if (used) return null;
           const loom = p.pos[`${c.part}.${pin}~`];
           const up = box.side === "top";
@@ -198,7 +210,7 @@ export function Board(p: BoardProps) {
         });
       })}
 
-      {wires
+      {allWires
         .filter((w) => !w.internal && L.paths[w.id])
         .map((w) => (
           <Wire key={w.id} id={w.id} pos={p.pos} layout={L} selected={p.selection?.kind === "wire" && p.selection.id === w.id} onSelect={p.onSelectWire} />
@@ -212,13 +224,14 @@ export function Board(p: BoardProps) {
       {/* Números de los pines: la referencia está debajo del primer plano. */}
       {p.focus &&
         Object.keys(parts[p.focus].pins).map((pin, i) => {
+          if (!p.pos[`${p.focus}.${pin}~`]) return null;
           const loom = p.pos[`${p.focus}.${pin}~`];
           const y = loom.y + (L.boxes[p.focus!]!.side === "top" ? -16 : 16);
           return (
             <g key={`numero-${pin}`} pointerEvents="none">
               <circle cx={loom.x + 15} cy={y} r={9} fill="#0f172a" stroke="#ffffff" strokeWidth={2} />
               <text x={loom.x + 15} y={y + 4} textAnchor="middle" fontSize={12} fontWeight={700} fill="#ffffff">
-                {i + 1}
+                {p.focus === "fiCentral" ? pin : i + 1}
               </text>
             </g>
           );
@@ -274,7 +287,7 @@ export function Board(p: BoardProps) {
       <text x={METER_PORT.red.x - 40} y={METER_PORT.red.y + 5} textAnchor="end" fontSize={14} fontWeight={700} fill={INK}>
         Multímetro
       </text>
-      {!p.focus && (
+      {!p.focus && !p.system?.startsWith("fi-") && (
         <text x={L.width / 2 - 60} y={METER_LABEL_Y(L)} textAnchor="middle" fontSize={13} fill={INK}>
           Los cables cortos siguen en otro circuito
         </text>
@@ -310,7 +323,7 @@ function Pin({ point, at, active, onPin, onHover }: { point: string; at: Pt; act
 }
 
 function Wire({ id, pos, layout, selected, onSelect }: { id: string; pos: Positions; layout: BoardLayout; selected: boolean; onSelect: (id: string) => void }) {
-  const wire = wires.find((w) => w.id === id);
+  const wire = allWires.find((w) => w.id === id);
   if (!wire) return null;
   const pts = wirePoints(id, pos, layout);
   const d = pts.map((q) => `${q.x},${q.y}`).join(" ");

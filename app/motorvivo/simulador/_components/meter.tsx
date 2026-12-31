@@ -40,6 +40,7 @@ export function Toolbar({
   readout,
   probesSet,
   peak,
+  tools = ["V", "V~", "Ω", "Lámpara", "Pico", "Osc."],
 }: {
   mode: Tool;
   onMode: (mode: Tool) => void;
@@ -51,6 +52,7 @@ export function Toolbar({
   readout: string;
   probesSet: boolean;
   peak: string | null;
+  tools?: Tool[];
 }) {
   const lampMode = mode === "Lámpara";
   const peakMode = mode === "Pico" || mode === "Osc.";
@@ -71,7 +73,7 @@ export function Toolbar({
           {shown.main}
         </output>
         <div className="flex flex-wrap gap-1">
-          {(["V", "V~", "Ω", "Lámpara", "Pico", "Osc."] as Tool[]).map((m) => (
+          {tools.map((m) => (
             <Button key={m} variant="outline" aria-pressed={mode === m} onClick={() => onMode(m)} className={`h-10 min-w-12 ${mode === m ? "border-slate-900 bg-slate-900 text-white hover:bg-slate-800" : "bg-white text-slate-900"}`}>
               {m}
             </Button>

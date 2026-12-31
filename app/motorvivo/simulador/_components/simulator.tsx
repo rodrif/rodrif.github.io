@@ -20,6 +20,7 @@ import { Board, type Color, type Selection } from "./board.tsx";
 import { nearestPoint, pointPositions, type Pt } from "./geometry.ts";
 import { Toolbar, displayFor, type Tool } from "./meter.tsx";
 import { Scope } from "./scope.tsx";
+import { BikeSwitch } from "./bike-switch.tsx";
 import { EngineView } from "./engine-view.tsx";
 import { EngineBench, type EngineReading } from "./engine-bench.tsx";
 import { CargaRow, CargaStatus, ControlRow, EncendidoRow, EncendidoStatus, DeliveryPanel, InvoicePanel, LightsRow, LightsStatus, LogPanel, SelectionPanel, StatusStrip } from "./panels.tsx";
@@ -888,7 +889,8 @@ export function Simulator() {
 
   return (
     <div className="space-y-4 xl:-mx-16">
-      <header className="space-y-2">
+      <header className="space-y-3">
+        <BikeSwitch current="carburador" />
         <h1 className="text-3xl font-bold tracking-tight">Simulador de diagnóstico</h1>
         <p className="max-w-3xl text-base leading-relaxed text-slate-700">
           Medí, desconectá y repará. Cada moto tiene una falla distinta; cuando creas haberla resuelto, entregala.

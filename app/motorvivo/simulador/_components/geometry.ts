@@ -1,4 +1,4 @@
-import { GROUND, connectors, wires, type PartId, type System } from "../circuit.ts";
+import { GROUND, allConnectors, allWires, type PartId, type System } from "../circuit.ts";
 import { PIN_GAP, boards, type BoardLayout } from "../board-layout.ts";
 
 export type Pt = { x: number; y: number };
@@ -9,7 +9,7 @@ export const SNAP_RADIUS = 40;
 export const layoutOf = (system: System = "arranque"): BoardLayout => boards[system];
 export const meterPort = (layout: BoardLayout): Record<"red" | "black", Pt> => ({ red: { x: layout.width - 80, y: layout.height - 12 }, black: { x: layout.width - 30, y: layout.height - 12 } });
 
-const connectorOf = (part: string, pin: string) => connectors.find((c) => c.part === part && c.pins.includes(pin));
+const connectorOf = (part: string, pin: string) => allConnectors.find((c) => c.part === part && c.pins.includes(pin));
 
 /* Cada pin tiene dos puntos: el de la pieza en su borde y el del cableado a PIN_GAP. */
 export function pointPositions(unplugged: string[], layout: BoardLayout = boards.arranque): Positions {
@@ -37,7 +37,7 @@ export function wirePoints(id: string, pos: Positions, layout: BoardLayout = boa
   const at = (node: string, fallback: Pt) => pos[node] ?? fallback;
   if (id === "fusible-entrada") return [at("rele.B", base[0]), ...base.slice(0, -1), at("fusible15.1~", base[base.length - 1])];
   if (id === "fusible-salida") return [at("fusible15.2~", base[0]), ...base.slice(1), at("rele.F", base[base.length - 1])];
-  const wire = wires.find((w) => w.id === id);
+  const wire = allWires.find((w) => w.id === id);
   if (!wire) return base;
   const first = wire.from === GROUND ? base[0] : at(loomId(wire.from), base[0]);
   const last = wire.to === GROUND ? base[base.length - 1] : at(loomId(wire.to), base[base.length - 1]);

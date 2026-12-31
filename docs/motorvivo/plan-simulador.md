@@ -2,7 +2,7 @@
 
 Simulador de diagnóstico: llega una moto con una orden de trabajo, el alumno investiga con instrumentos, saca, desconecta y cambia piezas, repara y entrega. Referencia: [Electude Simulator](https://simulator.electude.com/sim/help/EN.html). Se toma la forma de trabajo; el diseño, los dibujos y los casos son propios.
 
-Estado: aprobado. Etapa 1 terminada. Etapa 2 terminada. Etapa 3 terminada. Etapa 4 terminada. Entrega 6.1 terminada. Entrega 6.2 en revisión. Etapa 7 en pausa: después de la 6 sigue la 5, cuando esté el manual en `manual-inyeccion/`. Las etapas 8 y 9 quedan para más adelante.
+Estado: aprobado. Etapa 1 terminada. Etapa 2 terminada. Etapa 3 terminada. Etapa 4 terminada. Entrega 6.1 terminada. Entrega 6.2 terminada. Etapa 7 en pausa: después de la 6 sigue la 5, con la entrega 5.1a en revisión. Las etapas 8 y 9 quedan para más adelante.
 
 ## Decisiones
 
@@ -108,6 +108,14 @@ Son de práctica: la compresión de cada falla, los límites para arrancar y par
 Una medida descarta solo por dentro o fuera de límite, y solo con el instrumento correcto. El cilindro se gasta arriba: medirlo abajo no alcanza.
 
 Son de práctica: cuánto desgaste tiene cada falla, los tiempos y los precios.
+
+## Inyección
+
+Es una segunda moto, con su propio modelo: `fi-circuit.ts` (piezas, pines y colores), `fi.ts` (cálculo), `fi-layout.ts` (tableros) y `fi-cases.ts`. Usa la versión ES a nafta del manual 00X6B-KVSL-001. Las páginas están en el backlog.
+
+La central decide con las tensiones que llegan a sus pines. Por eso el mismo código aparece con el sensor roto, el cable cortado o el cable a masa, y un corto en la línea de 5 V da varios a la vez. La luz parpadea el código (largo vale 10, corto vale 1), queda fija por encima de 2.000 rpm y los códigos guardados se leen y se borran con un puente en el conector de diagnóstico.
+
+Del manual: los pines y colores, las tensiones y resistencias de cada sensor, los límites del inyector, los códigos, los valores de reemplazo y el borrado. Son de práctica: las resistencias internas de la central, los límites con los que da por mala una señal, la tensión de los sensores en marcha, el consumo de la bomba y los costos. No están modelados la carga, el circuito de arranque ni la válvula de ralentí.
 
 ## Práctica libre
 

@@ -1,4 +1,5 @@
 import type { PartId, System } from "./circuit.ts";
+import { fiPowerBoard, fiSensorBoard } from "./fi-layout.ts";
 
 type Box = { x: number; y: number; w: number; h: number; side: "bottom" | "top"; pins: Record<string, number> };
 export type BoardLayout = { width: number; height: number; chassisY: number; groundX: number; splice?: [number, number]; boxes: Partial<Record<PartId, Box>>; paths: Record<string, [number, number][]> };
@@ -173,4 +174,6 @@ export const boards: Record<System, BoardLayout> = {
   carga: { width: 1150, height: 750, chassisY: FLOOR, groundX: 480, splice: [1030, 412], boxes: chargeBoxes, paths: chargePaths },
   encendido: { width: 980, height: 620, chassisY: 580, groundX: 620, boxes: sparkBoxes, paths: sparkPaths },
   mecanica: { width: 690, height: 580, chassisY: 0, groundX: 0, boxes: engineBoxes, paths: {} },
+  "fi-sensores": fiSensorBoard,
+  "fi-alimentacion": fiPowerBoard,
 };

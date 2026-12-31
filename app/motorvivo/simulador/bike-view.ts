@@ -3,6 +3,22 @@ import type { PartId } from "./circuit.ts";
 /* Modelo 3D: y hacia arriba, +z hacia adelante, +x hacia la izquierda del piloto. Origen en el piso, al centro de la moto; 2,1 unidades de largo.
    Ubicaciones orientativas, tomadas de los esquemas de ubicación del manual. */
 export const spots: Record<PartId, { at: [number, number, number]; from: [number, number, number]; place: string }> = {
+  fiBateria: { at: [0.04, 0.66, -0.22], from: [1.04, 1.01, -0.37], place: "Detrás de la tapa lateral izquierda" },
+  fiFusible15: { at: [0.1, 0.54, -0.09], from: [0.9, 0.74, 0.01], place: "En el relé de arranque" },
+  fiFusible10: { at: [0.05, 0.77, -0.32], from: [0.85, 1.22, -0.52], place: "En la caja de fusibles, bajo el asiento" },
+  fiRegulador: { at: [0.03, 0.8, 0.28], from: [0.85, 1.1, 0.75], place: "Bajo el tanque, adelante" },
+  fiLlave: { at: [0, 1.17, 0.36], from: [0.25, 1.77, -0.14], place: "Delante del manillar, junto al tablero" },
+  fiMil: { at: [0.05, 1.13, 0.47], from: [0.25, 1.73, -0.13], place: "En el tablero" },
+  fiConector: { at: [0.1, 0.7, -0.14], from: [0.95, 0.95, -0.1], place: "Detrás de la tapa lateral izquierda" },
+  fiBomba: { at: [0.02, 0.83, 0.1], from: [0.9, 1.2, 0.25], place: "Dentro del tanque, abajo" },
+  fiInyector: { at: [0.045, 0.66, 0.045], from: [0.9, 0.95, 0.05], place: "En el cuerpo del acelerador, junto a la culata" },
+  fiBobina: { at: [0.03, 0.78, 0.18], from: [0.85, 1.15, 0.45], place: "Bajo el tanque, adelante" },
+  fiCentral: { at: [0, 0.86, -0.72], from: [0.8, 1.25, -1.15], place: "Bajo el colín" },
+  fiUnidad: { at: [0.06, 0.7, -0.02], from: [0.95, 1, -0.05], place: "En el cuerpo del acelerador" },
+  fiTemperatura: { at: [-0.09, 0.42, 0.12], from: [-0.95, 0.65, 0.4], place: "En el motor, lado derecho" },
+  fiInclinacion: { at: [0.06, 0.77, -0.08], from: [0.9, 1.1, 0], place: "En el chasis, bajo el asiento" },
+  fiOxigeno: { at: [0.02, 0.6, 0.245], from: [0.75, 0.8, 0.85], place: "En la culata, junto al escape" },
+  fiCaptador: { at: [0.12, 0.43, 0.17], from: [0.95, 0.6, 0.45], place: "Detrás de la tapa izquierda del motor" },
   bateria: { at: [0.04, 0.66, -0.22], from: [1.04, 1.01, -0.37], place: "Detrás de la tapa lateral izquierda" },
   rele: { at: [0.08, 0.63, -0.09], from: [0.98, 0.93, 0.01], place: "Detrás de la tapa lateral izquierda" },
   fusible15: { at: [0.1, 0.54, -0.09], from: [0.9, 0.74, 0.01], place: "En el relé de arranque" },

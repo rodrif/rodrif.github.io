@@ -58,8 +58,8 @@ export async function launch(port = 9333) {
     text: () => run("return document.body.innerText"),
     size: (width, height) => send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }),
     overflow: () => run("return document.documentElement.scrollWidth>innerWidth"),
-    async open() {
-      await send("Page.navigate", { url: URL_SIM });
+    async open(path = "") {
+      await send("Page.navigate", { url: URL_SIM + path });
       for (let i = 0; i < 100; i++) {
         await sleep(300);
         if (await run("return [...document.querySelectorAll('button')].some((b)=>b.textContent.startsWith('Caso 1'))").catch(() => false)) return sleep(1500);

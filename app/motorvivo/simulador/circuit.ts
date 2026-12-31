@@ -1,15 +1,18 @@
+import { fiConnectors, fiParts, fiWires, type FiPartId } from "./fi-circuit.ts";
+
 /* Circuitos de arranque, freno, giros, bocina, carga, faro y encendido de una 150 genérica con arranque eléctrico. Los valores sin manual son de práctica. */
-export type PartId = "bateria" | "rele" | "fusible15" | "llave" | "fusible10" | "boton" | "embrague" | "diodo" | "neutro" | "testigo" | "motor"
+export type PartId = FiPartId | "bateria" | "rele" | "fusible15" | "llave" | "fusible10" | "boton" | "embrague" | "diodo" | "neutro" | "testigo" | "motor"
   | "fusible5" | "frenoDel" | "frenoTras" | "stop" | "destellador" | "conmutador" | "giroDI" | "giroDD" | "giroTI" | "giroTD" | "testigoGiro" | "botonBocina" | "bocina"
   | "alternador" | "regulador" | "conmutadorFaro" | "faro" | "luzTablero" | "testigoAlta"
   | "icm" | "captador" | "bobinaEnc" | "bujia"
   | "reglajeAdm" | "reglajeEsc" | "valvulaAdm" | "valvulaEsc" | "segmentos" | "juntaCulata" | "distribucion" | "tensor" | "retenes" | "camara"
   | "levas" | "culata" | "guias" | "piston" | "cilindro";
 
-export type System = "arranque" | "luces" | "carga" | "encendido" | "mecanica";
+export type System = "arranque" | "luces" | "carga" | "encendido" | "mecanica" | "fi-sensores" | "fi-alimentacion";
 
 /* `action` y `done`: para los trabajos de motor, que no son un simple cambio de pieza. */
 export const parts: Record<PartId, { name: string; pins: Record<string, string>; note: string; action?: string; done?: string }> = {
+  ...fiParts,
   bateria: { name: "Batería", pins: { "+": "Positivo", "-": "Negativo" }, note: "12 V – 6 Ah" },
   rele: { name: "Relé de arranque", pins: { B: "Cable de batería", M: "Cable del motor", F: "Rojo", C: "Rojo/Blanco", "S+": "Amarillo/Rojo", "S-": "Verde/Rojo" }, note: "La bobina cierra el contacto entre B y M" },
   fusible15: { name: "Fusible principal", pins: { 1: "Entrada", 2: "Salida" }, note: "15 A" },
@@ -170,6 +173,10 @@ export const wires: { id: string; from: string; to: string; name: string; colors
   { id: "verde-tablero", from: "luzTablero.2", to: GROUND, name: "Verde (del tablero)", colors: ["#15803d"] },
   { id: "verde-alta", from: "testigoAlta.2", to: GROUND, name: "Verde (del testigo de alta)", colors: ["#15803d"] },
 ];
+
+/* Para dibujar: los cables y conectores de las dos motos. El cálculo de cada una usa solo los suyos. */
+export const allConnectors: { id: string; part: PartId; name: string; pins: string[] }[] = [...connectors, ...fiConnectors];
+export const allWires: typeof wires = [...wires, ...fiWires];
 
 type NamedFault = "fusible" | "bateria" | "contacto" | "escobillas" | "boton" | "verde-rojo" | "masa" | "corto"
   | "freno-delantero" | "filamento" | "fusible-giros" | "destellador" | "masa-trasera" | "bocina" | "lampara-giro" | "cable-giro"
