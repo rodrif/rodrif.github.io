@@ -2,7 +2,7 @@
 
 Simulador de diagnóstico: llega una moto con una orden de trabajo, el alumno investiga con instrumentos, saca, desconecta y cambia piezas, repara y entrega. Referencia: [Electude Simulator](https://simulator.electude.com/sim/help/EN.html). Se toma la forma de trabajo; el diseño, los dibujos y los casos son propios.
 
-Estado: aprobado. Etapa 1 terminada. Etapa 2 terminada. Etapa 3 terminada. Etapa 4 terminada. Entrega 6.1 terminada. Entrega 6.2 terminada. Etapa 7 en pausa: después de la 6 sigue la 5, con la 5.1 terminada y la 5.2 en revisión. Las etapas 8 y 9 quedan para más adelante.
+Estado: aprobado. Etapa 1 terminada. Etapa 2 terminada. Etapa 3 terminada. Etapa 4 terminada. Entrega 6.1 terminada. Entrega 6.2 terminada. Etapa 7 en pausa: después de la 6 sigue la 5, terminada, y la 9 (auto) con la 9.1 y la 9.2 en revisión. Las etapas 8 y 9 quedan para más adelante.
 
 ## Decisiones
 
@@ -124,6 +124,24 @@ El escáner (`scanner.tsx`) no conoce la moto: recibe códigos, datos, pruebas y
 Son de práctica: la lista de datos y sus nombres, las curvas de los sensores fuera de los puntos del manual, el tiempo de inyección, el avance y las pruebas activas. La pantalla es un diseño propio.
 
 `fi-diagnosis.ts` razona como `diagnosis.ts`: 64 fallas, y todas se aíslan. La luz va primero porque es gratis. Un sensor muerto y su cable a masa marcan 0 V los dos, y se separan con el conector suelto y Ω a masa. Las pistas, el informe y los números de práctica son componentes compartidos por las dos motos.
+
+## Auto: red CAN
+
+Está en `simulador/auto`. Es un auto genérico con los datos de un Fit 2009 a 2012 con ABS y caja automática. Los datos y las páginas del manual están en `docs/libro/17-can-bus-fit.md`. Archivos: `car-net.ts` (módulos, pines y cables), `car.ts` (cálculo), `car-diagnosis.ts` (pistas e informe), `car-cases.ts` y los componentes `car-*` y `net-view`. El dibujo es propio: el modelo 3D del WR-V no se usa.
+
+El circuito se resuelve en reposo y con cada módulo transmitiendo. Un módulo escucha a otro si le llegan más de 0,9 V de diferencia al hablar y menos de 0,5 V en reposo, los umbrales del estándar CAN. De ahí salen los códigos, las luces, los síntomas y lo que contesta el escáner: no hay tablas de "falla → código".
+
+Son 49 fallas y todas se aíslan. Los cortos se reparan revisando el mazo de una zona, porque medir no dice en qué punto están. El airbag no se mide, y desconectarlo exige sacar antes la batería.
+
+Del manual: pines, colores, resistencias, rangos de tensión, códigos y recorridos del escáner. De práctica:
+
+- Los empalmes: el auto real usa cuatro conectores de 12 vías, acá son tres puntos por cable.
+- El promedio que marca el tester, con la red ocupada un 20 % del tiempo.
+- Las tensiones de la red de carrocería (0 y 4 V) y la forma de los flancos.
+- Que sin resistencia final, o con CAN-L a masa, la red ande al límite y falle de a ratos.
+- Precios y tiempos.
+
+No están modelados los cortos a batería, el reposo de la red de carrocería a los 40 segundos, ni la programación de un módulo nuevo.
 
 ## Práctica libre
 

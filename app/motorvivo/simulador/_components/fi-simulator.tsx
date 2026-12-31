@@ -13,7 +13,7 @@ import { complaintFor, discard, hint as hintText, narrow, placesLeft, randomFaul
 import { fiCases } from "../fi-cases.ts";
 import type { FiPartId } from "../fi-circuit.ts";
 import { FI_CODES, fiActuate, fiDelivers, fiEcuData, fiErase, fiFaultInfo, fiFlow, fiIdle, fiMeasure, fiObserve, fiPeak, fiPointName, fiPressure, fiRepairWire, fiReplace, fiSettle, fiTestLamp, newFi, setJumper, type FiActuator, type FiChannel, type FiFault, type FiFix, type FiState } from "../fi.ts";
-import { EMPTY_PRACTICE, practiceStore } from "../practice-store.ts";
+import { bestStore, EMPTY_PRACTICE, parseBest, practiceStore } from "../practice-store.ts";
 import { BikeSwitch } from "./bike-switch.tsx";
 import { Board, type BoardStatus, type Color, type Selection } from "./board.tsx";
 import { FaultLight } from "./fault-light.tsx";
@@ -107,37 +107,7 @@ function conditions(b: FiState) {
   return list.filter(Boolean).join(", ");
 }
 
-const BEST_KEY = "motorvivo:fi-best";
-const BEST_EVENT = "motorvivo:fi-best-change";
-const readBest = () => {
-  try {
-    return window.localStorage.getItem(BEST_KEY) ?? "{}";
-  } catch {
-    return "{}";
-  }
-};
-const parseBest = (raw: string): Record<string, number> => {
-  try {
-    const data: unknown = JSON.parse(raw);
-    return typeof data === "object" && data !== null ? Object.fromEntries(Object.entries(data).filter(([, v]) => typeof v === "number" && Number.isFinite(v))) : {};
-  } catch {
-    return {};
-  }
-};
-const subscribeBest = (onChange: () => void) => {
-  window.addEventListener("storage", onChange);
-  window.addEventListener(BEST_EVENT, onChange);
-  return () => {
-    window.removeEventListener("storage", onChange);
-    window.removeEventListener(BEST_EVENT, onChange);
-  };
-};
-const writeBest = (next: Record<string, number>) => {
-  try {
-    window.localStorage.setItem(BEST_KEY, JSON.stringify(next));
-  } catch {}
-  window.dispatchEvent(new Event(BEST_EVENT));
-};
+const bests = bestStore("motorvivo:fi-best");
 
 const on = "border-slate-900 bg-slate-900 text-white hover:bg-slate-800";
 const off = "bg-white text-slate-900";
@@ -192,7 +162,7 @@ export function FiSimulator() {
   const [drag, setDrag] = useState<Drag | null>(null);
   const [seeInside, setSeeInside] = useState(true);
   const [resetKey, setResetKey] = useState(0);
-  const bestRaw = useSyncExternalStore(subscribeBest, readBest, () => "{}");
+  const bestRaw = useSyncExternalStore(bests.subscribe, bests.read, () => "{}");
   const best = useMemo(() => parseBest(bestRaw), [bestRaw]);
   const bikeRef = useRef(bike);
   useEffect(() => {
@@ -531,7 +501,7 @@ export function FiSimulator() {
       return;
     }
     saveLessonProgress(`fi-${current.id}`, { workshop: true });
-    if (best[current.id] === undefined || bill.total < best[current.id]) writeBest({ ...best, [current.id]: bill.total });
+    if (best[current.id] === undefined || bill.total < best[current.id]) bests.write({ ...best, [current.id]: bill.total });
   };
 
   const switchSection = (next: Section) => {

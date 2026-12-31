@@ -174,6 +174,7 @@ export function InvoicePanel({ bill, note }: { bill: { minutes: number; labour: 
 export function DeliveryPanel({
   state,
   openMotor = false,
+  vehicle = "moto",
   reason,
   lesson,
   explanation,
@@ -189,6 +190,7 @@ export function DeliveryPanel({
 }: {
   state: "idle" | "refused" | "done";
   openMotor?: boolean;
+  vehicle?: "moto" | "auto";
   /* Por qué no se puede entregar, si se sabe. */
   reason?: string | null;
   lesson?: { href: string; title: string };
@@ -203,15 +205,16 @@ export function DeliveryPanel({
   onNext: () => void;
   onRepeat: () => void;
 }) {
+  const deliverText = vehicle === "auto" ? "Entregar el auto" : "Entregar la moto";
   return (
     <section aria-labelledby="entrega" className="space-y-4 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
       <h3 id="entrega" className="text-lg font-semibold">
-        Entregar la moto
+        {deliverText}
       </h3>
       {state !== "done" && (
         <>
           <Button onClick={onDeliver} className="w-full">
-            Entregar la moto
+            {deliverText}
           </Button>
           {state === "refused" && (
             <p role="status" className="rounded-lg bg-rose-50 p-3 text-sm leading-relaxed text-rose-900 ring-1 ring-rose-200">
@@ -241,7 +244,7 @@ export function DeliveryPanel({
           </ul>
           <div className="grid grid-cols-2 gap-2">
             <Button variant="outline" onClick={onNext}>
-              {free ? "Nueva moto" : "Otro caso"}
+              {!free ? "Otro caso" : vehicle === "auto" ? "Nuevo auto" : "Nueva moto"}
             </Button>
             <Button variant="outline" onClick={onRepeat}>
               {free ? "Repetir esta falla" : "Repetir"}

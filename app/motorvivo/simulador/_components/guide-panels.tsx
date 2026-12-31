@@ -36,11 +36,11 @@ export function HintPanel({ level, history, disabled, again = false, onAsk }: { 
   );
 }
 
-export type Report = { total: number; lines: string[]; path: string[]; cost: number; lesson: { href: string; title: string } };
+export type Report = { total: number; lines: string[]; path: string[]; cost: number; lesson?: { href: string; title: string } };
 export const placesText = (n: number) => (n === 1 ? "un solo lugar posible" : `${n} lugares posibles`);
 
 const reportText = (r: Report) =>
-  [`Al recibirla había ${placesText(r.total)}.`, ...r.lines, "Un camino corto:", ...r.path, `Costo aproximado: ${r.cost} créditos`, `Para repasar: ${r.lesson.title}`].join("\n");
+  [`Al recibirla había ${placesText(r.total)}.`, ...r.lines, "Un camino corto:", ...r.path, `Costo aproximado: ${r.cost} créditos`, ...(r.lesson ? [`Para repasar: ${r.lesson.title}`] : [])].join("\n");
 
 export function ReportPanel({ report }: { report: Report }) {
   const [copied, setCopied] = useState(false);
@@ -73,9 +73,11 @@ export function ReportPanel({ report }: { report: Report }) {
       </div>
       <p className="text-sm font-semibold text-slate-900">Costo aproximado: {report.cost} créditos</p>
       <div className="flex flex-wrap items-center gap-3">
-        <Link href={report.lesson.href} className="text-sm font-semibold underline">
-          Para repasar: {report.lesson.title}
-        </Link>
+        {report.lesson && (
+          <Link href={report.lesson.href} className="text-sm font-semibold underline">
+            Para repasar: {report.lesson.title}
+          </Link>
+        )}
         <Button variant="outline" onClick={copy} className="h-9">
           Copiar informe
         </Button>
@@ -85,8 +87,8 @@ export function ReportPanel({ report }: { report: Report }) {
   );
 }
 
-export const PracticeNumbers = ({ practice }: { practice: Practice }) => (
+export const PracticeNumbers = ({ practice, noun = "Motos entregadas" }: { practice: Practice; noun?: string }) => (
   <p className="text-sm font-semibold text-slate-700">
-    Motos entregadas: {practice.solved} · Promedio: {practice.solved ? Math.round(practice.credits / practice.solved) : 0} créditos · Cambios sin necesidad: {practice.unnecessary}
+    {noun}: {practice.solved} · Promedio: {practice.solved ? Math.round(practice.credits / practice.solved) : 0} créditos · Cambios sin necesidad: {practice.unnecessary}
   </p>
 );

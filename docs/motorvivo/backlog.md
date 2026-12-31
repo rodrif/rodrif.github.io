@@ -245,8 +245,8 @@ Plan completo en [plan-simulador.md](plan-simulador.md).
 | 5.1a. Inyección, en la CG150 a inyección: central, sensores, luz de falla, caja de pines y 8 casos | Terminado |
 | 5.1b. Inyección: presión de nafta, inyector, bomba, válvula de ralentí, práctica libre, pistas e informe | Terminado |
 | 5.2. Escáner: leer y borrar códigos, sensores en vivo y pruebas activas | Terminado |
-| 9.1. Auto: la red CAN del motor (F-CAN), con tester, osciloscopio y escáner | Propuesto. Es lo que sigue |
-| 9.2. Auto: la red de carrocería (B-CAN) y el tablero como puerta de enlace | Propuesto |
+| 9.1. Auto: la red CAN del motor (F-CAN), con tester, osciloscopio y escáner | En revisión |
+| 9.2. Auto: la red de carrocería (B-CAN) y el tablero como puerta de enlace | En revisión |
 | 9.3. Auto: sistemas que usan la red (acelerador electrónico, ABS, dirección eléctrica) | Propuesto |
 | 9.4. Auto: inyección de cuatro cilindros con códigos P (fallo de encendido, mezcla, sensor de mezcla) | Propuesto. Manual listo, capítulo 4 |
 | 10. Auto más nuevo: lo que el Fit no tiene | Más adelante. Necesita otro auto y su manual |

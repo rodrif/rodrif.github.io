@@ -3,11 +3,12 @@ import Link from "next/link";
 const BIKES = [
   { id: "carburador", href: "/motorvivo/simulador", label: "Moto a carburador" },
   { id: "inyeccion", href: "/motorvivo/simulador/inyeccion", label: "Moto a inyección" },
+  { id: "auto", href: "/motorvivo/simulador/auto", label: "Auto: red CAN" },
 ] as const;
 
 export function BikeSwitch({ current }: { current: (typeof BIKES)[number]["id"] }) {
   return (
-    <nav aria-label="Moto" className="flex flex-wrap gap-2">
+    <nav aria-label="Vehículo" className="flex flex-wrap gap-2">
       {BIKES.map((b) => (
         <Link
           key={b.id}

@@ -3,20 +3,22 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /* Escáner de taller. No sabe de motos: recibe los códigos, los datos y las pruebas de la que esté conectada. */
-export type ScanCode = { code: string; text: string };
-export type ScanChannel = { id: string; label: string; unit: string; digits: number; value: number; min: number; max: number };
+export type ScanCode = { code: string; text: string; /* Módulo que lo guardó, si hay más de uno. */ from?: string };
+export type ScanModule = { name: string; answers: boolean; via: string };
+export type ScanChannel = { id: string; label: string; unit: string; digits: number; /* Nulo: el dato no llega. */ value: number | null; min: number; max: number };
 export type ScanTest = { id: string; label: string; result: string };
-export type ScanVehicle = { name: string; protocol: string; info: [string, string][]; codes: { present: ScanCode[]; stored: ScanCode[] }; channels: ScanChannel[]; tests: { id: string; label: string }[] };
-export type Screen = "inicio" | "codigos" | "datos" | "pruebas" | "central";
+export type ScanVehicle = { name: string; protocol: string; info: [string, string][]; codes: { present: ScanCode[]; stored: ScanCode[] }; channels: ScanChannel[]; tests: { id: string; label: string }[]; modules?: ScanModule[] };
+export type Screen = "inicio" | "red" | "codigos" | "datos" | "pruebas" | "central";
 
 const TILES: { id: Exclude<Screen, "inicio">; label: string; color: string; icon: ReactNode }[] = [
+  { id: "red", label: "Red", color: "from-violet-500 to-violet-700", icon: <path d="M18 6H30V16H18Z M5 32H17V42H5Z M31 32H43V42H31Z M24 16V24 M11 32V24H37V32" /> },
   { id: "codigos", label: "Códigos", color: "from-rose-500 to-rose-700", icon: <path d="M24 8L42 40H6Z M24 19V29 M24 34V35" /> },
   { id: "datos", label: "Datos en vivo", color: "from-sky-500 to-sky-700", icon: <path d="M5 26H14L19 11L28 38L33 26H43" /> },
   { id: "pruebas", label: "Pruebas activas", color: "from-amber-500 to-amber-700", icon: <path d="M24 6V20 M13 12A17 17 0 1 0 35 12" /> },
   { id: "central", label: "Central", color: "from-emerald-500 to-emerald-700", icon: <path d="M13 13H35V35H13Z M19 6V13 M29 6V13 M19 35V42 M29 35V42 M6 19H13 M6 29H13 M35 19H42 M35 29H42" /> },
 ];
-const TITLES: Record<Screen, string> = { inicio: "Menú", codigos: "Códigos de falla", datos: "Datos en vivo", pruebas: "Pruebas activas", central: "Datos de la central" };
-const format = (v: number, digits: number) => (Math.abs(v) < 0.5 * 10 ** -digits ? 0 : v).toLocaleString("es-AR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const TITLES: Record<Screen, string> = { inicio: "Menú", red: "Módulos en la red", codigos: "Códigos de falla", datos: "Datos en vivo", pruebas: "Pruebas activas", central: "Datos de la central" };
+const format = (v: number | null, digits: number) => (v === null ? "Sin dato" : (Math.abs(v) < 0.5 * 10 ** -digits ? 0 : v).toLocaleString("es-AR", { minimumFractionDigits: digits, maximumFractionDigits: digits }));
 const SAMPLE_MS = 250;
 const SAMPLES = 80;
 const action = "min-h-10 rounded-md bg-sky-700 px-4 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-40";
@@ -29,9 +31,9 @@ function Trace({ channel }: { channel: ScanChannel }) {
     now.current = channel.value;
   });
   useEffect(() => {
-    const id = window.setInterval(() => setPoints((p) => [...p.slice(1 - SAMPLES), now.current]), SAMPLE_MS);
+    const id = window.setInterval(() => setPoints((p) => [...p.slice(1 - SAMPLES), now.current ?? channel.min]), SAMPLE_MS);
     return () => window.clearInterval(id);
-  }, []);
+  }, [channel.min]);
   const y = (v: number) => 92 - (Math.min(channel.max, Math.max(channel.min, v)) - channel.min) * (84 / (channel.max - channel.min));
   return (
     <figure className="space-y-1 rounded-md bg-slate-900 p-2">
@@ -60,8 +62,11 @@ const CodeList = ({ title, list, empty }: { title: string; list: ScanCode[]; emp
       <ul className="space-y-1">
         {list.map((c) => (
           <li key={c.code} className="flex items-baseline gap-3 rounded-md bg-slate-900 px-3 py-2 text-sm">
-            <strong className="min-w-8 text-base font-semibold tabular-nums text-amber-300">{c.code}</strong>
-            {c.text}
+            <strong className="min-w-12 text-base font-semibold tabular-nums text-amber-300">{c.code}</strong>
+            <span>
+              {c.from && <span className="font-semibold">{c.from}: </span>}
+              {c.text}
+            </span>
           </li>
         ))}
       </ul>
@@ -79,6 +84,8 @@ export function Scanner({
   onScreen,
   onErase,
   onTest,
+  help = "Muestra lo que la central cree. Comparalo con el tester: si no coinciden, ahí está la pista.",
+  silent = "La central no contesta. El escáner recibe energía, así que revisá la línea de comunicación y la alimentación de la central.",
 }: {
   plugged: boolean;
   /* Recibe energía del conector de diagnóstico. */
@@ -91,6 +98,9 @@ export function Scanner({
   /* Devuelve un aviso si no se puede borrar. */
   onErase: () => string | null;
   onTest: (id: string) => string;
+  help?: string;
+  /* Qué decir cuando nadie contesta. */
+  silent?: string;
 }) {
   const [chosen, setChosen] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -109,7 +119,7 @@ export function Scanner({
         <button type="button" aria-pressed={plugged} onClick={onPlug} className={`min-h-10 rounded-md border px-4 text-sm font-semibold ${plugged ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-900 hover:bg-slate-100"}`}>
           {plugged ? "Desenchufar el escáner" : "Enchufar el escáner"}
         </button>
-        <p className="min-w-0 flex-1 basis-64 text-sm leading-relaxed text-slate-700">Muestra lo que la central cree. Comparalo con el tester: si no coinciden, ahí está la pista.</p>
+        <p className="min-w-0 flex-1 basis-64 text-sm leading-relaxed text-slate-700">{help}</p>
       </div>
       {/* Carcasa de goma con esquinas reforzadas. */}
       <div className="relative mx-auto max-w-4xl rounded-[2rem] bg-slate-800 p-3 shadow-md sm:p-5">
@@ -135,7 +145,7 @@ export function Scanner({
                   <>
                     <p className="text-sm">{vehicle.name}</p>
                     <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                      {TILES.map((t) => (
+                      {TILES.filter((t) => (t.id === "red" ? vehicle.modules : t.id === "pruebas" ? vehicle.tests.length : true)).map((t) => (
                         <button key={t.id} type="button" onClick={() => go(t.id)} className="group flex flex-col items-center gap-2 rounded-lg p-2 text-sm font-semibold">
                           <span className={`flex size-20 items-center justify-center rounded-2xl bg-linear-to-br ${t.color} group-hover:brightness-110`}>
                             <svg viewBox="0 0 48 48" aria-hidden className="size-12" fill="none" stroke="white" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
@@ -149,8 +159,20 @@ export function Scanner({
                   </>
                 ) : !link ? (
                   <p role="alert" className="rounded-md bg-rose-950 p-4 text-sm leading-relaxed">
-                    La central no contesta. El escáner recibe energía, así que revisá la línea de comunicación y la alimentación de la central.
+                    {silent}
                   </p>
+                ) : screen === "red" ? (
+                  <ul className="space-y-1">
+                    {vehicle.modules?.map((m) => (
+                      <li key={m.name} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-md bg-slate-900 px-3 py-2 text-sm">
+                        <span className="font-semibold">{m.name}</span>
+                        <span className="flex items-center gap-4">
+                          <span className="text-slate-300">por {m.via}</span>
+                          <span className={`w-28 font-semibold ${m.answers ? "text-emerald-300" : "text-rose-300"}`}>{m.answers ? "Contesta" : "No contesta"}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 ) : screen === "codigos" ? (
                   <>
                     <CodeList title="Presentes ahora" list={vehicle.codes.present} empty="Ninguno." />
@@ -173,7 +195,7 @@ export function Scanner({
                           <button type="button" aria-pressed={chosen === c.id} aria-label={`${c.label}: ${format(c.value, c.digits)} ${c.unit}`} onClick={() => setChosen(chosen === c.id ? null : c.id)} className={`flex min-h-10 w-full items-center justify-between gap-3 rounded-md px-3 text-left text-sm ${chosen === c.id ? "bg-sky-800" : "bg-slate-900 hover:bg-slate-700"}`}>
                             <span>{c.label}</span>
                             <span className="whitespace-nowrap font-semibold tabular-nums">
-                              {format(c.value, c.digits)} {c.unit}
+                              {format(c.value, c.digits)} {c.value !== null && c.unit}
                             </span>
                           </button>
                         </li>

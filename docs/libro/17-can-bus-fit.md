@@ -47,7 +47,8 @@ En el conector de diagnóstico: 7 línea K, 16 batería, 4 masa de chasis, 5 mas
 - Resistencias finales de unos 120 Ω (108 a 132): una en el ECM y otra en el **ABS o VSA**.
 - Tablero, EPS, SRS y los demás: 2,6 kΩ cada uno (2,34 a 2,86).
 - Con todo conectado quedan entre 55 y 60 Ω (calculado).
-- Tensiones de la señal: el manual no las trae. De CAN en general: reposo 2,5 V; al transmitir, CAN-H sube a 3,5 y CAN-L baja a 1,5.
+- Tensiones de la señal, en la EPS (capítulo 8, página 28 del PDF): CAN-H de 2,5 a 3,5 V y CAN-L de 1,5 a 2,5 V. En el medio, el reposo.
+- Red de carrocería: el manual no da tensiones. Con todo desconectado y la llave puesta no tiene que haber tensión.
 
 ## Códigos de comunicación
 
@@ -62,6 +63,12 @@ En el conector de diagnóstico: 7 línea K, 16 batería, 4 masa de chasis, 5 mas
 | MICU | | B1155, B1156, B1157, B1159, B1188 |
 
 Sin tablero, la MICU guarda B1011 y el inmovilizador, B1906. Sin MICU, el inmovilizador guarda B1905. Red anulada: U0029 en el ECM, B1150 en el tablero, B1000 en la MICU, B1900 en el inmovilizador.
+
+Lo que guardan los demás: ABS 86-01 (red anulada) y 86-24 (sin la central), EPS 23-04 (red anulada) y 23-03 (sin vueltas del motor), airbag 86-31 (sin el tablero; sale del índice de la versión web).
+
+**Cómo llega el escáner a cada módulo** (capítulo 12, página 96 del PDF): ABS, EPS, airbag y MICU por la línea K; el tablero y el inmovilizador a través de la MICU y la red de carrocería; la central del motor, por la red del motor. Por eso un módulo puede contestar aunque los demás no lo escuchen.
+
+La traba automática usa la velocidad que manda la central: pasa por el tablero y llega a la MICU. El fusible Nº 11 alimenta al ABS y a la EPS; el Nº 22, al tablero.
 
 Autodiagnóstico del tablero: Err 1 es la F-CAN, Err 2 la B-CAN y Err 12 las dos.
 

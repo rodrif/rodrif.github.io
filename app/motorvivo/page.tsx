@@ -17,7 +17,7 @@ export default function MotorVivoHome() {
       >
         <span className="text-sm font-semibold tracking-wide text-slate-300 uppercase">Práctica nueva</span>
         <span className="mt-1 block text-2xl font-bold tracking-tight">Simulador de diagnóstico</span>
-        <span className="mt-2 block max-w-2xl text-base leading-relaxed text-slate-200">Medí, desconectá y repará una moto en 3D, con casos guiados o fallas al azar.</span>
+        <span className="mt-2 block max-w-2xl text-base leading-relaxed text-slate-200">Dos motos en 3D y la red CAN de un auto: medí, desconectá y repará, con casos guiados o fallas al azar.</span>
       </Link>
 
       <section aria-labelledby="secciones" className="space-y-4">

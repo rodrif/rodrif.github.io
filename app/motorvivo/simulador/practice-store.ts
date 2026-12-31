@@ -49,3 +49,39 @@ export function practiceStore(key: string) {
     },
   };
 }
+
+/* Mejor resultado de cada caso, en créditos. */
+export const parseBest = (raw: string): Record<string, number> => {
+  try {
+    const data: unknown = JSON.parse(raw);
+    return typeof data === "object" && data !== null ? Object.fromEntries(Object.entries(data).filter(([, v]) => typeof v === "number" && Number.isFinite(v))) : {};
+  } catch {
+    return {};
+  }
+};
+export function bestStore(key: string) {
+  const event = `${key}-change`;
+  return {
+    read() {
+      try {
+        return window.localStorage.getItem(key) ?? "{}";
+      } catch {
+        return "{}";
+      }
+    },
+    subscribe(onChange: () => void) {
+      window.addEventListener("storage", onChange);
+      window.addEventListener(event, onChange);
+      return () => {
+        window.removeEventListener("storage", onChange);
+        window.removeEventListener(event, onChange);
+      };
+    },
+    write(next: Record<string, number>) {
+      try {
+        window.localStorage.setItem(key, JSON.stringify(next));
+      } catch {}
+      window.dispatchEvent(new Event(event));
+    },
+  };
+}
