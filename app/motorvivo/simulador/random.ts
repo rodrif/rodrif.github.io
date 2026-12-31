@@ -1,15 +1,16 @@
-import { applyFuses, newBike, observe, type BikeState } from "./bike.ts";
+import { applyFuses, newBike, TEST_RPM, observe, type BikeState } from "./bike.ts";
 import { wires, type FaultId, type System } from "./circuit.ts";
 
-/* No se nota en ninguna prueba: el relé de giros consume tan poco que funciona igual. */
-const SILENT: FaultId[] = ["sulfato:verde-destellador"];
+/* No se notan en ninguna prueba: el relé de giros casi no consume y el alternador tiene otra masa, la del motor. */
+const SILENT: FaultId[] = ["sulfato:verde-destellador", "corte:verde-alternador", "sulfato:verde-alternador"];
 
-const LAMPS = ["testigo", "testigoGiro", "stop", "giroDI", "giroDD", "giroTI", "giroTD"];
+const LAMPS = ["testigo", "testigoGiro", "giroDI", "giroDD", "giroTI", "giroTD", "luzTablero", "testigoAlta"];
 const SWITCHES = ["llave", "boton", "embrague", "neutro", "frenoDel", "frenoTras", "botonBocina"];
 const FUSES = ["fusible15", "fusible10", "fusible5"];
 
 /* Las de los casos que no tienen equivalente entre las generadas. */
-const SPECIAL: FaultId[] = ["bateria", "contacto", "escobillas", "corto", "destellador", "bocina"];
+const SPECIAL: FaultId[] = ["bateria", "contacto", "escobillas", "corto", "destellador", "bocina", "filamento",
+  "regulador-carga", "regulador-alto", "regulador-luz", "estator-carga", "estator-luz", "faro-alta", "faro-baja", "posicion", "cambio-luces"];
 
 export function allFaults(): FaultId[] {
   const loose = wires.filter((w) => !w.internal);
@@ -74,6 +75,27 @@ function symptoms(fault: FaultId): { system: System; text: string }[] {
   }
   if (horn.horn === "callada") light("la bocina no suena");
   else if (horn.horn === "suena apenas") light("la bocina suena bajito");
+
+  /* En marcha: solo lo puede contar si la moto arranca. */
+  if (crank.motor === "gira") {
+    const road = (text: string) => out.push({ system: "carga", text });
+    const high = see({ running: true, rpm: TEST_RPM, headlight: "alta" });
+    const low = see({ running: true, rpm: TEST_RPM, headlight: "baja" });
+    if (high.charge === "no carga") road("la batería se me descarga cada dos días");
+    if (high.charge === "sobrecarga") road("la batería se calienta y larga olor");
+    if (high.glare || low.glare) road("cuando acelero las luces alumbran muchísimo y se queman seguido");
+    const beam = (g: string) => (g === "encendida" ? "bien" : g === "débil" ? "floja" : "nada");
+    const [h, l2] = [beam(high.high), beam(low.lowBeam)];
+    if (h === "nada" && l2 === "nada" && high.tail === "apagada" && high.dash === "apagada") road("en marcha no prende ninguna luz: ni faro, ni posición, ni tablero");
+    else {
+      if (h !== "bien" && l2 !== "bien") road(h === "nada" && l2 === "nada" ? "el faro no prende, ni alta ni baja" : "el faro alumbra muy poco");
+      else if (h !== "bien") road("no me prende la luz alta, pero la baja sí");
+      else if (l2 !== "bien") road("no me prende la luz baja, pero la alta sí");
+      if (high.tail !== "encendida") road("de noche no me prende la luz de atrás, salvo cuando freno");
+      if (high.dash !== "encendida") road("de noche no se ilumina el tablero");
+      if (high.highLamp !== "encendida" && h === "bien") road("la lucecita azul de luz alta no prende");
+    }
+  }
   return out;
 }
 

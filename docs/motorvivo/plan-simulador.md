@@ -2,7 +2,7 @@
 
 Simulador de diagnóstico: llega una moto con una orden de trabajo, el alumno investiga con instrumentos, saca, desconecta y cambia piezas, repara y entrega. Referencia: [Electude Simulator](https://simulator.electude.com/sim/help/EN.html). Se toma la forma de trabajo; el diseño, los dibujos y los casos son propios.
 
-Estado: aprobado. Etapa 1 terminada. Etapa 2 terminada. Etapa 3 en revisión.
+Estado: aprobado. Etapa 1 terminada. Etapa 2 terminada. Etapa 3 terminada. Entrega 4.1 en revisión. Orden acordado: 4, 6, 7 y al final 5.
 
 ## Decisiones
 
@@ -39,9 +39,9 @@ Cada etapa termina en algo que se puede usar. Las etapas grandes se dividen en s
 | 2. Primera moto | 2.1: moto 3D para ubicar cada pieza, primer plano para medir y factura. 2.2: freno, giros y bocina, con 3 casos o más | Alguien resuelve un caso sin ayuda |
 | 3. Banco de fallas | 3.1: práctica libre con fallas al azar y lámpara de prueba. 3.2: pistas, informe del recorrido y enlace a las lecciones | Los casos no se resuelven de memoria |
 | 4. Carga y encendido | Motor en marcha, faro y luz de posición, osciloscopio, captador, CDI y bobina | Las señales se distinguen y sirven para diagnosticar |
-| 5. Inyección | Central, sensores, escáner y caja de pines | Se diagnostica un sensor sin cambiar piezas al azar |
 | 6. Mecánica | Desarme, compresión, fugas y holgura de válvulas | |
 | 7. Aula | Cuentas, grupos y resultados por alumno. Requiere un servidor | |
+| 5. Inyección | Otra moto, con su propio manual de servicio. Central, sensores, escáner y caja de pines | Se diagnostica un sensor sin cambiar piezas al azar |
 
 ## Gráficos
 
@@ -64,13 +64,24 @@ Modelo 3D candidato: [Mid Poly Motorcycle](https://sketchfab.com/3d-models/mid-p
 | Freno 21/5 W, giros 16 W, testigos 3 W | | 18-1 |
 | Circuito de freno, giros y bocina, con colores | Diagrama tipo ES | 19-2 |
 | Prueba del relé de giros y de la bocina | | 18-15, 18-16 |
+| Carga a 5.000 rpm con luz alta: más que la batería en reposo y menos de 15,5 V | | 15-6 |
+| Luces a 5.000 rpm: 12–13 V, medidos en el conector del faro | | 15-7 |
+| Bobina de carga 0,3–1,1 Ω; de luces 0,1–1,0 Ω | | 15-7 |
+| Faro 35/35 W, posición 5 W, tablero 2 × 2 W | | 18-1 |
+| Circuito de carga y faro, con colores | Diagrama tipo ES | 19-2 |
 | Orden de diagnóstico y pruebas del relé y del diodo | | 17-2, 17-12, 17-13 |
 
 Son de práctica, porque no figuran en lo leído: resistencias de la bobina del relé, del motor de arranque y de los contactos, corriente de arranque y consumo de la bocina. También el parpadeo rápido con una lámpara menos y la unión de las masas de atrás en un solo cable.
 
+## Motor en marcha
+
+El circuito se resuelve dos veces con los mismos cables: una en continua (batería y rectificador) y otra en alterna (alternador), en valor eficaz. El tester tiene V para continua y V~ para alterna. El manual no dice con qué función medir las luces; se usa alterna porque salen directo del alternador.
+
+Son de práctica: la curva del alternador según las vueltas, su resistencia interna girando y que con el regulador sin masa las luces se pasen de tensión.
+
 ## Práctica libre
 
-`random.ts` genera las fallas a partir de los cables y las piezas: corte, contacto sulfatado, lámpara quemada, interruptor que no cierra y fusible cortado. Son 94, con 20 quejas distintas. La queja sale de probar la moto fallada, así que siempre coincide con lo que se ve. La prueba automática comprueba que cada una se note y se arregle.
+`random.ts` genera las fallas a partir de los cables y las piezas: corte, contacto sulfatado, lámpara quemada, interruptor que no cierra y fusible cortado. Con carga y faro son 131, con más de 30 quejas distintas. La queja sale de probar la moto fallada, así que siempre coincide con lo que se ve. La prueba automática comprueba que cada una se note y se arregle.
 
 La lámpara de prueba (5 W) carga el circuito. Por eso delata un contacto sulfatado que el multímetro, sin consumo, muestra como sano.
 

@@ -22,7 +22,7 @@ export function formatVolts(value: number) {
 /* Texto de la pantalla. `hint` aparece en la barra cuando el valor no es una medida. */
 export function displayFor(reading: Reading | null, mode: Mode): { main: string; hint?: string } {
   if (!reading) return { main: "----" };
-  if (mode === "V") return { main: formatVolts(Math.abs(reading.value ?? 0) < 0.005 ? 0 : (reading.value ?? 0)) };
+  if (mode === "V" || mode === "V~") return { main: formatVolts(Math.abs(reading.value ?? 0) < 0.005 ? 0 : (reading.value ?? 0)) };
   if (reading.value === null) {
     return reading.reason === "tension" ? { main: "Hay tensión", hint: "Cortá la llave o desconectá antes de medir Ω." } : { main: "OL" };
   }
@@ -68,7 +68,7 @@ export function Toolbar({
           {shown.main}
         </output>
         <div className="flex gap-1">
-          {(["V", "Ω", "Lámpara"] as Tool[]).map((m) => (
+          {(["V", "V~", "Ω", "Lámpara"] as Tool[]).map((m) => (
             <Button key={m} variant="outline" aria-pressed={mode === m} onClick={() => onMode(m)} className={`h-10 min-w-12 ${mode === m ? "border-slate-900 bg-slate-900 text-white hover:bg-slate-800" : "bg-white text-slate-900"}`}>
               {m}
             </Button>

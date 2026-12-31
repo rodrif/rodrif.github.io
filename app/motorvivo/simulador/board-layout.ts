@@ -1,7 +1,7 @@
 import type { PartId, System } from "./circuit.ts";
 
 type Box = { x: number; y: number; w: number; h: number; side: "bottom" | "top"; pins: Record<string, number> };
-export type BoardLayout = { width: number; height: number; chassisY: number; groundX: number; boxes: Partial<Record<PartId, Box>>; paths: Record<string, [number, number][]> };
+export type BoardLayout = { width: number; height: number; chassisY: number; groundX: number; splice?: [number, number]; boxes: Partial<Record<PartId, Box>>; paths: Record<string, [number, number][]> };
 
 /* `side`: lado de la pieza por donde salen los pines. */
 export const PIN_GAP = 24;
@@ -12,7 +12,7 @@ const startBoxes: Partial<Record<PartId, Box>> = {
   boton: { x: 460, y: 30, w: 160, h: 98, side: "bottom", pins: { IG: 500, ST: 580 } },
   testigo: { x: 700, y: 30, w: 160, h: 98, side: "bottom", pins: { 1: 740, 2: 820 } },
   bateria: { x: 40, y: 402, w: 180, h: 120, side: "top", pins: { "+": 80, "-": 180 } },
-  rele: { x: 270, y: 402, w: 260, h: 80, side: "top", pins: { B: 300, M: 345, F: 400, "S+": 450, "S-": 500 } },
+  rele: { x: 270, y: 402, w: 260, h: 80, side: "top", pins: { B: 300, M: 345, F: 395, C: 430, "S+": 465, "S-": 500 } },
   fusible15: { x: 290, y: 540, w: 160, h: 60, side: "top", pins: { 1: 330, 2: 410 } },
   motor: { x: 560, y: 402, w: 140, h: 120, side: "top", pins: { "+": 630 } },
   diodo: { x: 730, y: 402, w: 100, h: 90, side: "top", pins: { A: 755, K: 805 } },
@@ -27,11 +27,11 @@ const startPaths: Record<string, [number, number][]> = {
   potencia: [[345, 378], [345, 335], [630, 335], [630, 378]],
   "fusible-entrada": [[330, 482], [330, 516]],
   "fusible-salida": [[410, 516], [410, 482]],
-  rojo: [[400, 378], [400, 290], [80, 290], [80, 152]],
+  rojo: [[395, 378], [395, 290], [80, 290], [80, 152]],
   "rojo-negro": [[160, 152], [160, 180], [300, 180], [300, 152]],
   "negro-boton": [[360, 152], [360, 180], [500, 180], [500, 152]],
   "negro-testigo": [[360, 152], [360, 205], [740, 205], [740, 152]],
-  "amarillo-rojo": [[580, 152], [580, 240], [450, 240], [450, 378]],
+  "amarillo-rojo": [[580, 152], [580, 240], [465, 240], [465, 378]],
   "verde-rojo-embrague": [[500, 378], [500, 270], [890, 270], [890, 378]],
   "verde-rojo-diodo": [[500, 378], [500, 302], [755, 302], [755, 378]],
   "verde-claro-diodo": [[805, 378], [805, 335], [1080, 335], [1080, 378]],
@@ -52,7 +52,7 @@ const lightBoxes: Partial<Record<PartId, Box>> = {
   destellador: { x: 30, y: 502, w: 170, h: 120, side: "top", pins: { B: 60, L: 110, E: 165 } },
   giroDI: { x: 225, y: 502, w: 120, h: 120, side: "top", pins: { 1: 260, 2: 310 } },
   giroDD: { x: 375, y: 502, w: 120, h: 120, side: "top", pins: { 1: 405, 2: 460 } },
-  stop: { x: 530, y: 502, w: 140, h: 120, side: "top", pins: { F: 565, G: 630 } },
+  stop: { x: 530, y: 502, w: 140, h: 120, side: "top", pins: { F: 565, P: 598, G: 630 } },
   giroTI: { x: 700, y: 502, w: 120, h: 120, side: "top", pins: { 1: 735, 2: 785 } },
   giroTD: { x: 850, y: 502, w: 120, h: 120, side: "top", pins: { 1: 885, 2: 935 } },
   bocina: { x: 1010, y: 502, w: 130, h: 120, side: "top", pins: { 1: 1045, 2: 1100 } },
@@ -93,7 +93,47 @@ const lightPaths: Record<string, [number, number][]> = {
   "negro-verde": toGround(1100, 1165),
 };
 
+/* Tablero de carga y faro. */
+const chargeBoxes: Partial<Record<PartId, Box>> = {
+  regulador: { x: 40, y: 30, w: 240, h: 98, side: "bottom", pins: { B: 75, W: 125, Y: 175, G: 250 } },
+  conmutadorFaro: { x: 310, y: 30, w: 170, h: 98, side: "bottom", pins: { HI: 345, HL: 395, LO: 445 } },
+  faro: { x: 520, y: 30, w: 170, h: 98, side: "bottom", pins: { G: 555, H: 605, L: 655 } },
+  testigoAlta: { x: 710, y: 30, w: 150, h: 98, side: "bottom", pins: { 1: 740, 2: 795 } },
+  luzTablero: { x: 890, y: 30, w: 220, h: 98, side: "bottom", pins: { 1: 930, 2: 1080 } },
+  bateria: { x: 40, y: 462, w: 175, h: 120, side: "top", pins: { "+": 80, "-": 180 } },
+  rele: { x: 270, y: 462, w: 260, h: 80, side: "top", pins: { B: 300, M: 345, F: 395, C: 430, "S+": 465, "S-": 500 } },
+  fusible15: { x: 290, y: 600, w: 160, h: 60, side: "top", pins: { 1: 330, 2: 410 } },
+  alternador: { x: 580, y: 462, w: 180, h: 120, side: "top", pins: { W: 620, Y: 670, G: 720 } },
+  stop: { x: 830, y: 462, w: 160, h: 120, side: "top", pins: { F: 860, P: 905, G: 950 } },
+};
+
+const DEEP = 438;
+const FLOOR = 710;
+const chargePaths: Record<string, [number, number][]> = {
+  negativo: [[180, DEEP], [180, 416], [230, 416], [230, FLOOR]],
+  positivo: [[80, DEEP], [80, 388], [300, 388], [300, DEEP]],
+  "fusible-entrada": [[330, 542], [330, 576]],
+  "fusible-salida": [[410, 576], [410, 542]],
+  "rojo-blanco": [[430, DEEP], [430, 316], [75, 316], [75, TOP]],
+  blanco: [[620, DEEP], [620, 280], [125, 280], [125, TOP]],
+  "amarillo-regulador": [[670, DEEP], [670, 244], [175, 244], [175, TOP]],
+  "amarillo-luces": [[670, DEEP], [670, 244], [395, 244], [395, TOP]],
+  "amarillo-tablero": [[670, DEEP], [670, 244], [930, 244], [930, TOP]],
+  "amarillo-posicion": [[670, DEEP], [670, 244], [905, 244], [905, DEEP]],
+  azul: across(345, 605, 180),
+  "azul-testigo": across(345, 740, 180),
+  "blanco-faro": across(445, 655, 210),
+  "verde-regulador": [[250, TOP], [250, FLOOR]],
+  "verde-faro": [[555, TOP], [555, FLOOR]],
+  "verde-alta": [[795, TOP], [795, FLOOR]],
+  "verde-tablero": [[1080, TOP], [1080, FLOOR]],
+  "verde-alternador": [[720, DEEP], [720, 412], [778, 412], [778, FLOOR]],
+  "verde-stop": [[950, DEEP], [950, 412], [1030, 412]],
+  "verde-trasero": [[1030, 412], [1030, FLOOR]],
+};
+
 export const boards: Record<System, BoardLayout> = {
   arranque: { width: 1200, height: 680, chassisY: 640, groundX: 600, boxes: startBoxes, paths: startPaths },
-  luces: { width: 1360, height: 730, chassisY: CHASSIS, groundX: 600, boxes: lightBoxes, paths: lightPaths },
+  luces: { width: 1360, height: 730, chassisY: CHASSIS, groundX: 600, splice: [685, 412], boxes: lightBoxes, paths: lightPaths },
+  carga: { width: 1150, height: 750, chassisY: FLOOR, groundX: 480, splice: [1030, 412], boxes: chargeBoxes, paths: chargePaths },
 };

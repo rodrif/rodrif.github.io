@@ -18,4 +18,12 @@ export const cases: { id: string; system: System; fault: FaultId; complaint: str
   { id: "14", system: "luces", fault: "cable-giro", complaint: "“El giro izquierdo parpadea rápido. Ya le cambié la lamparita de atrás y sigue igual.”" },
   { id: "15", system: "luces", fault: "destellador", complaint: "“Los giros no prenden, ni de un lado ni del otro. El fusible ya lo miré y está sano.”" },
   { id: "16", system: "luces", fault: "masa-trasera", complaint: "“Freno y se prenden a medias los giros. Pongo un giro y atrás prende cualquier cosa.”" },
+  { id: "17", system: "carga", fault: "faro-baja", complaint: "“De noche no me prende la luz baja. La alta sí.”" },
+  { id: "18", system: "carga", fault: "regulador-carga", complaint: "“La batería se me descarga cada dos días. Ya la cambié y sigue igual.”" },
+  { id: "19", system: "carga", fault: "corte:amarillo-posicion", complaint: "“De noche no me prende la luz de atrás, pero cuando freno sí.”" },
+  { id: "20", system: "carga", fault: "corte:rojo-blanco", complaint: "“La batería no aguanta. Me cambiaron el regulador y no cambió nada.”" },
+  { id: "21", system: "carga", fault: "estator-carga", complaint: "“Se me descarga la batería. Las luces andan perfecto.”" },
+  { id: "22", system: "carga", fault: "sulfato:verde-faro", complaint: "“El faro prende apenas o no prende. El tablero y la luz de atrás, bien.”" },
+  { id: "23", system: "carga", fault: "regulador-luz", complaint: "“Cada dos por tres se me queman las lámparas. Cuando acelero alumbran muchísimo.”" },
+  { id: "24", system: "carga", fault: "corte:verde-regulador", complaint: "“Se me queman las lámparas y encima se descarga la batería.”" },
 ];

@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import type { BikeState } from "../bike.ts";
+import type { BikeState, observe } from "../bike.ts";
 import { connectors, parts, wires, type PartId } from "../circuit.ts";
 import type { Selection } from "./board.tsx";
 
@@ -203,7 +203,7 @@ export function DeliveryPanel({
           </Button>
           {state === "refused" && (
             <p role="status" className="rounded-lg bg-rose-50 p-3 text-sm leading-relaxed text-rose-900 ring-1 ring-rose-200">
-              Todavía no: algo no funciona bien o quedó desconectado. Probá arranque, frenos, giros y bocina.
+              Todavía no: algo no funciona bien o quedó desconectado. Probá arranque, frenos, giros, bocina y luces, y medí la carga.
             </p>
           )}
         </>
@@ -321,6 +321,86 @@ export function LightsStatus({
         </li>
         <li>Bocina: {stable.horn}</li>
       </ul>
+      {notice && (
+        <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm font-semibold text-rose-900 ring-1 ring-rose-200">
+          {notice}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function CargaRow({
+  bike,
+  onKey,
+  onStart,
+  onRpm,
+  onRpmCommit,
+  onHeadlight,
+  onBrakeRear,
+}: {
+  bike: BikeState;
+  onKey: () => void;
+  onStart: () => void;
+  onRpm: (rpm: number) => void;
+  onRpmCommit: () => void;
+  onHeadlight: (headlight: BikeState["headlight"]) => void;
+  onBrakeRear: () => void;
+}) {
+  const on = "border-slate-900 bg-slate-900 text-white hover:bg-slate-800";
+  const off = "bg-white text-slate-900";
+  return (
+    <section aria-label="Carga y faro" className="grid grid-cols-2 gap-2 rounded-xl bg-white p-2 shadow-sm ring-1 ring-slate-200 md:flex md:items-center">
+      <Button variant="outline" aria-pressed={bike.key} onClick={onKey} className={`h-auto min-h-9 flex-1 whitespace-normal px-2 py-1 leading-tight ${bike.key ? on : off}`}>
+        Llave: {bike.key ? "ON" : "OFF"}
+      </Button>
+      <Button variant="outline" aria-pressed={bike.running} onClick={onStart} className={`h-auto min-h-9 flex-1 whitespace-normal px-2 py-1 leading-tight ${bike.running ? on : off}`}>
+        {bike.running ? "Apagar" : "Arrancar"}
+      </Button>
+      <label className="col-span-2 flex flex-1 items-center gap-2 rounded-md px-2 py-1 text-sm font-semibold md:col-span-1">
+        <span className="whitespace-nowrap">Acelerador: {bike.rpm.toLocaleString("es-AR")} rpm</span>
+        <input
+          type="range"
+          min={1500}
+          max={8000}
+          step={500}
+          value={bike.rpm}
+          disabled={!bike.running}
+          aria-label="Acelerador"
+          onChange={(e) => onRpm(Number(e.target.value))}
+          onPointerUp={onRpmCommit}
+          onKeyUp={onRpmCommit}
+          className="min-w-0 flex-1 accent-slate-900"
+        />
+      </label>
+      <div role="group" aria-label="Luz" className="flex flex-1 gap-1">
+        {(["baja", "alta"] as const).map((h) => (
+          <Button key={h} variant="outline" aria-pressed={bike.headlight === h} onClick={() => onHeadlight(h)} className={`h-auto min-h-9 flex-1 whitespace-normal px-1 py-1 text-xs leading-tight sm:text-sm ${bike.headlight === h ? on : off}`}>
+            Luz {h === "baja" ? "baja" : "alta"}
+          </Button>
+        ))}
+      </div>
+      <Button variant="outline" aria-pressed={bike.brakeRear} onClick={onBrakeRear} className={`h-auto min-h-9 flex-1 whitespace-normal px-2 py-1 leading-tight ${bike.brakeRear ? on : off}`}>
+        Freno trasero: {bike.brakeRear ? "pisado" : "suelto"}
+      </Button>
+    </section>
+  );
+}
+
+const GLOW_TEXT = { encendida: "encendido", débil: "débil", apagada: "apagado" } as const;
+
+export function CargaStatus({ stable, bike, notice }: { stable: ReturnType<typeof observe>; bike: BikeState; notice: string | null }) {
+  const faro = bike.headlight === "alta" ? stable.high : stable.lowBeam;
+  return (
+    <div className="space-y-2">
+      <ul className="flex flex-wrap gap-x-6 gap-y-1 rounded-lg bg-white px-4 py-3 text-sm font-semibold shadow-sm ring-1 ring-slate-200">
+        <li>{bike.running ? `Motor: en marcha a ${bike.rpm.toLocaleString("es-AR")} rpm` : "Motor: apagado"}</li>
+        <li>{`Luz ${bike.headlight}: ${faro}`}</li>
+        <li>{`Posición: ${stable.tail}`}</li>
+        <li>{`Tablero: ${GLOW_TEXT[stable.dash]}`}</li>
+        <li>{`Testigo de alta: ${GLOW_TEXT[stable.highLamp]}`}</li>
+      </ul>
+      {stable.glare && <p className="rounded-lg bg-amber-50 p-3 text-sm font-semibold text-amber-950 ring-1 ring-amber-200">Las luces alumbran de más.</p>}
       {notice && (
         <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm font-semibold text-rose-900 ring-1 ring-rose-200">
           {notice}

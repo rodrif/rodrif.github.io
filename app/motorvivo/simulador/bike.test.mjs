@@ -1,7 +1,7 @@
 /* node --test app/motorvivo/simulador/bike.test.mjs */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyFuses, delivers, testLamp, measure, newBike, observe, repairWire, replacePart } from "./bike.ts";
+import { applyFuses, delivers, engine, testLamp, measure, newBike, observe, repairWire, replacePart } from "./bike.ts";
 import { faultInfo } from "./circuit.ts";
 import { cases } from "./cases.ts";
 import { bestStep, hint, lessonFor, narrow, placesLeft, shortPath, suspectsFor } from "./diagnosis.ts";
@@ -156,7 +156,7 @@ test("fallas generadas: todas se notan, tienen queja y se arreglan", () => {
     const bike = newBike(id);
     assert.equal(delivers(bike), false, id);
     const { complaint, system } = complaintFor(id);
-    assert.ok(complaint.length > 10 && ["arranque", "luces"].includes(system), id);
+    assert.ok(complaint.length > 10 && ["arranque", "luces", "carga"].includes(system), id);
     const { fix } = faultInfo(id);
     const { state } = "part" in fix ? replacePart(bike, fix.part) : repairWire(bike, fix.wire);
     assert.ok(delivers(state), id);
@@ -174,7 +174,7 @@ test("lámpara de prueba", () => {
 });
 
 test("el sorteo respeta el sistema y no repite", () => {
-  for (const scope of ["arranque", "luces"]) assert.equal(randomCase(scope, null, () => 0).system, scope);
+  for (const scope of ["arranque", "luces", "carga"]) assert.equal(randomCase(scope, null, () => 0).system, scope);
   const first = randomCase("todo", null, () => 0.5);
   assert.notEqual(randomCase("todo", first.fault, () => 0.5).fault, first.fault);
 });
@@ -215,4 +215,48 @@ test("reparar otra cosa y seguir midiendo no pierde la falla", () => {
   const bike = applyFuses({ ...state, start: false });
   const left = narrow(suspectsFor("corto"), "corto", { tool: "V", red: "boton.IG", black: "masa", bike, repaired: [{ part: "fusible10" }], started: true });
   assert.ok(left.includes("corto"));
+});
+
+const road = { running: true, rpm: 5000, headlight: "alta" };
+const alternating = (s, red, black = "masa") => measure(s, "V~", red, black).value;
+
+test("motor en marcha: valores del manual", () => {
+  const bike = on(null, road);
+  const charging = volts(bike, "bateria.+", "bateria.-");
+  assert.ok(charging > 13.4 && charging < 15.5, `carga ${charging}`);
+  const light = alternating(bike, "faro.H", "faro.G");
+  assert.ok(light >= 12 && light <= 13, `luces ${light}`);
+  /* La continua no ve la alterna, y al revés. */
+  near(volts(bike, "faro.H", "faro.G"), 0, 0.1);
+  near(alternating(bike, "bateria.+", "bateria.-"), 0, 0.3);
+  const loose = { ...newBike(null), unplugged: ["alternador"] };
+  const charge = measure(loose, "Ω", "alternador.W", "masa").value;
+  const lamps = measure(loose, "Ω", "alternador.Y", "masa").value;
+  assert.ok(charge >= 0.3 && charge <= 1.1 && lamps >= 0.1 && lamps <= 1);
+  assert.equal(measure(bike, "Ω", "faro.H", "faro.G").reason, "tension");
+});
+
+test("el motor arranca y se para", () => {
+  const started = engine(press(null));
+  assert.equal(started.running, true);
+  assert.equal(started.start, false);
+  assert.equal(engine({ ...started, key: false }).running, false);
+  assert.equal(engine(press("escobillas")).running, false);
+  assert.equal(engine(on(null)).running, false);
+});
+
+test("fallas de carga y luces en marcha", () => {
+  const seen = (f, extra = {}) => observe(on(f, { ...road, ...extra }));
+  assert.equal(seen("regulador-carga").charge, "no carga");
+  assert.ok(alternating(on("regulador-carga", road), "regulador.W") > 15);
+  assert.equal(seen("estator-carga").charge, "no carga");
+  near(alternating(on("estator-carga", road), "regulador.W"), 0, 0.3);
+  assert.equal(seen("regulador-alto").charge, "sobrecarga");
+  assert.equal(seen("regulador-luz").glare, true);
+  assert.ok(volts(on("corte:rojo-blanco", road), "regulador.B") - volts(on("corte:rojo-blanco", road), "bateria.+") > 1.5);
+  /* Sin masa el regulador no limita ni carga. */
+  assert.equal(seen("corte:verde-regulador").glare, true);
+  assert.equal(seen("corte:verde-regulador").charge, "no carga");
+  assert.equal(seen("faro-baja").high, "encendida");
+  assert.equal(seen("faro-baja", { headlight: "baja" }).lowBeam, "apagada");
 });

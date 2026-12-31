@@ -13,6 +13,7 @@ export type IconState = {
   turn?: "izquierda" | "centro" | "derecha";
   pressed?: boolean;
   horn?: "callada" | "suena apenas" | "suena";
+  headlight?: "alta" | "baja";
 };
 
 const GLOW_OPACITY = { apagada: 0.12, débil: 0.5, encendida: 1 } as const;
@@ -202,6 +203,65 @@ export function PartIcon({ part, state }: { part: PartId; state: IconState }) {
           </text>
         </g>
       );
+    case "alternador":
+      return (
+        <g aria-hidden>
+          <circle cx={20} cy={20} r={16} fill="#e2e8f0" stroke={LINE} strokeWidth={1.8} />
+          <circle cx={20} cy={20} r={6} fill="#475569" />
+          <g transform={state.glow === "encendida" ? "rotate(45 20 20)" : undefined}>
+            <line x1={20} y1={8} x2={20} y2={32} stroke={INK} strokeWidth={2.5} strokeLinecap="round" />
+            <line x1={8} y1={20} x2={32} y2={20} stroke={INK} strokeWidth={2.5} strokeLinecap="round" />
+          </g>
+        </g>
+      );
+    case "regulador":
+      return (
+        <g aria-hidden>
+          <rect x={5} y={8} width={30} height={24} rx={3} fill="#cbd5e1" stroke={LINE} strokeWidth={1.5} />
+          {[10, 15, 20, 25, 30].map((x) => (
+            <line key={x} x1={x} y1={11} x2={x} y2={29} stroke={LINE} strokeWidth={1.2} />
+          ))}
+        </g>
+      );
+    case "conmutadorFaro":
+      return (
+        <g aria-hidden>
+          <rect x={4} y={6} width={32} height={26} rx={5} fill="#e2e8f0" stroke={LINE} strokeWidth={1.5} />
+          <line x1={13} y1={19} x2={13} y2={state.headlight === "alta" ? 11 : 27} stroke={INK} strokeWidth={4} strokeLinecap="round" />
+          <text x={25} y={22} textAnchor="middle" fontSize={8} fontWeight={700} fill={INK}>
+            {state.headlight === "alta" ? "HI" : "LO"}
+          </text>
+        </g>
+      );
+    case "faro": {
+      const g = state.glow ?? "apagada";
+      return (
+        <g aria-hidden>
+          <circle cx={20} cy={20} r={15} fill="#e2e8f0" stroke={LINE} strokeWidth={1.5} />
+          <circle cx={20} cy={20} r={11} fill="#fef3c7" opacity={GLOW_OPACITY[g]} stroke="#92400e" strokeWidth={1} />
+          <line x1={14} y1={17} x2={26} y2={17} stroke={INK} strokeWidth={1.4} />
+          <line x1={14} y1={23} x2={26} y2={23} stroke={INK} strokeWidth={1.4} />
+        </g>
+      );
+    }
+    case "luzTablero": {
+      const g = state.glow ?? "apagada";
+      return (
+        <g aria-hidden>
+          <rect x={10} y={12} width={20} height={14} rx={3} fill="#e2e8f0" stroke={LINE} strokeWidth={1.5} />
+          <rect x={14} y={16} width={12} height={6} rx={1} fill="#bfdbfe" opacity={GLOW_OPACITY[g]} />
+        </g>
+      );
+    }
+    case "testigoAlta": {
+      const g = state.glow ?? "apagada";
+      return (
+        <g aria-hidden>
+          <circle cx={20} cy={20} r={11} fill="#e2e8f0" stroke={LINE} strokeWidth={1.5} />
+          <circle cx={20} cy={20} r={7} fill="#3b82f6" opacity={GLOW_OPACITY[g]} stroke="#1e3a8a" strokeWidth={1} />
+        </g>
+      );
+    }
     default:
       return null;
   }

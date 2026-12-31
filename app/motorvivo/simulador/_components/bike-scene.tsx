@@ -10,7 +10,13 @@ import { boards } from "../board-layout.ts";
 import type { BikeState } from "../bike.ts";
 import { spots } from "../bike-view.ts";
 
-export type SceneStatus = { relay: boolean; lamp: boolean; motor: "quieto" | "lento" | "gira"; key: boolean; start: boolean; clutch: boolean; neutral: boolean; blown: PartId[]; stop?: "apagada" | "débil" | "encendida"; turns?: Partial<Record<PartId, "apagada" | "débil" | "encendida">>; turnLamp?: "apagada" | "débil" | "encendida"; horn?: string; flash?: boolean; turn?: BikeState["turn"]; brakeFront?: boolean; brakeRear?: boolean };
+export type SceneStatus = {
+  running?: boolean;
+  headlight?: "alta" | "baja";
+  high?: "apagada" | "débil" | "encendida";
+  lowBeam?: "apagada" | "débil" | "encendida";
+  dash?: "apagada" | "débil" | "encendida";
+  highLamp?: "apagada" | "débil" | "encendida"; relay: boolean; lamp: boolean; motor: "quieto" | "lento" | "gira"; key: boolean; start: boolean; clutch: boolean; neutral: boolean; blown: PartId[]; tail?: "apagada" | "débil" | "encendida"; stop?: "apagada" | "débil" | "encendida"; turns?: Partial<Record<PartId, "apagada" | "débil" | "encendida">>; turnLamp?: "apagada" | "débil" | "encendida"; horn?: string; flash?: boolean; turn?: BikeState["turn"]; brakeFront?: boolean; brakeRear?: boolean };
 
 type Props = {
   system: System;
@@ -137,6 +143,35 @@ function buildPart(part: PartId): THREE.Group {
     case "testigo":
       add(new THREE.Mesh(new THREE.SphereGeometry(0.008, 16, 12), new THREE.MeshStandardMaterial({ color: "#facc15", emissive: "#000000" })));
       break;
+    case "alternador": {
+      add(cyl(0.07, 0.03, "#92400e")).rotation.z = Math.PI / 2;
+      const rotor = new THREE.Group();
+      for (let i = 0; i < 3; i++) rotor.add(box(0.012, 0.13, 0.016, "#fbbf24")).children[i].rotation.x = (i * Math.PI) / 3;
+      rotor.position.set(0.018, 0, 0);
+      g.add(rotor);
+      break;
+    }
+    case "regulador":
+      add(box(0.06, 0.03, 0.03, "#64748b"));
+      for (let i = 0; i < 4; i++) add(box(0.004, 0.034, 0.034, "#94a3b8"), -0.02 + i * 0.013, 0, 0);
+      break;
+    case "conmutadorFaro":
+      add(box(0.03, 0.02, 0.02, "#334155"));
+      add(box(0.004, 0.012, 0.004, "#e2e8f0"), 0, 0.012, 0);
+      break;
+    case "faro":
+      add(cyl(0.062, 0.03, "#94a3b8"), 0, 0, -0.012).rotation.x = Math.PI / 2;
+      add(bulb("#fef9c3")).scale.set(0.058, 0.058, 0.02);
+      add(halo("#fde68a", 0.2));
+      break;
+    case "luzTablero":
+      add(box(0.03, 0.02, 0.01, "#1e293b"));
+      add(lens("#bfdbfe", 0.02, 0.012, 0.004), 0, 0, 0.006);
+      break;
+    case "testigoAlta":
+      add(cyl(0.006, 0.008, "#374151"));
+      add(lens("#3b82f6", 0.009, 0.009, 0.009), 0, 0.006, 0);
+      break;
     case "stop":
       add(box(0.085, 0.05, 0.02, "#374151"), 0, 0, 0.014);
       add(lens("#dc2626", 0.08, 0.045, 0.03));
@@ -228,6 +263,7 @@ function Scene(props: Props & { onReady: (r: { bodyMeshes: THREE.Mesh[] }) => vo
     return groups;
   }, []);
   const { onReady } = props;
+  const st = props.status;
   const systemParts = useMemo(() => (Object.keys(spots) as PartId[]).filter((part) => boards[props.system].boxes[part]), [props.system]);
   const onLoaded = useCallback(
     (group: THREE.Group) => {
@@ -320,7 +356,8 @@ function Scene(props: Props & { onReady: (r: { bodyMeshes: THREE.Mesh[] }) => vo
 
   useEffect(() => {
     const levelOf = (part: PartId) => {
-      const g = part === "stop" ? props.status.stop : part === "testigoGiro" ? props.status.turnLamp : props.status.turns?.[part];
+      const g =
+        part === "stop" ? (st.stop !== "apagada" ? st.stop : st.tail === "apagada" ? "apagada" : "débil") : part === "testigoGiro" ? st.turnLamp : part === "faro" ? (st.headlight === "alta" ? st.high : st.lowBeam) : part === "luzTablero" ? st.dash : part === "testigoAlta" ? st.highLamp : st.turns?.[part as keyof NonNullable<typeof st.turns>];
       return g === "encendida" ? 1.4 : g === "débil" ? 0.5 : 0;
     };
     for (const part of Object.keys(built) as PartId[]) {
@@ -336,7 +373,7 @@ function Scene(props: Props & { onReady: (r: { bodyMeshes: THREE.Mesh[] }) => vo
       });
     }
     inv();
-  }, [built, props.status.stop, props.status.turns, props.status.turnLamp, inv]);
+  }, [built, st, inv]);
 
   useEffect(() => {
     const spin = props.status.motor === "gira" ? SPIN.gira : props.status.motor === "lento" ? SPIN.lento : 0;
@@ -353,6 +390,21 @@ function Scene(props: Props & { onReady: (r: { bodyMeshes: THREE.Mesh[] }) => vo
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [props.status.motor, built, inv]);
+
+  useEffect(() => {
+    if (!props.status.running) return;
+    let frame = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const rotor = built.alternador?.children[1];
+      if (rotor) rotor.rotation.x += ((now - last) / 1000) * 6;
+      last = now;
+      inv();
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [props.status.running, built, inv]);
 
   return (
     <>

@@ -29,10 +29,14 @@ export type BoardProps = {
   system?: System;
 };
 
+const METER_LABEL_Y = (l: { height: number }) => l.height - 12;
 const INK = "#0f172a";
 
-function iconGlow(part: PartId, status: Observed) {
-  if (part === "stop") return status.stop;
+function iconGlow(part: PartId, status: Observed, headlight: "alta" | "baja") {
+  if (part === "stop") return status.stop !== "apagada" ? status.stop : status.tail === "apagada" ? "apagada" : "débil";
+  if (part === "faro") return headlight === "alta" ? status.high : status.lowBeam;
+  if (part === "luzTablero") return status.dash;
+  if (part === "testigoAlta") return status.highLamp;
   if (part === "testigoGiro") return status.turnLamp;
   if (part === "giroDI" || part === "giroDD" || part === "giroTI" || part === "giroTD") return status.turns[part];
   return undefined;
@@ -127,7 +131,7 @@ export function Board(p: BoardProps) {
           <g key={part} role="button" tabIndex={0} aria-label={parts[part].name} onClick={() => p.onSelectPart(part)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && p.onSelectPart(part)} style={{ cursor: "pointer" }}>
             <rect x={box.x} y={box.y} width={box.w} height={box.h} rx={8} fill={lamp ? "#fefce8" : "#ffffff"} stroke={selected ? "#2563eb" : LINE} strokeWidth={selected ? 4 : 2} />
             <g transform={`translate(${art.icon.x}, ${art.icon.y}) scale(${art.icon.scale})`}>
-              <PartIcon part={part} state={{ relay: p.status.relay, lamp: p.status.lamp, motor: p.status.motor, key: p.bike.key, start: p.bike.start, clutch: p.bike.clutch, blown: p.bike.blown.includes(part), glow: iconGlow(part, p.status), flash: p.bike.flash, turn: p.bike.turn, pressed: pressedOf(part, p.bike), horn: p.status.horn }} />
+              <PartIcon part={part} state={{ relay: p.status.relay, lamp: p.status.lamp, motor: p.status.motor, key: p.bike.key, start: p.bike.start, clutch: p.bike.clutch, blown: p.bike.blown.includes(part), glow: iconGlow(part, p.status, p.bike.headlight), headlight: p.bike.headlight, flash: p.bike.flash, turn: p.bike.turn, pressed: pressedOf(part, p.bike), horn: p.status.horn }} />
             </g>
             {art.labels.map((label, i) => (
               <text key={i} x={label.x} y={label.y} textAnchor={label.anchor} fontSize={14} fontWeight={700} fill={INK}>
@@ -172,7 +176,7 @@ export function Board(p: BoardProps) {
         );
       })}
 
-      {p.system === "luces" && <circle cx={685} cy={412} r={6} fill={INK} />}
+      {L.splice && <circle cx={L.splice[0]} cy={L.splice[1]} r={6} fill={INK} />}
 
       {connectors.map((c) => {
         const box = L.boxes[c.part];
@@ -187,9 +191,8 @@ export function Board(p: BoardProps) {
           return (
             <g key={`stub-${node}`}>
               <line x1={loom.x} y1={loom.y} x2={end.x} y2={end.y} stroke={LINE} strokeWidth={3} strokeLinecap="round" />
-              <text x={end.x} y={up ? end.y - 6 : end.y + 16} textAnchor="middle" fontSize={12} fill={INK}>
-                a otro circuito
-              </text>
+              <circle cx={end.x} cy={end.y} r={3.5} fill={LINE} />
+              <title>Sigue en otro circuito</title>
             </g>
           );
         });
@@ -271,6 +274,11 @@ export function Board(p: BoardProps) {
       <text x={METER_PORT.red.x - 40} y={METER_PORT.red.y + 5} textAnchor="end" fontSize={14} fontWeight={700} fill={INK}>
         Multímetro
       </text>
+      {!p.focus && (
+        <text x={L.width / 2 - 60} y={METER_LABEL_Y(L)} textAnchor="middle" fontSize={13} fill={INK}>
+          Los cables cortos siguen en otro circuito
+        </text>
+      )}
     </svg>
   );
 }

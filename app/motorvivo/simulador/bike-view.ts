@@ -27,6 +27,12 @@ export const spots: Record<PartId, { at: [number, number, number]; from: [number
   testigoGiro: { at: [-0.05, 1.13, 0.47], from: [0.15, 1.73, -0.13], place: "En el tablero" },
   botonBocina: { at: [0.2, 1.13, 0.285], from: [0.5, 1.6, -0.2], place: "En el puño izquierdo" },
   bocina: { at: [0, 0.8, 0.45], from: [0.7, 0.95, 1.1], place: "Adelante, detrás del frente" },
+  alternador: { at: [0.115, 0.41, 0.08], from: [1.0, 0.65, 0.35], place: "Detrás de la tapa izquierda del motor" },
+  regulador: { at: [0, 0.86, -0.78], from: [0.8, 1.2, -1.2], place: "Bajo el colín, en el agarradero trasero" },
+  conmutadorFaro: { at: [0.2, 1.175, 0.3], from: [0.5, 1.67, -0.2], place: "En el puño izquierdo" },
+  faro: { at: [0, 0.9, 0.655], from: [0.6, 1.05, 1.5], place: "En la óptica delantera" },
+  luzTablero: { at: [0.03, 1.12, 0.46], from: [0.23, 1.72, -0.14], place: "En el tablero" },
+  testigoAlta: { at: [-0.04, 1.13, 0.47], from: [0.16, 1.73, -0.13], place: "En el tablero" },
 };
 
 export const modelCredit = {

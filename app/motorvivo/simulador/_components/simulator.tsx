@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { Button } from "@/components/ui/button";
 import { saveLessonProgress, useProgress } from "../../_components/progress";
 import { useReducedMotion } from "../../_components/use-reduced-motion";
-import { applyFuses, delivers, measure, newBike, observe, pointName, repairWire, replacePart, testLamp, type BikeState, type Glow, type Mode } from "../bike.ts";
+import { applyFuses, delivers, engine, measure, newBike, observe, pointName, repairWire, replacePart, testLamp, type BikeState, type Glow, type Mode } from "../bike.ts";
 import { cases } from "../cases.ts";
 import { connectors, faultInfo, GROUND, parts, wires, type FaultId, type Fix, type PartId, type System } from "../circuit.ts";
 import Link from "next/link";
@@ -17,7 +17,7 @@ import { modelCredit, spots } from "../bike-view.ts";
 import { Board, type Color, type Selection } from "./board.tsx";
 import { nearestPoint, pointPositions, type Pt } from "./geometry.ts";
 import { Toolbar, displayFor, type Tool } from "./meter.tsx";
-import { ControlRow, DeliveryPanel, InvoicePanel, LightsRow, LightsStatus, LogPanel, SelectionPanel, StatusStrip } from "./panels.tsx";
+import { CargaRow, CargaStatus, ControlRow, DeliveryPanel, InvoicePanel, LightsRow, LightsStatus, LogPanel, SelectionPanel, StatusStrip } from "./panels.tsx";
 
 const BikeScene = dynamic(() => import("./bike-scene.tsx"), { ssr: false, loading: () => <p className="flex h-full items-center justify-center text-sm text-slate-600">Cargando la moto…</p> });
 
@@ -59,6 +59,8 @@ function buildReport(fault: FaultId, system: System, timeline: Timeline[]): Repo
 function conditions(b: BikeState) {
   if (!b.key) return b.unplugged.length ? "sin llave, con algo desconectado" : "sin llave";
   const on = [
+    b.running && `motor a ${b.rpm.toLocaleString("es-AR")} rpm`,
+    b.running && `luz ${b.headlight}`,
     b.start && "arranque pulsado",
     b.clutch && "embrague apretado",
     !b.neutral && "un cambio puesto",
@@ -204,7 +206,7 @@ export function Simulator() {
   const [probes, setProbes] = useState<Probes>(EMPTY_PROBES);
   const [armed, setArmed] = useState<Color | null>(null);
   const [tool, setTool] = useState<Tool>("V");
-  const mode: Mode = tool === "Ω" ? "Ω" : "V";
+  const mode: Mode = tool === "Ω" ? "Ω" : tool === "V~" ? "V~" : "V";
   const [selection, setSelection] = useState<Selection>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [hoverPart, setHoverPart] = useState<PartId | null>(null);
@@ -227,7 +229,7 @@ export function Simulator() {
   const pos = useMemo(() => pointPositions(bike.unplugged, layout), [bike.unplugged, layout]);
   const stable = useMemo(() => observe({ ...bike, flash: true }), [bike]);
   const [soundOn, setSoundOn] = useState(false);
-  const audioRef = useRef<{ ctx: AudioContext; gain: GainNode } | null>(null);
+  const audioRef = useRef<{ ctx: AudioContext; gain: GainNode; engine: OscillatorNode; engineGain: GainNode } | null>(null);
   const toggleSound = () => {
     const current = audioRef.current;
     if (soundOn) {
@@ -241,7 +243,13 @@ export function Simulator() {
       gain.gain.value = 0;
       osc.connect(gain).connect(ctx.destination);
       osc.start();
-      audioRef.current = { ctx, gain };
+      const engineOsc = ctx.createOscillator();
+      const engineGain = ctx.createGain();
+      engineOsc.type = "sawtooth";
+      engineGain.gain.value = 0;
+      engineOsc.connect(engineGain).connect(ctx.destination);
+      engineOsc.start();
+      audioRef.current = { ctx, gain, engine: engineOsc, engineGain };
     }
     setSoundOn((v) => !v);
   };
@@ -251,6 +259,13 @@ export function Simulator() {
     const level = !bike.horn ? 0 : stable.horn === "suena" ? 0.08 : stable.horn === "suena apenas" ? 0.012 : 0;
     audio.gain.gain.value = soundOn ? level : 0;
   }, [soundOn, bike.horn, stable.horn]);
+  /* Un cilindro de 4 tiempos explota cada dos vueltas. */
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.engine.frequency.value = bike.rpm / 120;
+    audio.engineGain.gain.value = soundOn && bike.running ? 0.05 : 0;
+  }, [soundOn, bike.running, bike.rpm]);
   useEffect(() => {
     return () => {
       audioRef.current?.ctx.close();
@@ -291,7 +306,7 @@ export function Simulator() {
   const lampState: Glow | null = useMemo(() => (tool === "Lámpara" && probes.red && probes.black ? testLamp(bike, probes.red, probes.black) : null), [bike, tool, probes]);
   const shown = displayFor(reading, mode);
   const bill = useMemo(() => invoice(items), [items]);
-  const sceneStatus = useMemo(() => ({ ...status, key: bike.key, start: bike.start, clutch: bike.clutch, neutral: bike.neutral, blown: bike.blown, flash: bike.flash, turn: bike.turn, brakeFront: bike.brakeFront, brakeRear: bike.brakeRear }), [status, bike]);
+  const sceneStatus = useMemo(() => ({ ...status, running: bike.running, headlight: bike.headlight, key: bike.key, start: bike.start, clutch: bike.clutch, neutral: bike.neutral, blown: bike.blown, flash: bike.flash, turn: bike.turn, brakeFront: bike.brakeFront, brakeRear: bike.brakeRear }), [status, bike]);
   const selectedPart = selection?.kind === "part" ? selection.id : null;
 
   useEffect(() => {
@@ -414,9 +429,8 @@ export function Simulator() {
       if (fusesLookedRef.current) suspects = lookAtFuses(suspects, current.fault);
       let text = hint(nextLevel, suspects, current.fault, current.system);
       if (!bestStep(suspects, current.fault, current.system) && placesLeft(suspects) > 1) {
-        const other: System = current.system === "arranque" ? "luces" : "arranque";
-        const alt = hint(nextLevel, suspects, current.fault, other);
-        if (bestStep(suspects, current.fault, other)) text = alt;
+        const other = (["arranque", "luces", "carga"] as System[]).find((sys) => sys !== current.system && bestStep(suspects, current.fault, sys));
+        if (other) text = hint(nextLevel, suspects, current.fault, other);
       }
       if (bestStep(suspects, current.fault, current.system)?.kind === "fusibles") fuseHintRef.current = true;
       /* Mirar fusibles no es una lectura: al terminar esa pista se puede pedir otra. */
@@ -442,7 +456,8 @@ export function Simulator() {
   /* Los controles momentáneos del sistema que se deja se sueltan; la llave se conserva. */
   const switchSystem = (next: System) => {
     if (next === system) return;
-    const released: Partial<BikeState> = system === "arranque" ? { start: false } : { horn: false, brakeFront: false, brakeRear: false };
+    const released: Partial<BikeState> =
+      system === "arranque" ? { start: false } : system === "carga" ? { running: false, rpm: 1500, start: false } : { horn: false, brakeFront: false, brakeRear: false };
     setSystem(next);
     if (selection?.kind === "part" && !boards[next].boxes[selection.id]) setSelection(null);
     if (selection?.kind === "wire" && !boards[next].paths[selection.id]) setSelection(null);
@@ -460,20 +475,20 @@ export function Simulator() {
   const recordReading = (state: BikeState, t: Tool, red: string | null, black: string | null) => {
     if (!red || !black || !state.fault) return;
     const dt: DiagTool = t === "Lámpara" ? "L" : t;
-    const key = JSON.stringify([dt, red, black, state.key, state.start, state.clutch, state.neutral, state.brakeFront, state.brakeRear, state.turn, state.horn, state.unplugged, state.blown]);
+    const key = JSON.stringify([dt, red, black, state.key, state.start, state.clutch, state.neutral, state.brakeFront, state.brakeRear, state.turn, state.horn, state.unplugged, state.blown, state.running, state.rpm, state.headlight]);
     if (readingKeysRef.current.has(key)) return;
     readingKeysRef.current.add(key);
     const flashed = { ...state, flash: true };
     const reading: Reading = { tool: dt, red, black, bike: flashed, repaired: [...repairedRef.current], started: startedRef.current };
-    const value = dt === "L" ? `Lámpara ${testLamp(flashed, red, black)}` : dt === "V" ? `Tensión ${displayFor(measure(flashed, "V", red, black), "V").main}` : `Resistencia ${displayFor(measure(flashed, "Ω", red, black), "Ω").main}`;
+    const value = dt === "L" ? `Lámpara ${testLamp(flashed, red, black)}` : dt === "V~" ? `Tensión alterna ${displayFor(measure(flashed, "V~", red, black), "V~").main}` : dt === "V" ? `Tensión ${displayFor(measure(flashed, "V", red, black), "V").main}` : `Resistencia ${displayFor(measure(flashed, "Ω", red, black), "Ω").main}`;
     readingsRef.current.push(reading);
     timelineRef.current.push({ kind: "reading", text: `${pointName(red)} con ${pointName(black)}, ${conditions(state)}: ${value}`, reading });
     setHintLevel(-1);
   };
 
   const update = (next: BikeState) => {
-    const fixed = applyFuses(next);
-    setNotice(fixed.blown.length > bike.blown.length ? "Se quemó un fusible." : null);
+    const fixed = applyFuses(system === "carga" ? engine(applyFuses(next)) : next);
+    setNotice(fixed.blown.length > bike.blown.length ? "Se quemó un fusible." : !bike.running && fixed.running ? "Arrancó." : null);
     setBike(fixed);
     setDelivery("idle");
     recordReading(fixed, tool, probes.red, probes.black);
@@ -484,6 +499,30 @@ export function Simulator() {
     if (!bike.start && bike.key) startedRef.current = true;
     update({ ...bike, start: !bike.start });
   };
+  const turnOffEngine = () => update({ ...bike, key: false, start: false });
+  const setRpm = (rpm: number) => {
+    setBike(applyFuses({ ...bike, rpm }));
+    setDelivery("idle");
+  };
+  const setHeadlight = (headlight: BikeState["headlight"]) => update({ ...bike, headlight });
+  const toggleRearBrake = () => update({ ...bike, brakeRear: !bike.brakeRear });
+
+  /* En carga la moto arranca sola tras ~0,8 s de manivela; en arranque se queda girando para medir. */
+  useEffect(() => {
+    if (system !== "carga" || !bike.start || !bike.key || bike.running) return;
+    const id = window.setTimeout(() => {
+      const b = bikeRef.current;
+      if (!b.start || !b.key || b.running) return;
+      const started = engine(b);
+      if (started.running) {
+        setBike(applyFuses(started));
+        setNotice("Arrancó.");
+      } else {
+        setNotice("No arranca.");
+      }
+    }, 800);
+    return () => window.clearTimeout(id);
+  }, [system, bike.start, bike.key, bike.running]);
   const toggleClutch = () => update({ ...bike, clutch: !bike.clutch });
   const toggleNeutral = () => update({ ...bike, neutral: !bike.neutral });
 
@@ -691,9 +730,9 @@ export function Simulator() {
         {modeTab === "guided" ? (
           <>
             <div className="space-y-4">
-              {(["arranque", "luces"] as System[]).map((sys) => (
+              {(["arranque", "luces", "carga"] as System[]).map((sys) => (
                 <div key={sys} className="space-y-2">
-                  <p className="text-sm font-semibold text-slate-700">{sys === "arranque" ? "Arranque (1–8)" : "Luces y bocina (9–16)"}</p>
+                  <p className="text-sm font-semibold text-slate-700">{sys === "arranque" ? "Arranque (1–8)" : sys === "luces" ? "Luces y bocina (9–16)" : "Carga y faro (17–24)"}</p>
                   <div className="flex flex-wrap gap-2">
                     {cases
                       .filter((c) => c.system === sys)
@@ -712,9 +751,9 @@ export function Simulator() {
         ) : (
           <div className="space-y-3">
             <div role="group" aria-label="Alcance" className="flex flex-wrap gap-2">
-              {(["todo", "arranque", "luces"] as PracticeScope[]).map((sc) => (
+              {(["todo", "arranque", "luces", "carga"] as PracticeScope[]).map((sc) => (
                 <Button key={sc} variant={scope === sc ? "default" : "outline"} aria-pressed={scope === sc} onClick={() => setScope(sc)} className="h-10">
-                  {sc === "todo" ? "Todo" : sc === "arranque" ? "Arranque" : "Luces y bocina"}
+                  {sc === "todo" ? "Todo" : sc === "arranque" ? "Arranque" : sc === "luces" ? "Luces y bocina" : "Carga y faro"}
                 </Button>
               ))}
             </div>
@@ -767,16 +806,18 @@ export function Simulator() {
       <div className="z-20 bg-slate-50 pb-2 md:sticky md:top-[108px]">
         {system === "arranque" ? (
           <ControlRow bike={bike} onKey={toggleKey} onStart={toggleStart} onClutch={toggleClutch} onNeutral={toggleNeutral} />
-        ) : (
+        ) : system === "luces" ? (
           <LightsRow bike={bike} onKey={toggleKey} onBrakeFront={toggleFront} onBrakeRear={toggleRear} onTurn={setTurn} onHorn={toggleHorn} />
+        ) : (
+          <CargaRow bike={bike} onKey={toggleKey} onStart={() => (bike.running ? turnOffEngine() : toggleStart())} onRpm={setRpm} onRpmCommit={() => recordReading({ ...bike, flash: true }, tool, probes.red, probes.black)} onHeadlight={setHeadlight} onBrakeRear={toggleRearBrake} />
         )}
       </div>
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
       <div role="tablist" aria-label="Sistema" className="flex gap-2">
-        {(["arranque", "luces"] as System[]).map((sys) => (
+        {(["arranque", "luces", "carga"] as System[]).map((sys) => (
           <Button key={sys} role="tab" aria-selected={system === sys} variant={system === sys ? "default" : "outline"} onClick={() => switchSystem(sys)} className="h-10">
-            {sys === "arranque" ? "Arranque" : "Luces y bocina"}
+            {sys === "arranque" ? "Arranque" : sys === "luces" ? "Luces y bocina" : "Carga y faro"}
           </Button>
         ))}
       </div>
@@ -878,6 +919,8 @@ export function Simulator() {
 
       {system === "arranque" ? (
         <StatusStrip status={status} notice={notice} />
+      ) : system === "carga" ? (
+        <CargaStatus stable={stable} bike={bike} notice={notice} />
       ) : (
         <LightsStatus stable={{ stop: stable.stop, turns: stable.turns, horn: stable.horn, fastBlink: stable.fastBlink, turn: bike.turn }} notice={notice} />
       )}
