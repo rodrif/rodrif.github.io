@@ -1,0 +1,7 @@
+# Pruebas de MotorVivo
+
+- `pnpm test:sim`: modelo del simulador, sin navegador. Tarda más de un minuto.
+- `pnpm test:sim:pantalla`: resuelve los casos en Chrome. Necesita `pnpm dev` corriendo; las capturas quedan en `scripts/motorvivo/capturas/`, fuera de git.
+- `pnpm lint`, `pnpm exec tsc --noEmit` y `pnpm build` antes de entregar.
+- Los scripts de prueba van en `scripts/motorvivo/`, no en `/tmp`.
+- El commit y el push los hace el usuario.

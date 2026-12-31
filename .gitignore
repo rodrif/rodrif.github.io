@@ -49,3 +49,6 @@ LIBRO-Arias Paz*.pdf
 
 # modelos 3D originales (la versión optimizada está en public/)
 /models/
+
+# capturas de las pruebas de pantalla
+/scripts/motorvivo/capturas/
