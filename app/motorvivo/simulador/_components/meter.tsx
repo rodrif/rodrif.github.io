@@ -22,7 +22,7 @@ export function formatVolts(value: number) {
 /* Texto de la pantalla. `hint` aparece en la barra cuando el valor no es una medida. */
 export function displayFor(reading: Reading | null, mode: Mode): { main: string; hint?: string } {
   if (!reading) return { main: "----" };
-  if (mode === "V") return { main: formatVolts(reading.value ?? 0) };
+  if (mode === "V") return { main: formatVolts(Math.abs(reading.value ?? 0) < 0.005 ? 0 : (reading.value ?? 0)) };
   if (reading.value === null) {
     return reading.reason === "tension" ? { main: "Hay tensión", hint: "Cortá la llave o desconectá antes de medir Ω." } : { main: "OL" };
   }

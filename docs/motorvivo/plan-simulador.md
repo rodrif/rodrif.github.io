@@ -2,7 +2,7 @@
 
 Simulador de diagnóstico: llega una moto con una orden de trabajo, el alumno investiga con instrumentos, saca, desconecta y cambia piezas, repara y entrega. Referencia: [Electude Simulator](https://simulator.electude.com/sim/help/EN.html). Se toma la forma de trabajo; el diseño, los dibujos y los casos son propios.
 
-Estado: aprobado. Etapa 1 terminada. Etapa 2 terminada. Entrega 3.1 en revisión.
+Estado: aprobado. Etapa 1 terminada. Etapa 2 terminada. Etapa 3 en revisión.
 
 ## Decisiones
 
@@ -73,6 +73,10 @@ Son de práctica, porque no figuran en lo leído: resistencias de la bobina del 
 `random.ts` genera las fallas a partir de los cables y las piezas: corte, contacto sulfatado, lámpara quemada, interruptor que no cierra y fusible cortado. Son 94, con 20 quejas distintas. La queja sale de probar la moto fallada, así que siempre coincide con lo que se ve. La prueba automática comprueba que cada una se note y se arregle.
 
 La lámpara de prueba (5 W) carga el circuito. Por eso delata un contacto sulfatado que el multímetro, sin consumo, muestra como sano.
+
+## Pistas e informe
+
+`diagnosis.ts` parte de las fallas que se comportan igual en todos los mandos (los sospechosos). Con cada medición simula qué habría leído cada una y descarta las que no coinciden. La pista es la medición a masa que, en promedio, deja menos lugares posibles; el camino corto repite ese paso hasta que queda uno. No es siempre el único camino ni el óptimo, por eso se presenta como "un camino corto".
 
 ## Riesgos
 

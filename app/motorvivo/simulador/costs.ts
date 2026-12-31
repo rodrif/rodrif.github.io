@@ -33,18 +33,26 @@ export const partCosts: Record<PartId, { price: number; minutes: number }> = {
   bocina: { price: 60, minutes: 15 },
 };
 
-export type Item = { kind: "medir" | "desconectar" } | { kind: "pieza"; part: PartId } | { kind: "cable" };
+/* Costo de cada nivel de pista, en créditos. */
+export const HINT_PRICES = [5, 10, 15];
+
+export type Item = { kind: "medir" | "desconectar" } | { kind: "pista"; level: number } | { kind: "pieza"; part: PartId } | { kind: "cable" };
 
 export function invoice(items: Item[]) {
   let minutes = 0;
   let materials = 0;
+  let hints = 0;
   for (const item of items) {
+    if (item.kind === "pista") {
+      hints += HINT_PRICES[item.level];
+      continue;
+    }
     const cost =
       item.kind === "pieza" ? partCosts[item.part] : item.kind === "cable" ? WIRE : { price: 0, minutes: item.kind === "medir" ? MEASURE_MIN : UNPLUG_MIN };
     minutes += cost.minutes;
     materials += cost.price;
   }
-  return { minutes, labour: minutes * MINUTE_COST, materials, total: minutes * MINUTE_COST + materials };
+  return { minutes, labour: minutes * MINUTE_COST, materials, hints, total: minutes * MINUTE_COST + materials + hints };
 }
 
 export const costNote = "Precios y tiempos de práctica, en créditos.";

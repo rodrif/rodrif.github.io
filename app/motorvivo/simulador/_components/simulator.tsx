@@ -7,10 +7,12 @@ import { saveLessonProgress, useProgress } from "../../_components/progress";
 import { useReducedMotion } from "../../_components/use-reduced-motion";
 import { applyFuses, delivers, measure, newBike, observe, pointName, repairWire, replacePart, testLamp, type BikeState, type Glow, type Mode } from "../bike.ts";
 import { cases } from "../cases.ts";
-import { connectors, faultInfo, GROUND, parts, wires, type FaultId, type PartId, type System } from "../circuit.ts";
+import { connectors, faultInfo, GROUND, parts, wires, type FaultId, type Fix, type PartId, type System } from "../circuit.ts";
+import Link from "next/link";
+import { bestStep, discard, hint, lessonFor, lookAtFuses, narrow, placesLeft, shortPath, stepText, suspectsFor, type Reading, type Tool as DiagTool } from "../diagnosis.ts";
 import { randomCase, type PracticeScope } from "../random.ts";
 import { boards } from "../board-layout.ts";
-import { costNote, invoice, type Item } from "../costs.ts";
+import { costNote, HINT_PRICES, invoice, type Item } from "../costs.ts";
 import { modelCredit, spots } from "../bike-view.ts";
 import { Board, type Color, type Selection } from "./board.tsx";
 import { nearestPoint, pointPositions, type Pt } from "./geometry.ts";
@@ -23,6 +25,64 @@ type Case = (typeof cases)[number];
 type Drag = { color: Color; x: number; y: number; snap: string | null };
 type Probes = Record<Color, string | null>;
 type View = "moto" | "circuito";
+type Timeline = { kind: "reading"; text: string; reading: Reading } | { kind: "change"; text: string; needed: boolean; fix: Fix };
+type Report = { total: number; lines: string[]; path: string[]; cost: number; lesson: { href: string; title: string }; fault: FaultId };
+const HINT_LABELS = ["Pedir una pista", "Qué medir", "Qué significa"];
+
+/* Informe del recorrido: repasa las lecturas y cambios en orden, con el mismo razonamiento de diagnosis.ts. */
+function buildReport(fault: FaultId, system: System, timeline: Timeline[]): Report {
+  const total = placesLeft(suspectsFor(fault));
+  let s = suspectsFor(fault);
+  const lines: string[] = [];
+  for (const t of timeline) {
+    const before = placesLeft(s);
+    if (t.kind === "reading") {
+      s = narrow(s, fault, t.reading);
+      const after = placesLeft(s);
+      const cut = before - after;
+      lines.push(cut > 0 ? `${t.text}: descartó ${cut}, ${after === 1 ? "quedaba 1" : `quedaban ${after}`}` : `${t.text}: no descartó nada`);
+    } else {
+      s = discard(s, [t.fix]);
+      const cause = JSON.stringify(t.fix) === JSON.stringify(faultInfo(fault).fix);
+      lines.push(`${t.text}: ${cause ? "era la falla" : t.needed ? "hacía falta, pero no era la causa" : "no era necesario"}`);
+    }
+  }
+  const steps = shortPath(fault, system);
+  const path = steps.length === 0 ? ["La queja ya alcanzaba: solo una falla se comporta así."] : steps.map((st) => `${stepText(st)} → ${placesLeft(st.next) === 1 ? "queda 1" : `quedan ${placesLeft(st.next)}`}`);
+  const fix = faultInfo(fault).fix;
+  const repair = "part" in fix ? ({ kind: "pieza", part: fix.part } as Item) : ({ kind: "cable" } as Item);
+  const cost = invoice([...steps.filter((st) => st.kind === "medir").map((): Item => ({ kind: "medir" })), repair]).total;
+  return { total, lines, path, cost, lesson: lessonFor(fault), fault };
+}
+
+/* En qué condiciones se tomó una lectura. */
+function conditions(b: BikeState) {
+  if (!b.key) return b.unplugged.length ? "sin llave, con algo desconectado" : "sin llave";
+  const on = [
+    b.start && "arranque pulsado",
+    b.clutch && "embrague apretado",
+    !b.neutral && "un cambio puesto",
+    b.brakeFront && "freno delantero",
+    b.brakeRear && "freno trasero",
+    b.turn !== "centro" && `giro ${b.turn === "izquierda" ? "izquierdo" : "derecho"}`,
+    b.horn && "bocina pulsada",
+    b.unplugged.length > 0 && "algo desconectado",
+  ].filter(Boolean);
+  return on.length ? `con llave y ${on.join(", ")}` : "con llave";
+}
+
+const placesText = (n: number) => (n === 1 ? "un solo lugar posible" : `${n} lugares posibles`);
+
+function reportText(r: Report) {
+  return [
+    `Al recibirla había ${placesText(r.total)}.`,
+    ...r.lines,
+    "Un camino corto:",
+    ...r.path,
+    `Costo aproximado: ${r.cost} créditos`,
+    `Para repasar: ${r.lesson.title}`,
+  ].join("\n");
+}
 type ConfirmKind = null | "new" | "giveup" | "guided" | "free";
 
 const KEY_NOTE = "Conviene cortar la llave antes de desconectar.";
@@ -198,6 +258,19 @@ export function Simulator() {
     };
   }, []);
   const bikeRef = useRef(bike);
+  const readingsRef = useRef<Reading[]>([]);
+  const timelineRef = useRef<Timeline[]>([]);
+  const readingKeysRef = useRef<Set<string>>(new Set());
+  const repairedRef = useRef<Fix[]>([]);
+  const startedRef = useRef(false);
+  const fusesLookedRef = useRef(false);
+  const fuseHintRef = useRef(false);
+  const [hintLevel, setHintLevel] = useState(-1);
+  const [hintHistory, setHintHistory] = useState<{ level: number; text: string }[]>([]);
+  const [report, setReport] = useState<Report | null>(null);
+  const [fuseHintRound, setFuseHintRound] = useState(false);
+  const [hintBusy, setHintBusy] = useState(false);
+  const [copied, setCopied] = useState<"" | "ok" | "no">("");
   useEffect(() => {
     bikeRef.current = bike;
   });
@@ -240,6 +313,18 @@ export function Simulator() {
 
   const resetAll = (c: Case) => {
     setGaveUp(false);
+    readingsRef.current = [];
+    timelineRef.current = [];
+    readingKeysRef.current = new Set();
+    repairedRef.current = [];
+    startedRef.current = false;
+    fusesLookedRef.current = false;
+    fuseHintRef.current = false;
+    setHintLevel(-1);
+    setFuseHintRound(false);
+    setHintHistory([]);
+    setReport(null);
+    setCopied("");
     setBike(freshBike(c));
     setProbes(EMPTY_PROBES);
     setArmed(null);
@@ -299,7 +384,8 @@ export function Simulator() {
   const doGiveUp = () => {
     setConfirm(null);
     setGaveUp(true);
-    writePractice({ ...practice, gaveUp: practice.gaveUp + 1 });
+    if (modeTab === "free") writePractice({ ...practice, gaveUp: practice.gaveUp + 1 });
+    finishReport();
   };
   const confirmYes = () => {
     if (confirm === "new") dealBike();
@@ -307,6 +393,51 @@ export function Simulator() {
     else if (confirm === "guided" || confirm === "free") doSwitchMode(confirm);
   };
   const confirmText = confirm === "giveup" ? "¿Rendirse y ver la falla?" : "¿Dejar esta moto sin terminar?";
+
+  /* Análisis caro: solo al pedir pista o al mostrar el informe, en un manejador de evento. */
+  const finishReport = () => {
+    window.setTimeout(() => {
+      setReport(buildReport(current.fault, current.system, timelineRef.current));
+    }, 0);
+  };
+
+  const requestHint = () => {
+    if (hintBusy || (hintLevel >= 2 && !fuseHintRound)) return;
+    const nextLevel = hintLevel >= 2 ? 0 : hintLevel + 1;
+    setHintBusy(true);
+    window.setTimeout(() => {
+      const readings = readingsRef.current;
+      let suspects = suspectsFor(current.fault);
+      for (const r of readings) suspects = narrow(suspects, current.fault, r);
+      /* Tras la pista de los fusibles, la ronda siguiente los da por vistos. */
+      if (nextLevel === 0 && fuseHintRef.current) fusesLookedRef.current = true;
+      if (fusesLookedRef.current) suspects = lookAtFuses(suspects, current.fault);
+      let text = hint(nextLevel, suspects, current.fault, current.system);
+      if (!bestStep(suspects, current.fault, current.system) && placesLeft(suspects) > 1) {
+        const other: System = current.system === "arranque" ? "luces" : "arranque";
+        const alt = hint(nextLevel, suspects, current.fault, other);
+        if (bestStep(suspects, current.fault, other)) text = alt;
+      }
+      if (bestStep(suspects, current.fault, current.system)?.kind === "fusibles") fuseHintRef.current = true;
+      /* Mirar fusibles no es una lectura: al terminar esa pista se puede pedir otra. */
+      setFuseHintRound(fuseHintRef.current && !fusesLookedRef.current);
+      setHintLevel(nextLevel);
+      setHintHistory((h) => [...h, { level: nextLevel, text }]);
+      setItems((i) => [...i, { kind: "pista", level: nextLevel }]);
+      setLog((l) => [...l, "Pedí una pista"]);
+      setHintBusy(false);
+    }, 0);
+  };
+
+  const copyReport = async () => {
+    if (!report) return;
+    try {
+      await navigator.clipboard.writeText(reportText(report));
+      setCopied("ok");
+    } catch {
+      setCopied("no");
+    }
+  };
 
   /* Los controles momentáneos del sistema que se deja se sueltan; la llave se conserva. */
   const switchSystem = (next: System) => {
@@ -325,15 +456,34 @@ export function Simulator() {
   const nextCase = () => pick(cases[(cases.findIndex((c) => c.id === caseId) + 1) % cases.length].id);
 
   /* Cada acción pasa por applyFuses: un fusible sobrecargado se quema al instante. */
+  /* Guarda una lectura con las condiciones actuales; sin repetidas ni costo. */
+  const recordReading = (state: BikeState, t: Tool, red: string | null, black: string | null) => {
+    if (!red || !black || !state.fault) return;
+    const dt: DiagTool = t === "Lámpara" ? "L" : t;
+    const key = JSON.stringify([dt, red, black, state.key, state.start, state.clutch, state.neutral, state.brakeFront, state.brakeRear, state.turn, state.horn, state.unplugged, state.blown]);
+    if (readingKeysRef.current.has(key)) return;
+    readingKeysRef.current.add(key);
+    const flashed = { ...state, flash: true };
+    const reading: Reading = { tool: dt, red, black, bike: flashed, repaired: [...repairedRef.current], started: startedRef.current };
+    const value = dt === "L" ? `Lámpara ${testLamp(flashed, red, black)}` : dt === "V" ? `Tensión ${displayFor(measure(flashed, "V", red, black), "V").main}` : `Resistencia ${displayFor(measure(flashed, "Ω", red, black), "Ω").main}`;
+    readingsRef.current.push(reading);
+    timelineRef.current.push({ kind: "reading", text: `${pointName(red)} con ${pointName(black)}, ${conditions(state)}: ${value}`, reading });
+    setHintLevel(-1);
+  };
+
   const update = (next: BikeState) => {
     const fixed = applyFuses(next);
     setNotice(fixed.blown.length > bike.blown.length ? "Se quemó un fusible." : null);
     setBike(fixed);
     setDelivery("idle");
+    recordReading(fixed, tool, probes.red, probes.black);
   };
 
   const toggleKey = () => update({ ...bike, key: !bike.key, flash: true });
-  const toggleStart = () => update({ ...bike, start: !bike.start });
+  const toggleStart = () => {
+    if (!bike.start && bike.key) startedRef.current = true;
+    update({ ...bike, start: !bike.start });
+  };
   const toggleClutch = () => update({ ...bike, clutch: !bike.clutch });
   const toggleNeutral = () => update({ ...bike, neutral: !bike.neutral });
 
@@ -349,6 +499,9 @@ export function Simulator() {
   };
   const replace = (part: PartId) => {
     const r = replacePart(bike, part);
+    repairedRef.current = [...repairedRef.current, { part }];
+    timelineRef.current.push({ kind: "change", text: `Cambié ${parts[part].name}`, needed: r.needed, fix: { part } });
+    setHintLevel(-1);
     setItems((i) => [...i, { kind: "pieza", part }]);
     setChanges((c) => [...c, r.needed]);
     setLog((l) => [...l, `Cambié por una nueva: ${parts[part].name}`]);
@@ -357,6 +510,9 @@ export function Simulator() {
   };
   const repair = (id: string) => {
     const r = repairWire(bike, id);
+    repairedRef.current = [...repairedRef.current, { wire: id }];
+    timelineRef.current.push({ kind: "change", text: `Reparé ${wires.find((w) => w.id === id)?.name ?? id}`, needed: r.needed, fix: { wire: id } });
+    setHintLevel(-1);
     setItems((i) => [...i, { kind: "cable" }]);
     setChanges((c) => [...c, r.needed]);
     setLog((l) => [...l, `Reparé el cable: ${wires.find((w) => w.id === id)?.name}`]);
@@ -370,6 +526,7 @@ export function Simulator() {
     setArmed(color === "red" && !next.black ? "black" : null);
     setReadoutHint(null);
     if (next.red && next.black) {
+      recordReading({ ...bike, flash: true }, tool, next.red, next.black);
       const lampMode = tool === "Lámpara";
       const key = lampMode ? `lampara|${next.red}|${next.black}` : `${next.red}|${next.black}`;
       if (!placements.includes(key)) {
@@ -413,6 +570,9 @@ export function Simulator() {
       return;
     }
     setDelivery("done");
+    /* Después de rendirse se puede practicar la reparación, pero no suma. */
+    if (gaveUp) return;
+    finishReport();
     if (modeTab === "free") {
       writePractice({ ...practice, solved: practice.solved + 1, credits: practice.credits + bill.total, unnecessary: practice.unnecessary + changes.filter((needed) => !needed).length });
       return;
@@ -441,6 +601,71 @@ export function Simulator() {
     onDragStart: dragStart,
     onDragMove: dragMove,
     onDragEnd: dragEnd,
+  };
+
+  const renderPistas = () => {
+    const finished = delivery === "done" || gaveUp;
+    const next = HINT_LABELS[hintLevel + 1];
+    const price = HINT_PRICES[hintLevel + 1];
+    return (
+      <section aria-labelledby="pistas" className="space-y-3 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+        <h3 id="pistas" className="text-lg font-semibold">
+          Pistas
+        </h3>
+        {hintHistory.length > 1 && (
+          <details className="text-sm text-slate-700">
+            <summary className="cursor-pointer">Pistas anteriores ({hintHistory.length - 1})</summary>
+            <ul className="mt-2 space-y-1">
+              {hintHistory.slice(0, -1).map((h, i) => (
+                <li key={i}>{h.text}</li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {hintHistory.length > 0 && <p className="text-base leading-relaxed text-slate-900">{hintHistory[hintHistory.length - 1].text}</p>}
+        {(hintLevel < 2 || fuseHintRound) && (
+          <Button variant="outline" disabled={finished || hintBusy} onClick={requestHint} className="h-10">
+            {hintLevel < 0 || hintLevel >= 2 ? `Pedir una pista (${HINT_PRICES[0]} créditos)` : `${next} (${price} créditos)`}
+          </Button>
+        )}
+        <p className="text-xs leading-5 text-slate-600">Se calculan con lo que ya mediste.</p>
+      </section>
+    );
+  };
+
+  const renderReport = () => {
+    if (!report) return null;
+    return (
+      <section aria-labelledby="recorrido" className="space-y-4 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+        <h2 id="recorrido" className="text-lg font-semibold">
+          Tu recorrido
+        </h2>
+        <p className="text-base font-semibold text-slate-900">Al recibirla había {placesText(report.total)}.</p>
+        <ol className="list-decimal space-y-1 pl-5 text-sm leading-relaxed text-slate-800">
+          {report.lines.map((line, i) => (
+            <li key={i}>{line}</li>
+          ))}
+        </ol>
+        <div className="space-y-1">
+          <p className="text-sm font-semibold text-slate-900">Un camino corto</p>
+          <ol className="list-decimal space-y-1 pl-5 text-sm leading-relaxed text-slate-800">
+            {report.path.map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+          </ol>
+        </div>
+        <p className="text-sm font-semibold text-slate-900">Costo aproximado: {report.cost} créditos</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link href={report.lesson.href} className="text-sm font-semibold underline">
+            Para repasar: {report.lesson.title}
+          </Link>
+          <Button variant="outline" onClick={copyReport} className="h-9">
+            Copiar informe
+          </Button>
+          {copied === "ok" && <span className="text-sm text-slate-700">Copiado.</span>}
+        </div>
+      </section>
+    );
   };
 
   return (
@@ -497,21 +722,12 @@ export function Simulator() {
               <Button onClick={requestNew} className="h-10">
                 Nueva moto
               </Button>
-              {bench && delivery !== "done" && !gaveUp && (
-                <Button variant="outline" onClick={() => setConfirm("giveup")} className="h-10">
-                  Rendirse y ver la falla
-                </Button>
-              )}
+
             </div>
             <p className="text-sm font-semibold text-slate-700">
               Motos entregadas: {practice.solved} · Promedio: {practice.solved ? Math.round(practice.credits / practice.solved) : 0} créditos · Cambios sin necesidad: {practice.unnecessary}
             </p>
             {!bench && <p className="text-base leading-relaxed text-slate-700">Tocá “Nueva moto” para recibir una con una falla al azar.</p>}
-            {gaveUp && bench && (
-              <p role="status" className="rounded-lg bg-rose-50 p-3 text-sm leading-relaxed text-rose-900 ring-1 ring-rose-200">
-                La falla era: {faultInfo(bench.fault).explanation}
-              </p>
-            )}
           </div>
         )}
         {confirm && (
@@ -530,12 +746,23 @@ export function Simulator() {
           <p className="text-xs font-semibold tracking-wide text-amber-900 uppercase">Orden de trabajo</p>
           <p className="mt-1 text-base leading-relaxed text-amber-950">{current.complaint}</p>
         </div>
-)}      </section>
+)}
+        {bench && delivery !== "done" && !gaveUp && confirm === null && (
+          <Button variant="outline" onClick={() => setConfirm("giveup")} className="h-10">
+            Rendirse y ver la falla
+          </Button>
+        )}
+        {gaveUp && bench && (
+              <p role="status" className="rounded-lg bg-rose-50 p-3 text-sm leading-relaxed text-rose-900 ring-1 ring-rose-200">
+                La falla era: {faultInfo(bench.fault).explanation}
+              </p>
+            )}
+      </section>
 
       {bench && (
       <>
       <div className="sticky top-0 z-30 bg-slate-50 pt-1">
-        <Toolbar mode={tool} onMode={setTool} armed={armed} onArm={arm} onRetire={retire} reading={reading} lamp={lampState} readout={readout} probesSet={Boolean(probes.red || probes.black)} />
+        <Toolbar mode={tool} onMode={(t) => { setTool(t); recordReading({ ...bike, flash: true }, t, probes.red, probes.black); }} armed={armed} onArm={arm} onRetire={retire} reading={reading} lamp={lampState} readout={readout} probesSet={Boolean(probes.red || probes.black)} />
       </div>
       <div className="z-20 bg-slate-50 pb-2 md:sticky md:top-[108px]">
         {system === "arranque" ? (
@@ -659,6 +886,7 @@ export function Simulator() {
         <SelectionPanel bike={bike} selection={selection} feedback={feedback} onUnplug={unplug} onPlug={plug} onReplace={replace} onRepairWire={repair} />
         <div className="space-y-6">
           <InvoicePanel bill={bill} note={costNote} />
+          {renderPistas()}
           <DeliveryPanel
             state={delivery}
             explanation={faultInfo(current.fault).explanation}
@@ -674,6 +902,8 @@ export function Simulator() {
           />
         </div>
       </div>
+
+      {renderReport()}
 
       <LogPanel entries={log} />
       </>

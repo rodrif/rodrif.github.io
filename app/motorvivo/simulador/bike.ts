@@ -170,6 +170,13 @@ export function observe(s: BikeState) {
   };
 }
 
+/* Tensión de todos los puntos a la vez, respecto de masa y sin tester conectado. */
+export function voltsToGround(s: BikeState) {
+  const { volts } = settle(s);
+  const ground = volts(GROUND);
+  return (point: string) => volts(point) - ground;
+}
+
 export type Mode = "V" | "Ω";
 export type Reading = { value: number } | { value: null; reason: "abierto" | "tension" };
 const TEST_AMPS = 1e-4;

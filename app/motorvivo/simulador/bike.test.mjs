@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { applyFuses, delivers, testLamp, measure, newBike, observe, repairWire, replacePart } from "./bike.ts";
 import { faultInfo } from "./circuit.ts";
 import { cases } from "./cases.ts";
+import { bestStep, hint, lessonFor, narrow, placesLeft, shortPath, suspectsFor } from "./diagnosis.ts";
 import { allFaults, complaintFor, randomCase } from "./random.ts";
 import { invoice } from "./costs.ts";
 
@@ -99,7 +100,7 @@ test("cada falla se resuelve solo con su reparación", () => {
 });
 
 test("factura: medir y cambiar un fusible", () => {
-  assert.deepEqual(invoice([{ kind: "medir" }, { kind: "pieza", part: "fusible15" }]), { minutes: 3, labour: 6, materials: 3, total: 9 });
+  assert.deepEqual(invoice([{ kind: "medir" }, { kind: "pieza", part: "fusible15" }]), { minutes: 3, labour: 6, materials: 3, hints: 0, total: 9 });
 });
 
 const left = { turn: "izquierda" };
@@ -176,4 +177,42 @@ test("el sorteo respeta el sistema y no repite", () => {
   for (const scope of ["arranque", "luces"]) assert.equal(randomCase(scope, null, () => 0).system, scope);
   const first = randomCase("todo", null, () => 0.5);
   assert.notEqual(randomCase("todo", first.fault, () => 0.5).fault, first.fault);
+});
+
+test("el camino corto aísla cada falla", () => {
+  for (const id of [...allFaults(), ...cases.map((c) => c.fault)]) {
+    const { system } = complaintFor(id);
+    const path = shortPath(id, system);
+    assert.ok(path.length <= 5, `${id}: ${path.length} pasos`);
+    const left = path.length ? path.at(-1).next : suspectsFor(id);
+    assert.ok(left.includes(id) && placesLeft(left) === 1, id);
+    assert.ok(lessonFor(id).href.startsWith("/motorvivo/"));
+  }
+});
+
+test("cada medición descarta sin perder la falla real", () => {
+  const id = "corte:gris";
+  const bike = on(id, { turn: "izquierda" });
+  const reading = { tool: "V", red: "destellador.B", black: "masa", bike, repaired: [], started: false };
+  const all = suspectsFor(id);
+  const left = narrow(all, id, reading);
+  assert.ok(left.includes(id) && placesLeft(left) < placesLeft(all));
+  /* Medir la batería no aporta nada. */
+  assert.equal(narrow(left, id, { ...reading, red: "bateria.+" }).length, left.length);
+  /* Seguir los pasos sugeridos con el tester llega a un solo lugar. */
+  let suspects = all;
+  for (let i = 0; i < 6 && placesLeft(suspects) > 1; i++) {
+    const step = bestStep(suspects, id, "luces");
+    suspects = step.kind === "fusibles" ? step.next : narrow(suspects, id, { tool: "V", red: step.point, black: "masa", bike: on(id, step.change), repaired: [], started: false });
+  }
+  assert.equal(placesLeft(suspects), 1);
+  assert.match(hint(2, suspects, id, "luces"), /Gris/);
+});
+
+test("reparar otra cosa y seguir midiendo no pierde la falla", () => {
+  const started = press("corto");
+  const { state } = replacePart(started, "fusible10");
+  const bike = applyFuses({ ...state, start: false });
+  const left = narrow(suspectsFor("corto"), "corto", { tool: "V", red: "boton.IG", black: "masa", bike, repaired: [{ part: "fusible10" }], started: true });
+  assert.ok(left.includes("corto"));
 });

@@ -235,5 +235,5 @@ Plan completo en [plan-simulador.md](plan-simulador.md).
 | 1. Banco de pruebas: circuito de arranque | Terminado |
 | 2.1. Moto 3D, primer plano y factura | Terminado |
 | 2.2. Freno, giros y bocina | Terminado |
-| 3.1. Práctica libre y lámpara de prueba | En revisión |
-| 3.2. Pistas, informe y enlace a las lecciones | Pendiente |
+| 3.1. Práctica libre y lámpara de prueba | Terminado |
+| 3.2. Pistas, informe y enlace a las lecciones | En revisión |

@@ -139,7 +139,7 @@ function PartDetail({
   );
 }
 
-export function InvoicePanel({ bill, note }: { bill: { minutes: number; labour: number; materials: number; total: number }; note: string }) {
+export function InvoicePanel({ bill, note }: { bill: { minutes: number; labour: number; materials: number; hints: number; total: number }; note: string }) {
   return (
     <section aria-labelledby="factura" className="space-y-3 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
       <h3 id="factura" className="text-lg font-semibold">
@@ -152,6 +152,12 @@ export function InvoicePanel({ bill, note }: { bill: { minutes: number; labour: 
         <dd className="text-right tabular-nums">{bill.labour} créditos</dd>
         <dt>Repuestos</dt>
         <dd className="text-right tabular-nums">{bill.materials} créditos</dd>
+        {bill.hints > 0 && (
+          <>
+            <dt>Pistas</dt>
+            <dd className="text-right tabular-nums">{bill.hints} créditos</dd>
+          </>
+        )}
         <dt className="font-semibold">Total</dt>
         <dd className="text-right text-base font-semibold tabular-nums">{bill.total} créditos</dd>
       </dl>
