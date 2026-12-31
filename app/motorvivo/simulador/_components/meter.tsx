@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import type { Glow, Mode, Reading } from "../bike.ts";
 
-export type Tool = Mode | "Lámpara";
+export type Tool = Mode | "Lámpara" | "Pico" | "Osc.";
 
 const LAMP_TEXT: Record<Glow, string> = { encendida: "Encendida", débil: "Débil", apagada: "Apagada" };
 export const LAMP_HELP = "La lámpara consume corriente: si no prende donde el tester marca tensión, hay un mal contacto.";
@@ -39,6 +39,7 @@ export function Toolbar({
   lamp,
   readout,
   probesSet,
+  peak,
 }: {
   mode: Tool;
   onMode: (mode: Tool) => void;
@@ -49,9 +50,11 @@ export function Toolbar({
   lamp: Glow | null;
   readout: string;
   probesSet: boolean;
+  peak: string | null;
 }) {
   const lampMode = mode === "Lámpara";
-  const shown = lampMode ? { main: lamp ? LAMP_TEXT[lamp] : "----" } : displayFor(reading, mode);
+  const peakMode = mode === "Pico" || mode === "Osc.";
+  const shown = lampMode ? { main: lamp ? LAMP_TEXT[lamp] : "----" } : peakMode ? { main: peak ?? "----" } : displayFor(reading, mode);
   const probeNames: Record<Color, string> = lampMode ? { red: "Punta", black: "Pinza" } : { red: "Punta roja", black: "Punta negra" };
   return (
     <section aria-label="Multímetro" className="flex flex-col justify-center gap-1 rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200 md:h-[104px]">
@@ -67,8 +70,8 @@ export function Toolbar({
         <output aria-live="polite" className="inline-flex h-12 min-w-36 items-center justify-end rounded-lg bg-emerald-950 px-3 font-mono text-2xl font-bold tabular-nums text-emerald-300">
           {shown.main}
         </output>
-        <div className="flex gap-1">
-          {(["V", "V~", "Ω", "Lámpara"] as Tool[]).map((m) => (
+        <div className="flex flex-wrap gap-1">
+          {(["V", "V~", "Ω", "Lámpara", "Pico", "Osc."] as Tool[]).map((m) => (
             <Button key={m} variant="outline" aria-pressed={mode === m} onClick={() => onMode(m)} className={`h-10 min-w-12 ${mode === m ? "border-slate-900 bg-slate-900 text-white hover:bg-slate-800" : "bg-white text-slate-900"}`}>
               {m}
             </Button>

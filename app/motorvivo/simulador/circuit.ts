@@ -1,9 +1,10 @@
-/* Circuitos de arranque, freno, giros, bocina, carga y faro de una 150 genérica con arranque eléctrico. Los valores sin manual son de práctica. */
+/* Circuitos de arranque, freno, giros, bocina, carga, faro y encendido de una 150 genérica con arranque eléctrico. Los valores sin manual son de práctica. */
 export type PartId = "bateria" | "rele" | "fusible15" | "llave" | "fusible10" | "boton" | "embrague" | "diodo" | "neutro" | "testigo" | "motor"
   | "fusible5" | "frenoDel" | "frenoTras" | "stop" | "destellador" | "conmutador" | "giroDI" | "giroDD" | "giroTI" | "giroTD" | "testigoGiro" | "botonBocina" | "bocina"
-  | "alternador" | "regulador" | "conmutadorFaro" | "faro" | "luzTablero" | "testigoAlta";
+  | "alternador" | "regulador" | "conmutadorFaro" | "faro" | "luzTablero" | "testigoAlta"
+  | "icm" | "captador" | "bobinaEnc" | "bujia";
 
-export type System = "arranque" | "luces" | "carga";
+export type System = "arranque" | "luces" | "carga" | "encendido";
 
 export const parts: Record<PartId, { name: string; pins: Record<string, string>; note: string }> = {
   bateria: { name: "Batería", pins: { "+": "Positivo", "-": "Negativo" }, note: "12 V – 6 Ah" },
@@ -35,12 +36,18 @@ export const parts: Record<PartId, { name: string; pins: Record<string, string>;
   conmutadorFaro: { name: "Cambio de luces", pins: { HI: "Azul", HL: "Amarillo", LO: "Blanco" }, note: "Une el amarillo con la alta o con la baja" },
   faro: { name: "Lámpara del faro", pins: { H: "Azul", L: "Blanco", G: "Verde" }, note: "12 V – 35/35 W, con corriente alterna" },
   luzTablero: { name: "Luces del tablero", pins: { 1: "Amarillo", 2: "Verde" }, note: "Dos lámparas de 12 V – 2 W" },
+  icm: { name: "Módulo de encendido (CDI)", pins: { C: "Negro/Amarillo", P: "Azul/Amarillo", G: "Verde", B: "Rojo/Negro" }, note: "Con batería y la señal del captador, descarga en la bobina" },
+  captador: { name: "Captador", pins: { P: "Azul/Amarillo" }, note: "Pico mínimo: 0,7 V al dar arranque. Su carcasa es la masa" },
+  bobinaEnc: { name: "Bobina de encendido", pins: { P: "Negro/Amarillo", HT: "Cable de bujía" }, note: "Pico mínimo en el primario: 100 V al dar arranque" },
+  bujia: { name: "Bujía", pins: { T: "Capuchón" }, note: "Separación: 0,8 a 0,9 mm. Hace masa por la rosca" },
   testigoAlta: { name: "Testigo de luz alta", pins: { 1: "Azul", 2: "Verde" }, note: "12 V – 3 W" },
 };
 
 export const GROUND = "masa";
 /* Unión de las masas de atrás dentro del cableado. */
 export const REAR_SPLICE = "empalme";
+/* Miles de voltios: no se miden con el tester ni con el osciloscopio. */
+export const HIGH_VOLTAGE = ["bobinaEnc.HT", "bujia.T"];
 
 /* Cada conector se suelta entero: sus pines quedan separados del cableado. */
 export const connectors: { id: string; part: PartId; name: string; pins: string[] }[] = [
@@ -76,11 +83,16 @@ export const connectors: { id: string; part: PartId; name: string; pins: string[
   { id: "conmutadorFaro", part: "conmutadorFaro", name: "Conector del cambio de luces", pins: ["HI", "HL", "LO"] },
   { id: "faro", part: "faro", name: "Conector del faro", pins: ["H", "L", "G"] },
   { id: "luzTablero", part: "luzTablero", name: "Conector de las luces del tablero", pins: ["1", "2"] },
+  { id: "icm", part: "icm", name: "Conector de 4 vías", pins: ["C", "P", "G", "B"] },
+  { id: "captador", part: "captador", name: "Conector del captador", pins: ["P"] },
+  { id: "bobinaEnc", part: "bobinaEnc", name: "Conector del primario", pins: ["P"] },
+  { id: "bobinaEnc-ht", part: "bobinaEnc", name: "Salida del cable de bujía", pins: ["HT"] },
+  { id: "bujia", part: "bujia", name: "Capuchón", pins: ["T"] },
   { id: "testigoAlta", part: "testigoAlta", name: "Conector del testigo de alta", pins: ["1", "2"] },
 ];
 
-/* `colors`: color base y, si tiene, el de la raya. */
-export const wires: { id: string; from: string; to: string; name: string; colors: string[]; heavy?: boolean; internal?: boolean }[] = [
+/* `sealed`: viene con la pieza y no se repara aparte. `colors`: color base y, si tiene, el de la raya. */
+export const wires: { id: string; from: string; to: string; name: string; colors: string[]; heavy?: boolean; internal?: boolean; sealed?: boolean }[] = [
   { id: "negativo", from: "bateria.-", to: GROUND, name: "Cable de masa de la batería", colors: ["#111827"], heavy: true },
   { id: "positivo", from: "bateria.+", to: "rele.B", name: "Cable positivo de la batería", colors: ["#dc2626"], heavy: true },
   { id: "potencia", from: "rele.M", to: "motor.+", name: "Cable del motor de arranque", colors: ["#dc2626"], heavy: true },
@@ -128,6 +140,11 @@ export const wires: { id: string; from: string; to: string; name: string; colors
   { id: "amarillo-posicion", from: "alternador.Y", to: "stop.P", name: "Amarillo (a la posición trasera)", colors: ["#facc15"] },
   { id: "verde-alternador", from: "alternador.G", to: GROUND, name: "Verde (del alternador)", colors: ["#15803d"] },
   { id: "verde-regulador", from: "regulador.G", to: GROUND, name: "Verde (del regulador)", colors: ["#15803d"] },
+  { id: "rojo-negro-icm", from: "llave.BAT2", to: "icm.B", name: "Rojo/Negro (al módulo)", colors: ["#dc2626", "#111827"] },
+  { id: "verde-icm", from: "icm.G", to: GROUND, name: "Verde (del módulo)", colors: ["#15803d"] },
+  { id: "azul-amarillo", from: "captador.P", to: "icm.P", name: "Azul/Amarillo", colors: ["#2563eb", "#facc15"] },
+  { id: "negro-amarillo", from: "icm.C", to: "bobinaEnc.P", name: "Negro/Amarillo", colors: ["#111827", "#facc15"] },
+  { id: "cable-bujia", from: "bobinaEnc.HT", to: "bujia.T", name: "Cable de bujía", colors: ["#1f2937"], heavy: true, sealed: true },
   { id: "azul", from: "conmutadorFaro.HI", to: "faro.H", name: "Azul (al faro)", colors: ["#2563eb"] },
   { id: "azul-testigo", from: "conmutadorFaro.HI", to: "testigoAlta.1", name: "Azul (al testigo)", colors: ["#2563eb"] },
   { id: "blanco-faro", from: "conmutadorFaro.LO", to: "faro.L", name: "Blanco (al faro)", colors: ["#f8fafc"] },
@@ -138,7 +155,8 @@ export const wires: { id: string; from: string; to: string; name: string; colors
 
 type NamedFault = "fusible" | "bateria" | "contacto" | "escobillas" | "boton" | "verde-rojo" | "masa" | "corto"
   | "freno-delantero" | "filamento" | "fusible-giros" | "destellador" | "masa-trasera" | "bocina" | "lampara-giro" | "cable-giro"
-  | "regulador-carga" | "regulador-alto" | "regulador-luz" | "estator-carga" | "estator-luz" | "faro-alta" | "faro-baja" | "posicion" | "cambio-luces";
+  | "regulador-carga" | "regulador-alto" | "regulador-luz" | "estator-carga" | "estator-luz" | "faro-alta" | "faro-baja" | "posicion" | "cambio-luces"
+  | "icm" | "captador" | "captador-debil" | "bobina-encendido" | "bujia";
 
 /* Fallas generadas: cable cortado, contacto sulfatado en un cable, lámpara quemada, interruptor que no cierra y fusible fundido. */
 type FaultKind = "corte" | "sulfato" | "quemada" | "abierto" | "fundido";
@@ -195,6 +213,11 @@ const faults: Record<NamedFault, { fix: { part: PartId } | { wire: string }; exp
   "estator-luz": { fix: { part: "alternador" }, explanation: "La bobina de luces estaba cortada. Como la de carga sigue por el mismo bobinado, tampoco cargaba." },
   "faro-alta": { fix: { part: "faro" }, explanation: "El filamento de alta estaba cortado. El de baja andaba." },
   "faro-baja": { fix: { part: "faro" }, explanation: "El filamento de baja estaba cortado. El de alta andaba." },
+  icm: { fix: { part: "icm" }, explanation: "Al módulo le llegaban batería, masa y la señal del captador, pero no descargaba en la bobina." },
+  captador: { fix: { part: "captador" }, explanation: "El captador estaba cortado: al girar el motor no daba ninguna señal." },
+  "captador-debil": { fix: { part: "captador" }, explanation: "El captador daba un pico menor a 0,7 V y el módulo no lo reconocía." },
+  "bobina-encendido": { fix: { part: "bobinaEnc" }, explanation: "El primario recibía más de 100 V, pero no salía alta tensión hacia la bujía." },
+  bujia: { fix: { part: "bujia" }, explanation: "La bujía estaba en corto. Con una bujía buena en el capuchón había chispa." },
   posicion: { fix: { part: "stop" }, explanation: "El filamento de posición estaba cortado. El de freno, en la misma lámpara, andaba." },
   "cambio-luces": { fix: { part: "conmutadorFaro" }, explanation: "El cambio de luces no hacía contacto en baja: entraba tensión por el amarillo y no salía por el blanco." },
 };

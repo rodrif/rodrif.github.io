@@ -11,6 +11,7 @@ import type { BikeState } from "../bike.ts";
 import { spots } from "../bike-view.ts";
 
 export type SceneStatus = {
+  spark?: boolean;
   running?: boolean;
   headlight?: "alta" | "baja";
   high?: "apagada" | "débil" | "encendida";
@@ -142,6 +143,30 @@ function buildPart(part: PartId): THREE.Group {
       break;
     case "testigo":
       add(new THREE.Mesh(new THREE.SphereGeometry(0.008, 16, 12), new THREE.MeshStandardMaterial({ color: "#facc15", emissive: "#000000" })));
+      break;
+    case "icm":
+      add(box(0.07, 0.04, 0.08, "#15803d"));
+      add(box(0.03, 0.006, 0.03, "#64748b"), -0.01, 0.02, 0);
+      add(cyl(0.008, 0.02, "#f59e0b"), 0.024, 0.006, 0.012);
+      break;
+    case "captador":
+      add(box(0.03, 0.05, 0.03, "#7c3aed"));
+      add(box(0.02, 0.018, 0.03, "#e2e8f0"), 0, 0, -0.025);
+      break;
+    case "bobinaEnc": {
+      add(box(0.05, 0.05, 0.05, "#1d4ed8"));
+      add(box(0.02, 0.075, 0.025, "#94a3b8"));
+      /* Cable de alta hasta la bujía. */
+      const [from, to] = [new THREE.Vector3(...spots.bobinaEnc.at), new THREE.Vector3(...spots.bujia.at)];
+      const end = to.sub(from).add(new THREE.Vector3(0.05, 0.02, 0.01));
+      const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0.02, -0.02, 0), new THREE.Vector3(0.09, end.y * 0.4, 0.05), end]);
+      add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.007, 8), new THREE.MeshStandardMaterial({ color: "#111827", roughness: 0.6 })));
+      break;
+    }
+    case "bujia":
+      add(cyl(0.013, 0.05, "#f8fafc"), 0.03, 0.008, 0).rotation.z = -Math.PI / 3;
+      add(cyl(0.02, 0.018, "#b45309")).rotation.z = -Math.PI / 3;
+      add(halo("#60a5fa", 0.09));
       break;
     case "alternador": {
       add(cyl(0.07, 0.03, "#92400e")).rotation.z = Math.PI / 2;
@@ -357,7 +382,7 @@ function Scene(props: Props & { onReady: (r: { bodyMeshes: THREE.Mesh[] }) => vo
   useEffect(() => {
     const levelOf = (part: PartId) => {
       const g =
-        part === "stop" ? (st.stop !== "apagada" ? st.stop : st.tail === "apagada" ? "apagada" : "débil") : part === "testigoGiro" ? st.turnLamp : part === "faro" ? (st.headlight === "alta" ? st.high : st.lowBeam) : part === "luzTablero" ? st.dash : part === "testigoAlta" ? st.highLamp : st.turns?.[part as keyof NonNullable<typeof st.turns>];
+        part === "bujia" ? (st.spark ? "encendida" : "apagada") : part === "stop" ? (st.stop !== "apagada" ? st.stop : st.tail === "apagada" ? "apagada" : "débil") : part === "testigoGiro" ? st.turnLamp : part === "faro" ? (st.headlight === "alta" ? st.high : st.lowBeam) : part === "luzTablero" ? st.dash : part === "testigoAlta" ? st.highLamp : st.turns?.[part as keyof NonNullable<typeof st.turns>];
       return g === "encendida" ? 1.4 : g === "débil" ? 0.5 : 0;
     };
     for (const part of Object.keys(built) as PartId[]) {

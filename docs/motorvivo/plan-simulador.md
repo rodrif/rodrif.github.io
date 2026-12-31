@@ -2,7 +2,7 @@
 
 Simulador de diagnóstico: llega una moto con una orden de trabajo, el alumno investiga con instrumentos, saca, desconecta y cambia piezas, repara y entrega. Referencia: [Electude Simulator](https://simulator.electude.com/sim/help/EN.html). Se toma la forma de trabajo; el diseño, los dibujos y los casos son propios.
 
-Estado: aprobado. Etapa 1 terminada. Etapa 2 terminada. Etapa 3 terminada. Entrega 4.1 en revisión. Orden acordado: 4, 6, 7 y al final 5.
+Estado: aprobado. Etapa 1 terminada. Etapa 2 terminada. Etapa 3 terminada. Etapa 4 en revisión. Orden acordado: 4, 6, 7 y al final 5.
 
 ## Decisiones
 
@@ -49,7 +49,7 @@ Cada etapa termina en algo que se puede usar. Las etapas grandes se dividen en s
 |------|--------|--------|
 | Tablero, conectores y diagrama | SVG, como hoy | Son pocas piezas, se ve nítido al acercar y cada pin funciona con teclado. Konva o PixiJS dibujan en un lienzo y habría que rehacer eso a mano |
 | Moto completa (etapa 2) | Three.js con `@react-three/fiber` y un modelo 3D existente | Resuelve el realismo sin dibujar la moto a mano |
-| Osciloscopio (etapa 4) | uPlot, a evaluar | Liviano y pensado para señales |
+| Osciloscopio (etapa 4) | SVG propio | La señal se calcula punto a punto; no hizo falta una librería |
 
 Modelo 3D candidato: [Mid Poly Motorcycle](https://sketchfab.com/3d-models/mid-poly-motorcycle-honda-titan-160-d3c83ca58e86449b89b75d1986d57daf), de Crimson. Licencia CC BY 4.0: permite uso comercial citando al autor. Tiene 37 mil triángulos y un solo material. Muestra la moto por fuera, así que las piezas eléctricas se agregan aparte. El original queda en `models/`, fuera de git; en `public/motorvivo/moto/` va la versión con texturas reducidas. Se usa three + `@react-three/fiber`.
 
@@ -69,6 +69,9 @@ Modelo 3D candidato: [Mid Poly Motorcycle](https://sketchfab.com/3d-models/mid-p
 | Bobina de carga 0,3–1,1 Ω; de luces 0,1–1,0 Ω | | 15-7 |
 | Faro 35/35 W, posición 5 W, tablero 2 × 2 W | | 18-1 |
 | Circuito de carga y faro, con colores | Diagrama tipo ES | 19-2 |
+| Pico del primario: 100 V como mínimo. Pico del captador: 0,7 V como mínimo | | 16-1 |
+| Orden de diagnóstico del encendido y conexión del adaptador de pico | | 16-3 a 16-7 |
+| Circuito de encendido, con colores | Diagrama tipo ES | 19-2 |
 | Orden de diagnóstico y pruebas del relé y del diodo | | 17-2, 17-12, 17-13 |
 
 Son de práctica, porque no figuran en lo leído: resistencias de la bobina del relé, del motor de arranque y de los contactos, corriente de arranque y consumo de la bocina. También el parpadeo rápido con una lámpara menos y la unión de las masas de atrás en un solo cable.
@@ -79,9 +82,15 @@ El circuito se resuelve dos veces con los mismos cables: una en continua (bater�
 
 Son de práctica: la curva del alternador según las vueltas, su resistencia interna girando y que con el regulador sin masa las luces se pasen de tensión.
 
+## Encendido
+
+En cada vuelta el captador da un pulso. Si supera 0,7 V y el módulo tiene batería y masa, descarga en el primario; con 100 V o más hay chispa. Los pulsos se resuelven con los mismos cables que el resto. El osciloscopio y el pico leen la suma de continua, alterna y pulsos entre las dos puntas.
+
+Son de práctica: la forma y la duración de las señales, los 2,5 V del captador y los 156 V del primario al dar arranque, las resistencias del captador y de la bobina, y el consumo del módulo. La alta tensión no se puede medir, para enseñar que no se hace con esas herramientas.
+
 ## Práctica libre
 
-`random.ts` genera las fallas a partir de los cables y las piezas: corte, contacto sulfatado, lámpara quemada, interruptor que no cierra y fusible cortado. Con carga y faro son 131, con más de 30 quejas distintas. La queja sale de probar la moto fallada, así que siempre coincide con lo que se ve. La prueba automática comprueba que cada una se note y se arregle.
+`random.ts` genera las fallas a partir de los cables y las piezas: corte, contacto sulfatado, lámpara quemada, interruptor que no cierra y fusible cortado. Con carga, faro y encendido son más de 140, con más de 30 quejas distintas. La queja sale de probar la moto fallada, así que siempre coincide con lo que se ve. La prueba automática comprueba que cada una se note y se arregle.
 
 La lámpara de prueba (5 W) carga el circuito. Por eso delata un contacto sulfatado que el multímetro, sin consumo, muestra como sano.
 

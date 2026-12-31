@@ -5,9 +5,9 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { Button } from "@/components/ui/button";
 import { saveLessonProgress, useProgress } from "../../_components/progress";
 import { useReducedMotion } from "../../_components/use-reduced-motion";
-import { applyFuses, delivers, engine, measure, newBike, observe, pointName, repairWire, replacePart, testLamp, type BikeState, type Glow, type Mode } from "../bike.ts";
+import { applyFuses, delivers, engine, measure, newBike, observe, pointName, repairWire, replacePart, sparkTest, testLamp, waveform, type BikeState, type Glow, type Mode } from "../bike.ts";
 import { cases } from "../cases.ts";
-import { connectors, faultInfo, GROUND, parts, wires, type FaultId, type Fix, type PartId, type System } from "../circuit.ts";
+import { connectors, faultInfo, GROUND, HIGH_VOLTAGE, parts, wires, type FaultId, type Fix, type PartId, type System } from "../circuit.ts";
 import Link from "next/link";
 import { bestStep, discard, hint, lessonFor, lookAtFuses, narrow, placesLeft, shortPath, stepText, suspectsFor, type Reading, type Tool as DiagTool } from "../diagnosis.ts";
 import { randomCase, type PracticeScope } from "../random.ts";
@@ -17,7 +17,8 @@ import { modelCredit, spots } from "../bike-view.ts";
 import { Board, type Color, type Selection } from "./board.tsx";
 import { nearestPoint, pointPositions, type Pt } from "./geometry.ts";
 import { Toolbar, displayFor, type Tool } from "./meter.tsx";
-import { CargaRow, CargaStatus, ControlRow, DeliveryPanel, InvoicePanel, LightsRow, LightsStatus, LogPanel, SelectionPanel, StatusStrip } from "./panels.tsx";
+import { Scope } from "./scope.tsx";
+import { CargaRow, CargaStatus, ControlRow, EncendidoRow, EncendidoStatus, DeliveryPanel, InvoicePanel, LightsRow, LightsStatus, LogPanel, SelectionPanel, StatusStrip } from "./panels.tsx";
 
 const BikeScene = dynamic(() => import("./bike-scene.tsx"), { ssr: false, loading: () => <p className="flex h-full items-center justify-center text-sm text-slate-600">Cargando la moto…</p> });
 
@@ -61,7 +62,7 @@ function conditions(b: BikeState) {
   const on = [
     b.running && `motor a ${b.rpm.toLocaleString("es-AR")} rpm`,
     b.running && `luz ${b.headlight}`,
-    b.start && "arranque pulsado",
+    b.start && !b.running && "dando arranque",
     b.clutch && "embrague apretado",
     !b.neutral && "un cambio puesto",
     b.brakeFront && "freno delantero",
@@ -94,6 +95,12 @@ const ARMED_HINT: Record<Color, string> = { red: "Elegí el punto para la punta 
 const BEST_KEY = "motorvivo:sim-best";
 const PRACTICE_KEY = "motorvivo:sim-practice";
 type Practice = { solved: number; unnecessary: number; credits: number; gaveUp: number };
+/* Evita mostrar "-0,00". */
+const cleanZero = (v: number) => (Math.abs(v) < 0.005 ? 0 : v);
+const HV_NOTICE = "Ahí hay miles de voltios: no se mide con estas herramientas. Usá “Probar chispa”.";
+const peakText = (v: number) => `${v.toLocaleString("es-AR", { minimumFractionDigits: v >= 10 ? 1 : 2, maximumFractionDigits: v >= 10 ? 1 : 2 })} V`;
+const isHighVoltage = (point: string) => HIGH_VOLTAGE.includes(point.replace("~", ""));
+const SPARK_TEXT = { "hay chispa": "Con una bujía buena: hay chispa", "no hay chispa": "Con una bujía buena: no hay chispa", "sin girar": "Da arranque mientras probás: el motor no gira." } as const;
 const EMPTY_PRACTICE: Practice = { solved: 0, unnecessary: 0, credits: 0, gaveUp: 0 };
 const PRACTICE_EVENT = "motorvivo:sim-practice-change";
 let practiceRaw: string | null | undefined;
@@ -207,6 +214,7 @@ export function Simulator() {
   const [armed, setArmed] = useState<Color | null>(null);
   const [tool, setTool] = useState<Tool>("V");
   const mode: Mode = tool === "Ω" ? "Ω" : tool === "V~" ? "V~" : "V";
+  const peakTool = tool === "Pico" || tool === "Osc.";
   const [selection, setSelection] = useState<Selection>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [hoverPart, setHoverPart] = useState<PartId | null>(null);
@@ -304,6 +312,7 @@ export function Simulator() {
   const status = useMemo(() => observe(bike), [bike]);
   const reading = useMemo(() => (probes.red && probes.black ? measure(bike, mode, probes.red, probes.black) : null), [bike, mode, probes]);
   const lampState: Glow | null = useMemo(() => (tool === "Lámpara" && probes.red && probes.black ? testLamp(bike, probes.red, probes.black) : null), [bike, tool, probes]);
+  const peakValue = useMemo(() => (peakTool && probes.red && probes.black ? cleanZero(waveform(bike, probes.red, probes.black).peak) : null), [peakTool, bike, probes]);
   const shown = displayFor(reading, mode);
   const bill = useMemo(() => invoice(items), [items]);
   const sceneStatus = useMemo(() => ({ ...status, running: bike.running, headlight: bike.headlight, key: bike.key, start: bike.start, clutch: bike.clutch, neutral: bike.neutral, blown: bike.blown, flash: bike.flash, turn: bike.turn, brakeFront: bike.brakeFront, brakeRear: bike.brakeRear }), [status, bike]);
@@ -429,7 +438,7 @@ export function Simulator() {
       if (fusesLookedRef.current) suspects = lookAtFuses(suspects, current.fault);
       let text = hint(nextLevel, suspects, current.fault, current.system);
       if (!bestStep(suspects, current.fault, current.system) && placesLeft(suspects) > 1) {
-        const other = (["arranque", "luces", "carga"] as System[]).find((sys) => sys !== current.system && bestStep(suspects, current.fault, sys));
+        const other = (["arranque", "luces", "carga", "encendido"] as System[]).find((sys) => sys !== current.system && bestStep(suspects, current.fault, sys));
         if (other) text = hint(nextLevel, suspects, current.fault, other);
       }
       if (bestStep(suspects, current.fault, current.system)?.kind === "fusibles") fuseHintRef.current = true;
@@ -457,7 +466,7 @@ export function Simulator() {
   const switchSystem = (next: System) => {
     if (next === system) return;
     const released: Partial<BikeState> =
-      system === "arranque" ? { start: false } : system === "carga" ? { running: false, rpm: 1500, start: false } : { horn: false, brakeFront: false, brakeRear: false };
+      system === "arranque" ? { start: false } : system === "carga" || system === "encendido" ? { running: false, rpm: 1500, start: false } : { horn: false, brakeFront: false, brakeRear: false };
     setSystem(next);
     if (selection?.kind === "part" && !boards[next].boxes[selection.id]) setSelection(null);
     if (selection?.kind === "wire" && !boards[next].paths[selection.id]) setSelection(null);
@@ -474,20 +483,20 @@ export function Simulator() {
   /* Guarda una lectura con las condiciones actuales; sin repetidas ni costo. */
   const recordReading = (state: BikeState, t: Tool, red: string | null, black: string | null) => {
     if (!red || !black || !state.fault) return;
-    const dt: DiagTool = t === "Lámpara" ? "L" : t;
+    const dt: DiagTool = t === "Lámpara" ? "L" : t === "Pico" || t === "Osc." ? "P" : t;
     const key = JSON.stringify([dt, red, black, state.key, state.start, state.clutch, state.neutral, state.brakeFront, state.brakeRear, state.turn, state.horn, state.unplugged, state.blown, state.running, state.rpm, state.headlight]);
     if (readingKeysRef.current.has(key)) return;
     readingKeysRef.current.add(key);
     const flashed = { ...state, flash: true };
     const reading: Reading = { tool: dt, red, black, bike: flashed, repaired: [...repairedRef.current], started: startedRef.current };
-    const value = dt === "L" ? `Lámpara ${testLamp(flashed, red, black)}` : dt === "V~" ? `Tensión alterna ${displayFor(measure(flashed, "V~", red, black), "V~").main}` : dt === "V" ? `Tensión ${displayFor(measure(flashed, "V", red, black), "V").main}` : `Resistencia ${displayFor(measure(flashed, "Ω", red, black), "Ω").main}`;
+    const value = dt === "L" ? `Lámpara ${testLamp(flashed, red, black)}` : dt === "P" ? `Pico ${peakText(cleanZero(waveform(flashed, red, black).peak))}` : dt === "V~" ? `Tensión alterna ${displayFor(measure(flashed, "V~", red, black), "V~").main}` : dt === "V" ? `Tensión ${displayFor(measure(flashed, "V", red, black), "V").main}` : `Resistencia ${displayFor(measure(flashed, "Ω", red, black), "Ω").main}`;
     readingsRef.current.push(reading);
     timelineRef.current.push({ kind: "reading", text: `${pointName(red)} con ${pointName(black)}, ${conditions(state)}: ${value}`, reading });
     setHintLevel(-1);
   };
 
   const update = (next: BikeState) => {
-    const fixed = applyFuses(system === "carga" ? engine(applyFuses(next)) : next);
+    const fixed = applyFuses(system === "carga" || system === "encendido" ? engine(applyFuses(next)) : next);
     setNotice(fixed.blown.length > bike.blown.length ? "Se quemó un fusible." : !bike.running && fixed.running ? "Arrancó." : null);
     setBike(fixed);
     setDelivery("idle");
@@ -500,6 +509,23 @@ export function Simulator() {
     update({ ...bike, start: !bike.start });
   };
   const turnOffEngine = () => update({ ...bike, key: false, start: false });
+  /* Prueba de chispa: queda como lectura con su texto; cada condición se cobra una sola vez. */
+  const sparkCheck = () => {
+    const result = sparkTest(bike);
+    const text = SPARK_TEXT[result];
+    setReadoutHint(text);
+    /* Sin girar no prueba nada; repetirla en la misma condición tampoco se cobra. */
+    if (result === "sin girar") return;
+    const key = JSON.stringify(["S", bike.start, bike.running, bike.rpm, bike.key, bike.unplugged, bike.blown, result]);
+    if (readingKeysRef.current.has(key)) return;
+    readingKeysRef.current.add(key);
+    const reading: Reading = { tool: "S", red: "", black: "", bike: { ...bike, flash: true }, repaired: [...repairedRef.current], started: startedRef.current };
+    readingsRef.current.push(reading);
+    timelineRef.current.push({ kind: "reading", text: `Prueba de chispa: ${text}`, reading });
+    setItems((i) => [...i, { kind: "medir" }]);
+    setLog((l) => [...l, `Prueba de chispa: ${text}`]);
+    setHintLevel(-1);
+  };
   const setRpm = (rpm: number) => {
     setBike(applyFuses({ ...bike, rpm }));
     setDelivery("idle");
@@ -509,7 +535,7 @@ export function Simulator() {
 
   /* En carga la moto arranca sola tras ~0,8 s de manivela; en arranque se queda girando para medir. */
   useEffect(() => {
-    if (system !== "carga" || !bike.start || !bike.key || bike.running) return;
+    if ((system !== "carga" && system !== "encendido") || !bike.start || !bike.key || bike.running) return;
     const id = window.setTimeout(() => {
       const b = bikeRef.current;
       if (!b.start || !b.key || b.running) return;
@@ -560,6 +586,10 @@ export function Simulator() {
   };
 
   const place = (color: Color, point: string) => {
+    if (isHighVoltage(point)) {
+      setReadoutHint(HV_NOTICE);
+      return;
+    }
     const next = { ...probes, [color]: point };
     setProbes(next);
     setArmed(color === "red" && !next.black ? "black" : null);
@@ -575,6 +605,8 @@ export function Simulator() {
       if (lampMode) {
         const glow = testLamp({ ...bike, flash: true }, next.red, next.black);
         setLog((l) => [...l, `Lámpara entre ${pointName(next.red!)} y ${pointName(next.black!)}: ${glow}`]);
+      } else if (peakTool) {
+        setLog((l) => [...l, `Pico entre ${pointName(next.red!)} y ${pointName(next.black!)}: ${peakText(cleanZero(waveform({ ...bike, flash: true }, next.red!, next.black!).peak))}`]);
       } else {
         const value = displayFor(measure({ ...bike, flash: true }, mode, next.red, next.black), mode).main;
         setLog((l) => [...l, `Medí entre ${pointName(next.red!)} y ${pointName(next.black!)}: ${value}`]);
@@ -587,7 +619,10 @@ export function Simulator() {
     else setReadoutHint("Armá primero una punta, roja o negra, y después elegí el punto.");
   };
 
-  const arm = (color: Color) => setArmed(color);
+  const arm = (color: Color) => {
+    setArmed(color);
+    setReadoutHint(null);
+  };
   const retire = () => {
     setProbes(EMPTY_PROBES);
     setArmed(null);
@@ -622,7 +657,7 @@ export function Simulator() {
   };
 
   const namesLine = probes.red && probes.black ? `${pointName(probes.red)}  →  ${pointName(probes.black)}` : probes.red ? `Roja: ${pointName(probes.red)}` : probes.black ? `Negra: ${pointName(probes.black)}` : null;
-  const readout = hover ? pointName(hover) : (shown.hint ?? (armed ? ARMED_HINT[armed] : (readoutHint ?? namesLine ?? IDLE_HINT)));
+  const readout = hover ? pointName(hover) : (readoutHint ?? shown.hint ?? (armed ? ARMED_HINT[armed] : (namesLine ?? IDLE_HINT)));
 
   const boardProps = {
     system,
@@ -730,9 +765,9 @@ export function Simulator() {
         {modeTab === "guided" ? (
           <>
             <div className="space-y-4">
-              {(["arranque", "luces", "carga"] as System[]).map((sys) => (
+              {(["arranque", "luces", "carga", "encendido"] as System[]).map((sys) => (
                 <div key={sys} className="space-y-2">
-                  <p className="text-sm font-semibold text-slate-700">{sys === "arranque" ? "Arranque (1–8)" : sys === "luces" ? "Luces y bocina (9–16)" : "Carga y faro (17–24)"}</p>
+                  <p className="text-sm font-semibold text-slate-700">{sys === "arranque" ? "Arranque (1–8)" : sys === "luces" ? "Luces y bocina (9–16)" : sys === "carga" ? "Carga y faro (17–24)" : "Encendido (25–32)"}</p>
                   <div className="flex flex-wrap gap-2">
                     {cases
                       .filter((c) => c.system === sys)
@@ -751,9 +786,9 @@ export function Simulator() {
         ) : (
           <div className="space-y-3">
             <div role="group" aria-label="Alcance" className="flex flex-wrap gap-2">
-              {(["todo", "arranque", "luces", "carga"] as PracticeScope[]).map((sc) => (
+              {(["todo", "arranque", "luces", "carga", "encendido"] as PracticeScope[]).map((sc) => (
                 <Button key={sc} variant={scope === sc ? "default" : "outline"} aria-pressed={scope === sc} onClick={() => setScope(sc)} className="h-10">
-                  {sc === "todo" ? "Todo" : sc === "arranque" ? "Arranque" : sc === "luces" ? "Luces y bocina" : "Carga y faro"}
+                  {sc === "todo" ? "Todo" : sc === "arranque" ? "Arranque" : sc === "luces" ? "Luces y bocina" : sc === "carga" ? "Carga y faro" : "Encendido"}
                 </Button>
               ))}
             </div>
@@ -801,13 +836,20 @@ export function Simulator() {
       {bench && (
       <>
       <div className="sticky top-0 z-30 bg-slate-50 pt-1">
-        <Toolbar mode={tool} onMode={(t) => { setTool(t); recordReading({ ...bike, flash: true }, t, probes.red, probes.black); }} armed={armed} onArm={arm} onRetire={retire} reading={reading} lamp={lampState} readout={readout} probesSet={Boolean(probes.red || probes.black)} />
+        <Toolbar peak={peakValue !== null ? peakText(peakValue) : null} mode={tool} onMode={(t) => { setTool(t); recordReading({ ...bike, flash: true }, t, probes.red, probes.black); }} armed={armed} onArm={arm} onRetire={retire} reading={reading} lamp={lampState} readout={readout} probesSet={Boolean(probes.red || probes.black)} />
       </div>
+      {tool === "Osc." && (
+        <div className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200">
+          <Scope bike={bike} red={probes.red} black={probes.black} />
+        </div>
+      )}
       <div className="z-20 bg-slate-50 pb-2 md:sticky md:top-[108px]">
         {system === "arranque" ? (
           <ControlRow bike={bike} onKey={toggleKey} onStart={toggleStart} onClutch={toggleClutch} onNeutral={toggleNeutral} />
         ) : system === "luces" ? (
           <LightsRow bike={bike} onKey={toggleKey} onBrakeFront={toggleFront} onBrakeRear={toggleRear} onTurn={setTurn} onHorn={toggleHorn} />
+        ) : system === "encendido" ? (
+          <EncendidoRow bike={bike} onKey={toggleKey} onStart={() => (bike.running ? turnOffEngine() : toggleStart())} onRpm={setRpm} onRpmCommit={() => recordReading({ ...bike, flash: true }, tool, probes.red, probes.black)} onSpark={sparkCheck} />
         ) : (
           <CargaRow bike={bike} onKey={toggleKey} onStart={() => (bike.running ? turnOffEngine() : toggleStart())} onRpm={setRpm} onRpmCommit={() => recordReading({ ...bike, flash: true }, tool, probes.red, probes.black)} onHeadlight={setHeadlight} onBrakeRear={toggleRearBrake} />
         )}
@@ -815,9 +857,9 @@ export function Simulator() {
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
       <div role="tablist" aria-label="Sistema" className="flex gap-2">
-        {(["arranque", "luces", "carga"] as System[]).map((sys) => (
+        {(["arranque", "luces", "carga", "encendido"] as System[]).map((sys) => (
           <Button key={sys} role="tab" aria-selected={system === sys} variant={system === sys ? "default" : "outline"} onClick={() => switchSystem(sys)} className="h-10">
-            {sys === "arranque" ? "Arranque" : sys === "luces" ? "Luces y bocina" : "Carga y faro"}
+            {sys === "arranque" ? "Arranque" : sys === "luces" ? "Luces y bocina" : sys === "carga" ? "Carga y faro" : "Encendido"}
           </Button>
         ))}
       </div>
@@ -919,6 +961,8 @@ export function Simulator() {
 
       {system === "arranque" ? (
         <StatusStrip status={status} notice={notice} />
+      ) : system === "encendido" ? (
+        <EncendidoStatus bike={bike} notice={notice} />
       ) : system === "carga" ? (
         <CargaStatus stable={stable} bike={bike} notice={notice} />
       ) : (

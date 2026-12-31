@@ -1,8 +1,8 @@
 import { applyFuses, newBike, TEST_RPM, observe, type BikeState } from "./bike.ts";
 import { wires, type FaultId, type System } from "./circuit.ts";
 
-/* No se notan en ninguna prueba: el relé de giros casi no consume y el alternador tiene otra masa, la del motor. */
-const SILENT: FaultId[] = ["sulfato:verde-destellador", "corte:verde-alternador", "sulfato:verde-alternador"];
+/* No se notan en ninguna prueba: el relé de giros casi no consume, el alternador tiene otra masa y la señal del captador apenas lleva corriente. */
+const SILENT: FaultId[] = ["sulfato:verde-destellador", "corte:verde-alternador", "sulfato:verde-alternador", "sulfato:azul-amarillo"];
 
 const LAMPS = ["testigo", "testigoGiro", "giroDI", "giroDD", "giroTI", "giroTD", "luzTablero", "testigoAlta"];
 const SWITCHES = ["llave", "boton", "embrague", "neutro", "frenoDel", "frenoTras", "botonBocina"];
@@ -10,10 +10,11 @@ const FUSES = ["fusible15", "fusible10", "fusible5"];
 
 /* Las de los casos que no tienen equivalente entre las generadas. */
 const SPECIAL: FaultId[] = ["bateria", "contacto", "escobillas", "corto", "destellador", "bocina", "filamento",
-  "regulador-carga", "regulador-alto", "regulador-luz", "estator-carga", "estator-luz", "faro-alta", "faro-baja", "posicion", "cambio-luces"];
+  "regulador-carga", "regulador-alto", "regulador-luz", "estator-carga", "estator-luz", "faro-alta", "faro-baja", "posicion", "cambio-luces",
+  "icm", "captador", "captador-debil", "bobina-encendido", "bujia"];
 
 export function allFaults(): FaultId[] {
-  const loose = wires.filter((w) => !w.internal);
+  const loose = wires.filter((w) => !w.internal && !w.sealed);
   return [
     ...loose.map((w): FaultId => `corte:${w.id}`),
     ...loose.map((w): FaultId => `sulfato:${w.id}`),
@@ -47,6 +48,7 @@ function symptoms(fault: FaultId): { system: System; text: string }[] {
   else if (crank.motor === "quieto") start("en punto muerto no arranca, pero con el embrague apretado sí");
   else if (crankClutch.motor === "quieto") start("en punto muerto arranca, pero con un cambio puesto y el embrague apretado no");
   else if (crank.motor === "lento" || crankClutch.motor === "lento") start("al arrancar gira muy lento");
+  if (crank.motor === "gira" && !crank.spark) out.push({ system: "encendido", text: "gira bien, pero no arranca" });
   if (!idle.lamp && !deadStart) start("la lucecita verde de punto muerto no prende");
 
   const weak = [front.stop, rear.stop].includes("débil");
@@ -77,7 +79,7 @@ function symptoms(fault: FaultId): { system: System; text: string }[] {
   else if (horn.horn === "suena apenas") light("la bocina suena bajito");
 
   /* En marcha: solo lo puede contar si la moto arranca. */
-  if (crank.motor === "gira") {
+  if (crank.motor === "gira" && crank.spark) {
     const road = (text: string) => out.push({ system: "carga", text });
     const high = see({ running: true, rpm: TEST_RPM, headlight: "alta" });
     const low = see({ running: true, rpm: TEST_RPM, headlight: "baja" });

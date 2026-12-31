@@ -1,7 +1,7 @@
 /* node --test app/motorvivo/simulador/bike.test.mjs */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyFuses, delivers, engine, testLamp, measure, newBike, observe, repairWire, replacePart } from "./bike.ts";
+import { applyFuses, delivers, engine, sparkTest, waveform, testLamp, measure, newBike, observe, repairWire, replacePart } from "./bike.ts";
 import { faultInfo } from "./circuit.ts";
 import { cases } from "./cases.ts";
 import { bestStep, hint, lessonFor, narrow, placesLeft, shortPath, suspectsFor } from "./diagnosis.ts";
@@ -156,7 +156,7 @@ test("fallas generadas: todas se notan, tienen queja y se arreglan", () => {
     const bike = newBike(id);
     assert.equal(delivers(bike), false, id);
     const { complaint, system } = complaintFor(id);
-    assert.ok(complaint.length > 10 && ["arranque", "luces", "carga"].includes(system), id);
+    assert.ok(complaint.length > 10 && ["arranque", "luces", "carga", "encendido"].includes(system), id);
     const { fix } = faultInfo(id);
     const { state } = "part" in fix ? replacePart(bike, fix.part) : repairWire(bike, fix.wire);
     assert.ok(delivers(state), id);
@@ -174,7 +174,7 @@ test("lámpara de prueba", () => {
 });
 
 test("el sorteo respeta el sistema y no repite", () => {
-  for (const scope of ["arranque", "luces", "carga"]) assert.equal(randomCase(scope, null, () => 0).system, scope);
+  for (const scope of ["arranque", "luces", "carga", "encendido"]) assert.equal(randomCase(scope, null, () => 0).system, scope);
   const first = randomCase("todo", null, () => 0.5);
   assert.notEqual(randomCase("todo", first.fault, () => 0.5).fault, first.fault);
 });
@@ -238,6 +238,7 @@ test("motor en marcha: valores del manual", () => {
 
 test("el motor arranca y se para", () => {
   const started = engine(press(null));
+  assert.equal(engine(press("icm")).running, false);
   assert.equal(started.running, true);
   assert.equal(started.start, false);
   assert.equal(engine({ ...started, key: false }).running, false);
@@ -259,4 +260,41 @@ test("fallas de carga y luces en marcha", () => {
   assert.equal(seen("corte:verde-regulador").charge, "no carga");
   assert.equal(seen("faro-baja").high, "encendida");
   assert.equal(seen("faro-baja", { headlight: "baja" }).lowBeam, "apagada");
+});
+
+const peak = (s, red, black = "masa") => waveform(s, red, black).peak;
+
+test("encendido: mínimos del manual", () => {
+  const bike = press(null);
+  assert.ok(peak(bike, "captador.P") >= 0.7 && peak(bike, "captador.P") < 5);
+  assert.ok(peak(bike, "bobinaEnc.P") >= 100);
+  assert.equal(sparkTest(bike), "hay chispa");
+  assert.equal(sparkTest(on(null)), "sin girar");
+  /* Con el conector del módulo suelto se mide el captador desde el cableado, como pide el manual. */
+  const loose = { ...bike, unplugged: ["icm"] };
+  assert.ok(peak(loose, "icm.P~", "icm.G~") >= 0.7);
+  near(volts({ ...on(null), unplugged: ["icm"] }, "icm.B~", "icm.G~"), 13);
+  /* La señal se repite en cada vuelta. */
+  const w = waveform(bike, "bobinaEnc.P", "masa");
+  near(w.at(0.05), w.at(0.05 + w.turn), 0.5);
+});
+
+test("fallas de encendido", () => {
+  for (const f of ["bujia", "captador", "captador-debil", "icm", "bobina-encendido", "corte:negro-amarillo", "corte:verde-icm", "sulfato:rojo-negro-icm", "sulfato:negro-amarillo", "corte:azul-amarillo"]) {
+    const o = observe(press(f));
+    assert.equal(o.motor, "gira", f);
+    assert.equal(o.spark, false, f);
+  }
+  assert.equal(sparkTest(press("bujia")), "hay chispa");
+  assert.ok(peak(press("bobina-encendido"), "bobinaEnc.P") >= 100);
+  near(peak(press("captador"), "captador.P"), 0, 0.05);
+  assert.ok(peak(press("captador-debil"), "captador.P") < 0.7);
+  assert.ok(peak(press("icm"), "icm.P") >= 0.7);
+  near(peak(press("icm"), "icm.C"), 0, 0.1);
+  /* Sulfatado: suelto marca batería; enchufado, casi nada. */
+  const bad = on("sulfato:rojo-negro-icm");
+  near(volts({ ...bad, unplugged: ["icm"] }, "icm.B~"), 13);
+  assert.ok(volts(bad, "icm.B") < 3);
+  /* Sin masa el módulo tiene tensión en sus dos cables. */
+  assert.ok(volts(on("corte:verde-icm"), "icm.G") > 9);
 });

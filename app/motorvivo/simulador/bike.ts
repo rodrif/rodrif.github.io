@@ -57,7 +57,8 @@ export function newBike(fault: FaultId | null): BikeState {
   if (!fault) return s;
   let low = undercharged.get(fault);
   if (low === undefined) {
-    const starts = observe({ ...s, key: true, start: true }).motor === "gira";
+    const crank = observe({ ...s, key: true, start: true });
+    const starts = crank.motor === "gira" && crank.spark;
     low = starts && observe({ ...s, key: true, running: true, rpm: TEST_RPM, headlight: "alta" }).charge === "no carga";
     undercharged.set(fault, low);
   }
@@ -90,6 +91,12 @@ const LAMPS: { id?: string; part: PartId; pins: [string, string]; ohms: number; 
   { part: "luzTablero", pins: ["1", "2"], ohms: 36 },
   { part: "testigoAlta", pins: ["1", "2"], ohms: 48 },
 ];
+/* Encendido, valores de práctica salvo los mínimos, que son del manual. */
+const CRANK_RPM = 400;
+const PULSE_MIN = 0.7;
+const PRIMARY_MIN = 100;
+const PICKUP_OHMS = 220;
+const PRIMARY_PULSE = { volts: 180, source: 30, load: 200 };
 const COLD = 0.1;
 /* Contacto sulfatado: deja medir tensión sin consumo, pero no alcanza para alimentar nada. */
 const CORRODED = 150;
@@ -154,6 +161,12 @@ function build(s: BikeState, { relay, diode, flasher, charger, absorbing }: Cont
   r("masa-alternador", "alternador.G", GROUND, CLOSED);
   /* Lo que toma el rectificador para cargar. */
   if (ac) r("consumo-carga", "regulador.W", "regulador.G", 25);
+  if (s.fault !== "captador") r("captador", "captador.P", GROUND, PICKUP_OHMS);
+  r("primario", "bobinaEnc.P", GROUND, 0.5);
+  if (!cold) {
+    r("icm", "icm.B", "icm.G", 12);
+    r("icm-entrada", "icm.P", "icm.G", 10000);
+  }
   if (s.headlight === "alta") r("conmutadorFaro", "conmutadorFaro.HL", "conmutadorFaro.HI", CLOSED);
   else if (s.fault !== "cambio-luces") r("conmutadorFaro", "conmutadorFaro.HL", "conmutadorFaro.LO", CLOSED);
   if (charger !== null) els.push({ kind: "v", id: "cargador", a: "regulador.B", b: "regulador.G", volts: charger, ohms: 0.4 });
@@ -200,13 +213,83 @@ function settle(s: BikeState, extra: Element[] = [], cold = false) {
   return { ...result, relay: c.relay, ac };
 }
 
-/* Arranca si el motor de arranque lo hace girar y se para al cortar la llave o la alimentación. */
+/* Encendido: el captador da un pulso por vuelta; si alcanza, el módulo descarga en el primario. */
+function ignition(s: BikeState, settled: ReturnType<typeof settle>) {
+  const cranking = Math.abs(settled.amps("motor")) > 20;
+  const motorVolts = settled.volts("motor.+") - settled.volts(GROUND);
+  const rpm = s.running ? s.rpm : cranking ? CRANK_RPM * Math.min(1, motorVolts / 9.5) : 0;
+  const none = { rpm, pickup: null, primary: null, tester: false, spark: false };
+  if (rpm <= 0) return none;
+  /* Para un pulso, las fuentes de continua son casi un cable. */
+  const passive = build(s, RESTING, false).map((e): Element => (e.kind === "v" ? { kind: "r", id: e.id, a: e.a, b: e.b, ohms: e.ohms } : e));
+  const volts = Math.min(20, (2.5 * rpm) / CRANK_RPM) * (s.fault === "captador-debil" ? 0.12 : 1);
+  const pickup = s.fault === "captador" ? null : solve(passive.map((e): Element => (e.id === "captador" && e.kind === "r" ? { kind: "v", id: e.id, a: e.a, b: e.b, volts, ohms: e.ohms } : e)), GROUND);
+  const supplied = settled.volts("icm.B") - settled.volts("icm.G") > 7;
+  const triggered = pickup !== null && pickup.volts("icm.P") - pickup.volts("icm.G") >= PULSE_MIN;
+  if (!supplied || !triggered || s.fault === "icm") return { ...none, pickup };
+  const primary = solve(
+    [
+      ...passive.map((e): Element => (e.id === "primario" && e.kind === "r" ? { ...e, ohms: PRIMARY_PULSE.load } : e)),
+      { kind: "v", id: "descarga", a: "icm.C", b: "icm.G", volts: PRIMARY_PULSE.volts, ohms: PRIMARY_PULSE.source },
+    ],
+    GROUND,
+  );
+  /* `tester`: chispa con una bujía buena en el capuchón. `spark`: chispa con la bujía puesta. */
+  const tester = primary.volts("bobinaEnc.P") >= PRIMARY_MIN && s.fault !== "bobina-encendido" && !s.unplugged.includes("bobinaEnc-ht");
+  return { rpm, pickup, primary, tester, spark: tester && s.fault !== "bujia" && !s.unplugged.includes("bujia") };
+}
+
+/* Prueba de chispa con una bujía en buen estado, apoyada en la culata. */
+export const sparkTest = (s: BikeState) => {
+  const { rpm, tester } = ignition(s, settle(s));
+  return rpm <= 0 ? ("sin girar" as const) : tester ? ("hay chispa" as const) : ("no hay chispa" as const);
+};
+
+/* Señal entre dos puntos. El tiempo está en milisegundos y el cero es el instante de la descarga. */
+export function waveform(s: BikeState, red: string, black: string) {
+  const probe: Element = { kind: "r", id: "tester", a: red, b: black, ohms: 1e7 };
+  const settled = settle(s, [probe]);
+  const { rpm, pickup, primary } = ignition(s, settled);
+  const between = (r: { volts: (n: string) => number } | null | undefined) => (r ? r.volts(red) - r.volts(black) : 0);
+  const dc = between(settled);
+  const pulse = between(pickup);
+  const discharge = between(primary);
+  const alternate = between(settled.ac) * Math.SQRT2;
+  const turn = rpm > 0 ? 60000 / rpm : 100;
+  const width = (turn * 4) / 360;
+  const at = (time: number) => {
+    if (rpm <= 0) return dc;
+    const t = time - Math.round(time / turn) * turn;
+    const after = ((time % turn) + turn) % turn;
+    const u = t / width;
+    return (
+      dc +
+      pulse * -u * Math.exp((1 - u * u) / 2) +
+      discharge * Math.exp(-after / 0.15) * Math.cos((2 * Math.PI * after) / 0.6) +
+      alternate * Math.sin((2 * Math.PI * 6 * time) / turn)
+    );
+  };
+  let peak = Math.max(dc, at(0), at(-width));
+  if (alternate) peak = Math.max(peak, dc + Math.abs(alternate));
+  return { at, turn, rpm, peak };
+}
+
+/* Pico de tensión de todos los puntos respecto de masa, como lo mide el adaptador de pico. */
+export function peaksToGround(s: BikeState) {
+  const settled = settle(s);
+  const { pickup, primary } = ignition(s, settled);
+  const over = (r: { volts: (n: string) => number } | null, point: string) => (r ? r.volts(point) - r.volts(GROUND) : 0);
+  return (point: string) => settled.volts(point) - settled.volts(GROUND) + Math.max(0, over(pickup, point), over(primary, point));
+}
+
+/* Arranca si gira y hay chispa; se para al cortar la llave, la alimentación o la chispa. */
 export function engine(s: BikeState): BikeState {
   if (s.running) {
-    const { volts } = settle(s);
-    return s.key && volts("llave.BAT2") - volts(GROUND) > 8 ? s : { ...s, running: false, rpm: IDLE_RPM };
+    const settled = settle(s);
+    return s.key && settled.volts("llave.BAT2") - settled.volts(GROUND) > 8 && ignition(s, settled).spark ? s : { ...s, running: false, rpm: IDLE_RPM };
   }
-  return s.key && s.start && observe(s).motor === "gira" ? { ...s, running: true, start: false, rpm: IDLE_RPM } : s;
+  const seen = observe(s);
+  return s.key && s.start && seen.motor === "gira" && seen.spark ? { ...s, running: true, start: false, rpm: IDLE_RPM } : s;
 }
 
 /* Quema los fusibles sobrecargados. Llamar después de cada acción. */
@@ -243,6 +326,7 @@ export function observe(s: BikeState) {
     turnLamp: glow("testigoGiro"),
     horn: hornVolts >= 9 ? ("suena" as const) : hornVolts >= 1.5 ? ("suena apenas" as const) : ("callada" as const),
     /* Con menos carga que las dos lámparas de un lado, parpadea más rápido. */
+    spark: ignition(s, r).spark,
     fastBlink: load > 0.3 && load < 2.2,
     high: glow("faroAlta"),
     lowBeam: glow("faroBaja"),
@@ -320,8 +404,8 @@ export function delivers(s: BikeState) {
   type Seen = ReturnType<typeof observe>;
   const lit = (o: Seen, on: (keyof Seen["turns"])[]) => (Object.keys(o.turns) as (keyof Seen["turns"])[]).every((k) => o.turns[k] === (on.includes(k) ? "encendida" : "apagada"));
   const tests: [Partial<BikeState>, (o: Seen) => boolean][] = [
-    [{ start: true }, (o) => o.motor === "gira"],
-    [{ start: true, neutral: false, clutch: true }, (o) => o.motor === "gira"],
+    [{ start: true }, (o) => o.motor === "gira" && o.spark],
+    [{ start: true, neutral: false, clutch: true }, (o) => o.motor === "gira" && o.spark],
     [{}, (o) => o.lamp && o.stop === "apagada" && o.horn === "callada"],
     [{ brakeFront: true }, (o) => o.stop === "encendida" && lit(o, [])],
     [{ brakeRear: true }, (o) => o.stop === "encendida" && lit(o, [])],

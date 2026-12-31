@@ -132,8 +132,25 @@ const chargePaths: Record<string, [number, number][]> = {
   "verde-trasero": [[1030, 412], [1030, FLOOR]],
 };
 
+/* Tablero de encendido. */
+const sparkBoxes: Partial<Record<PartId, Box>> = {
+  llave: { x: 40, y: 30, w: 170, h: 98, side: "bottom", pins: { BAT1: 80, BAT2: 160 } },
+  icm: { x: 290, y: 30, w: 320, h: 98, side: "bottom", pins: { B: 330, G: 405, P: 480, C: 560 } },
+  bobinaEnc: { x: 700, y: 30, w: 210, h: 98, side: "bottom", pins: { P: 740, HT: 860 } },
+  captador: { x: 400, y: 402, w: 170, h: 120, side: "top", pins: { P: 480 } },
+  bujia: { x: 780, y: 402, w: 160, h: 120, side: "top", pins: { T: 860 } },
+};
+const sparkPaths: Record<string, [number, number][]> = {
+  "rojo-negro-icm": across(160, 330, 200),
+  "verde-icm": [[405, TOP], [405, 260], [340, 260], [340, 580]],
+  "azul-amarillo": [[480, 378], [480, TOP]],
+  "negro-amarillo": across(560, 740, 200),
+  "cable-bujia": [[860, TOP], [860, 378]],
+};
+
 export const boards: Record<System, BoardLayout> = {
   arranque: { width: 1200, height: 680, chassisY: 640, groundX: 600, boxes: startBoxes, paths: startPaths },
   luces: { width: 1360, height: 730, chassisY: CHASSIS, groundX: 600, splice: [685, 412], boxes: lightBoxes, paths: lightPaths },
   carga: { width: 1150, height: 750, chassisY: FLOOR, groundX: 480, splice: [1030, 412], boxes: chargeBoxes, paths: chargePaths },
+  encendido: { width: 980, height: 620, chassisY: 580, groundX: 620, boxes: sparkBoxes, paths: sparkPaths },
 };

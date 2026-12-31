@@ -131,7 +131,7 @@ export function Board(p: BoardProps) {
           <g key={part} role="button" tabIndex={0} aria-label={parts[part].name} onClick={() => p.onSelectPart(part)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && p.onSelectPart(part)} style={{ cursor: "pointer" }}>
             <rect x={box.x} y={box.y} width={box.w} height={box.h} rx={8} fill={lamp ? "#fefce8" : "#ffffff"} stroke={selected ? "#2563eb" : LINE} strokeWidth={selected ? 4 : 2} />
             <g transform={`translate(${art.icon.x}, ${art.icon.y}) scale(${art.icon.scale})`}>
-              <PartIcon part={part} state={{ relay: p.status.relay, lamp: p.status.lamp, motor: p.status.motor, key: p.bike.key, start: p.bike.start, clutch: p.bike.clutch, blown: p.bike.blown.includes(part), glow: iconGlow(part, p.status, p.bike.headlight), headlight: p.bike.headlight, flash: p.bike.flash, turn: p.bike.turn, pressed: pressedOf(part, p.bike), horn: p.status.horn }} />
+              <PartIcon part={part} state={{ relay: p.status.relay, lamp: p.status.lamp, motor: p.status.motor, key: p.bike.key, start: p.bike.start, clutch: p.bike.clutch, blown: p.bike.blown.includes(part), glow: iconGlow(part, p.status, p.bike.headlight), headlight: p.bike.headlight, spark: p.status.spark, flash: p.bike.flash, turn: p.bike.turn, pressed: pressedOf(part, p.bike), horn: p.status.horn }} />
             </g>
             {art.labels.map((label, i) => (
               <text key={i} x={label.x} y={label.y} textAnchor={label.anchor} fontSize={14} fontWeight={700} fill={INK}>

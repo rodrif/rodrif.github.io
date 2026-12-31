@@ -14,6 +14,7 @@ export type IconState = {
   pressed?: boolean;
   horn?: "callada" | "suena apenas" | "suena";
   headlight?: "alta" | "baja";
+  spark?: boolean;
 };
 
 const GLOW_OPACITY = { apagada: 0.12, débil: 0.5, encendida: 1 } as const;
@@ -262,6 +263,53 @@ export function PartIcon({ part, state }: { part: PartId; state: IconState }) {
         </g>
       );
     }
+    case "icm":
+      return (
+        <g aria-hidden>
+          <rect x={4} y={6} width={32} height={28} rx={3} fill="#e2e8f0" stroke={LINE} strokeWidth={1.5} />
+          <rect x={12} y={12} width={16} height={10} rx={1} fill="#334155" />
+          <circle cx={30} cy={27} r={4} fill="#f59e0b" stroke="#92400e" strokeWidth={1} />
+        </g>
+      );
+    case "captador": {
+      const turning = state.motor !== "quieto";
+      return (
+        <g aria-hidden>
+          <circle cx={20} cy={20} r={13} fill="#e2e8f0" stroke={LINE} strokeWidth={1.5} />
+          <circle cx={20} cy={20} r={7} fill="none" stroke={turning ? "#2563eb" : INK} strokeWidth={2.5} />
+          <rect x={28} y={5} width={6} height={9} rx={1} fill="#475569" />
+        </g>
+      );
+    }
+    case "bobinaEnc":
+      return (
+        <g aria-hidden>
+          <rect x={5} y={7} width={24} height={26} rx={3} fill="#e2e8f0" stroke={LINE} strokeWidth={1.5} />
+          <line x1={9} y1={14} x2={25} y2={14} stroke={INK} strokeWidth={2} />
+          <line x1={9} y1={20} x2={25} y2={20} stroke={INK} strokeWidth={2} />
+          <line x1={9} y1={26} x2={25} y2={26} stroke={INK} strokeWidth={2} />
+          <circle cx={33} cy={20} r={3} fill={INK} />
+        </g>
+      );
+    case "bujia":
+      return (
+        <g aria-hidden>
+          <rect x={16} y={0} width={8} height={11} rx={2} fill="#f8fafc" stroke={LINE} strokeWidth={1.2} />
+          <rect x={11} y={11} width={18} height={7} rx={1} fill="#94a3b8" stroke={LINE} strokeWidth={1.2} />
+          <rect x={14} y={18} width={12} height={12} fill="#cbd5e1" stroke={LINE} strokeWidth={1.2} />
+          {[21, 24, 27].map((y) => (
+            <line key={y} x1={14} y1={y} x2={26} y2={y} stroke={LINE} strokeWidth={1} />
+          ))}
+          <line x1={20} y1={30} x2={20} y2={33} stroke={INK} strokeWidth={2.2} />
+          <path d="M26 30V39H19" fill="none" stroke={INK} strokeWidth={2} />
+          {state.spark && (
+            <>
+              <circle cx={20} cy={36} r={7} fill="#fde047" opacity={0.55} />
+              <polyline points="20,33 18,35 22,36 20,39" fill="none" stroke="#1d4ed8" strokeWidth={1.8} strokeLinejoin="round" />
+            </>
+          )}
+        </g>
+      );
     default:
       return null;
   }

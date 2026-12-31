@@ -37,6 +37,10 @@ export const partCosts: Record<PartId, { price: number; minutes: number }> = {
   faro: { price: 12, minutes: 15 },
   luzTablero: { price: 6, minutes: 20 },
   testigoAlta: { price: 5, minutes: 15 },
+  icm: { price: 160, minutes: 20 },
+  captador: { price: 90, minutes: 60 },
+  bobinaEnc: { price: 70, minutes: 25 },
+  bujia: { price: 10, minutes: 5 },
 };
 
 /* Costo de cada nivel de pista, en créditos. */

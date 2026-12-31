@@ -26,4 +26,12 @@ export const cases: { id: string; system: System; fault: FaultId; complaint: str
   { id: "22", system: "carga", fault: "sulfato:verde-faro", complaint: "“El faro prende apenas o no prende. El tablero y la luz de atrás, bien.”" },
   { id: "23", system: "carga", fault: "regulador-luz", complaint: "“Cada dos por tres se me queman las lámparas. Cuando acelero alumbran muchísimo.”" },
   { id: "24", system: "carga", fault: "corte:verde-regulador", complaint: "“Se me queman las lámparas y encima se descarga la batería.”" },
+  { id: "25", system: "encendido", fault: "bujia", complaint: "“Se ahogó, y desde entonces gira pero no arranca.”" },
+  { id: "26", system: "encendido", fault: "captador", complaint: "“Gira bien, tiene nafta y no arranca. Le cambié la bujía y nada.”" },
+  { id: "27", system: "encendido", fault: "corte:negro-amarillo", complaint: "“Dejó de arrancar después de que le sacaron el tanque para pintarlo.”" },
+  { id: "28", system: "encendido", fault: "icm", complaint: "“Se apagó andando y no arrancó más. Gira con fuerza.”" },
+  { id: "29", system: "encendido", fault: "bobina-encendido", complaint: "“No arranca. Ya le cambiaron la bujía y el módulo.”" },
+  { id: "30", system: "encendido", fault: "sulfato:rojo-negro-icm", complaint: "“Desde que la lavé gira y no arranca. Las luces y la bocina andan bien.”" },
+  { id: "31", system: "encendido", fault: "captador-debil", complaint: "“Empezó a costarle arrancar y ahora directamente no arranca.”" },
+  { id: "32", system: "encendido", fault: "corte:verde-icm", complaint: "“Gira y no arranca. El mecánico anterior dijo que al módulo le llegan 12 voltios.”" },
 ];

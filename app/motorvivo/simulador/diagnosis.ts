@@ -1,6 +1,6 @@
-import { applyFuses, measure, newBike, observe, pointName, TEST_RPM, testLamp, voltsToGround, type BikeState, type Mode } from "./bike.ts";
+import { applyFuses, measure, newBike, observe, peaksToGround, pointName, sparkTest, TEST_RPM, testLamp, voltsToGround, waveform, type BikeState, type Mode } from "./bike.ts";
 import { boards } from "./board-layout.ts";
-import { faultInfo, parts, wires, type FaultId, type Fix, type System } from "./circuit.ts";
+import { faultInfo, HIGH_VOLTAGE, parts, wires, type FaultId, type Fix, type System } from "./circuit.ts";
 import { allFaults } from "./random.ts";
 
 /* Razona como un mecánico: guarda qué fallas siguen siendo posibles y busca la medición que más descarta. */
@@ -19,7 +19,8 @@ const SCENARIOS: { change: Controls; text: string }[] = [
   { change: { running: true, rpm: TEST_RPM, headlight: "baja" }, text: "con el motor a 5.000 rpm y luz baja" },
 ];
 
-export type Tool = Mode | "L";
+/* L: lámpara de prueba. P: pico, con adaptador u osciloscopio. S: prueba de chispa, sin puntas. */
+export type Tool = Mode | "L" | "P" | "S";
 /* `bike` es el estado al medir; `repaired`, lo ya cambiado; `started`, si alguna vez se pulsó el arranque. */
 export type Reading = { tool: Tool; red: string; black: string; bike: BikeState; repaired: Fix[]; started: boolean };
 
@@ -44,7 +45,7 @@ function behaviour(fault: FaultId, i: number): string {
   }
   return known;
 }
-const starts = (fault: FaultId) => behaviour(fault, 1).includes('"motor":"gira"');
+const starts = (fault: FaultId) => behaviour(fault, 1).includes('"motor":"gira"') && behaviour(fault, 1).includes('"spark":true');
 const behavesLike = (a: FaultId, b: FaultId) => SCENARIOS.every((_, i) => behaviour(a, i) === behaviour(b, i));
 
 /* Fallas que se comportan igual que la real en todos los mandos. */
@@ -64,6 +65,8 @@ function asIf(fault: FaultId, r: Reading): BikeState {
 const VOLTS_ALIKE = 0.8;
 function read(s: BikeState, r: Reading): number | string {
   if (r.tool === "L") return testLamp(s, r.red, r.black);
+  if (r.tool === "S") return sparkTest(s);
+  if (r.tool === "P") return waveform(s, r.red, r.black).peak;
   const m = measure(s, r.tool, r.red, r.black);
   return m.value === null ? m.reason : m.value;
 }
@@ -86,7 +89,8 @@ export const lookAtFuses = (suspects: FaultId[], actual: FaultId) => suspects.fi
 
 export type Step =
   | { kind: "fusibles"; next: FaultId[] }
-  | { kind: "medir"; tool: "V" | "V~"; point: string; scenario: string; change: Controls; volts: number; healthy: number; next: FaultId[] };
+  | { kind: "chispa"; next: FaultId[] }
+  | { kind: "medir"; tool: "V" | "V~" | "P"; point: string; scenario: string; change: Controls; volts: number; healthy: number; next: FaultId[] };
 
 /* Mejor paso siguiente: el que deja, en promedio, menos lugares posibles. */
 export function bestStep(suspects: FaultId[], actual: FaultId, system: System): Step | null {
@@ -104,6 +108,17 @@ export function bestStep(suspects: FaultId[], actual: FaultId, system: System): 
     bestScore = score([...looks.values()]) - 1;
   }
 
+  const cranking = { key: true, start: true };
+  const sparkOf = (f: FaultId) => sparkTest(applyFuses({ ...newBike(f), ...cranking }));
+  if (system === "encendido") {
+    const groups = [...new Set(suspects.map(sparkOf))].map((result) => suspects.filter((f) => sparkOf(f) === result));
+    /* El manual empieza por la chispa: se prefiere si descarta algo. */
+    if (groups.length > 1 && score(groups) - 5 < bestScore) {
+      bestScore = score(groups) - 5;
+      best = { kind: "chispa", next: groups.find((g) => g.includes(actual))! };
+    }
+  }
+
   const board = boards[system];
   const points = Object.entries(board.boxes).flatMap(([part, box]) => Object.keys(box!.pins).flatMap((pin) => [`${part}.${pin}`, `${part}.${pin}~`]));
   for (const { change, text } of SCENARIOS) {
@@ -111,11 +126,14 @@ export function bestStep(suspects: FaultId[], actual: FaultId, system: System): 
     const state = (f: FaultId | null) => applyFuses({ ...newBike(f), key: true, ...change });
     /* Se prefiere medir con el mando que está fallando. */
     const offTopic = JSON.stringify(observe(state(actual))) === JSON.stringify(observe(state(null))) ? 0.4 : 0;
-    for (const tool of change.running ? (["V", "V~"] as const) : (["V"] as const)) {
-      const volts = suspects.map((f) => voltsToGround(state(f), tool));
-      const actualVolts = voltsToGround(state(actual), tool);
-      const healthy = voltsToGround(state(null), tool);
+    const tools = change.running ? (["V", "V~"] as const) : change.start && system === "encendido" ? (["V", "P"] as const) : (["V"] as const);
+    for (const tool of tools) {
+      const potentials = (f: FaultId | null) => (tool === "P" ? peaksToGround(state(f)) : voltsToGround(state(f), tool));
+      const volts = suspects.map(potentials);
+      const actualVolts = potentials(actual);
+      const healthy = potentials(null);
       for (const point of points) {
+        if (HIGH_VOLTAGE.includes(point.replace("~", ""))) continue;
         const values = volts.map((v, i) => ({ v: v(point), f: suspects[i] })).sort((x, y) => x.v - y.v);
         const groups: FaultId[][] = [];
         values.forEach(({ v, f }, i) => {
@@ -147,11 +165,15 @@ export function shortPath(actual: FaultId, system: System): Step[] {
   return steps;
 }
 
-const volt = (v: number) => `${(Math.abs(v) < 0.005 ? 0 : v).toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} V`;
+const volt = (v: number) => `${(Math.abs(v) < 0.05 ? 0 : v).toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} V`;
 const count = (n: number) => (n === 1 ? "un solo lugar posible" : `${n} lugares posibles`);
 
+const WHAT = { V: "tensión", "V~": "tensión alterna", P: "el pico de tensión" };
+
 export const stepText = (s: Step) =>
-  s.kind === "fusibles" ? "Mirar los fusibles." : `Medir tensión${s.tool === "V~" ? " alterna" : ""} entre ${pointName(s.point)} y masa, ${s.scenario}: ${volt(s.volts)} (sana: ${volt(s.healthy)}).`;
+  s.kind === "fusibles" ? "Mirar los fusibles." : s.kind === "chispa" ? "Probar la chispa con una bujía buena." : `Medir ${WHAT[s.tool]} entre ${pointName(s.point)} y masa, ${s.scenario}: ${volt(s.volts)} (sana: ${volt(s.healthy)}).`;
+
+const sparkOfBike = (f: FaultId) => sparkTest(applyFuses({ ...newBike(f), key: true, start: true }));
 
 /* Tres niveles: por dónde seguir, qué medir y qué significa. */
 export function hint(level: number, suspects: FaultId[], actual: FaultId, system: System): string {
@@ -162,10 +184,11 @@ export function hint(level: number, suspects: FaultId[], actual: FaultId, system
     if (level < 2) return "Ya tenés datos suficientes: todo apunta a un solo lugar. Repasá lo que mediste.";
     return `Queda un solo sospechoso: ${placeName(places(suspects)[0])}.`;
   }
-  if (level === 0) return `Quedan ${count(left)}. ${step.kind === "fusibles" ? "Antes de medir, empezá por lo que se ve a simple vista." : `Conviene medir tensión${step.tool === "V~" ? " alterna" : ""} ${step.scenario}.`}`;
-  if (level === 1) return step.kind === "fusibles" ? "Mirá si hay algún fusible cortado." : `${step.tool === "V~" ? "Pasá el tester a V~. " : ""}Poné la roja en ${pointName(step.point)} y la negra en masa, ${step.scenario}.`;
+  if (level === 0) return `Quedan ${count(left)}. ${step.kind === "fusibles" ? "Antes de medir, empezá por lo que se ve a simple vista." : step.kind === "chispa" ? "Primero averiguá si hay chispa." : `Conviene medir ${WHAT[step.tool]} ${step.scenario}.`}`;
+  if (level === 1) return step.kind === "fusibles" ? "Mirá si hay algún fusible cortado." : step.kind === "chispa" ? "Usá “Probar chispa” mientras das arranque: pone una bujía buena en el capuchón." : `${step.tool === "V" ? "" : `Pasá a ${step.tool === "P" ? "Pico" : "V~"}. `}Poné la roja en ${pointName(step.point)} y la negra en masa, ${step.scenario}.`;
   const names = places(step.next).map(placeName);
   const after = names.length === 1 ? `Queda un solo lugar: ${names[0]}.` : `Quedan ${names.length}: ${names.join("; ")}.`;
+  if (step.kind === "chispa") return `Con una bujía buena, en esta ${sparkOfBike(actual)}. ${after}`;
   return step.kind === "fusibles" ? `${fusesOf(actual) ? "Hay un fusible cortado." : "Los fusibles están sanos."} ${after}` : `En una moto sana ahí hay ${volt(step.healthy)} y en esta ${volt(step.volts)}. ${after}`;
 }
 
@@ -176,6 +199,7 @@ export function lessonFor(fault: FaultId): { href: string; title: string } {
   const { fix } = faultInfo(fault);
   const lesson = (path: string, title: string) => ({ href: `/motorvivo/${path}`, title });
   if (/^(regulador|estator)/.test(fault) || ("wire" in fix && ["rojo-blanco", "blanco", "amarillo-regulador", "verde-regulador"].includes(fix.wire))) return lesson("electricidad/carga", "El sistema de carga");
+  if (("wire" in fix && ["rojo-negro-icm", "verde-icm", "azul-amarillo", "negro-amarillo"].includes(fix.wire)) || ("part" in fix && ["icm", "captador", "bobinaEnc", "bujia"].includes(fix.part))) return lesson("electricidad/encendido", "Encendido");
   if ("wire" in fix) return lesson("electricidad/circuito", "El circuito eléctrico");
   if (fix.part === "bateria") return lesson("electricidad/bateria", "La batería");
   if (["rele", "motor", "boton", "embrague", "diodo", "neutro"].includes(fix.part)) return lesson("transmision/arranque", "El arranque");

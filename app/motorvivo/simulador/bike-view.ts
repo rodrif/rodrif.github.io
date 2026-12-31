@@ -32,6 +32,10 @@ export const spots: Record<PartId, { at: [number, number, number]; from: [number
   conmutadorFaro: { at: [0.2, 1.175, 0.3], from: [0.5, 1.67, -0.2], place: "En el puño izquierdo" },
   faro: { at: [0, 0.9, 0.655], from: [0.6, 1.05, 1.5], place: "En la óptica delantera" },
   luzTablero: { at: [0.03, 1.12, 0.46], from: [0.23, 1.72, -0.14], place: "En el tablero" },
+  icm: { at: [0.05, 0.8, -0.02], from: [0.9, 1.25, 0.1], place: "Bajo el tanque" },
+  bobinaEnc: { at: [0.03, 0.78, 0.17], from: [0.85, 1.15, 0.45], place: "Bajo el tanque, adelante" },
+  bujia: { at: [0.075, 0.66, 0.2], from: [0.75, 0.95, 0.75], place: "En la culata" },
+  captador: { at: [0.12, 0.43, 0.17], from: [0.95, 0.6, 0.45], place: "Detrás de la tapa izquierda del motor" },
   testigoAlta: { at: [-0.04, 1.13, 0.47], from: [0.16, 1.73, -0.13], place: "En el tablero" },
 };
 
