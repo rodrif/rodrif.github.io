@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { discard, fiFaults, hint, narrow, placesLeft, randomFault, complaintFor, shortPath, stepText, suspectsFor } from "./fi-diagnosis.ts";
-import { blinks, codes, fiDelivers, fiFaultInfo, fiFlow, fiMeasure, fiObserve, fiPeak, fiPressure, fiRepairWire, fiReplace, fiSettle, newFi, setJumper } from "./fi.ts";
+import { blinks, codes, fiActuate, fiDelivers, fiEcuData, fiFaultInfo, fiFlow, fiMeasure, fiObserve, fiPeak, fiPressure, fiRepairWire, fiReplace, fiSettle, newFi, setJumper } from "./fi.ts";
 import { fiCases } from "./fi-cases.ts";
 import { fiConnectors, fiParts, fiWires } from "./fi-circuit.ts";
 
@@ -149,6 +149,50 @@ test("pistas y sorteo", () => {
   assert.match(hint(2, suspectsFor("manguera"), "manguera"), /200 kPa/);
   assert.match(hint(2, ["tp"], "tp"), /Unidad de sensores/);
   for (let i = 0; i < 10; i++) assert.notEqual(randomFault("tp"), "tp");
+});
+
+test("escáner: lo que la central ve y lo que cree", () => {
+  const idle = fiEcuData(on());
+  between(idle.tp, 0, 2, "acelerador cerrado");
+  between(fiEcuData(on(null, { throttleOpen: true })).tp, 97, 100, "acelerador a fondo");
+  between(idle.eot, 18, 23, "aceite frío");
+  between(idle.iat, 22, 28, "aire");
+  between(idle.map, 98, 104, "presión atmosférica");
+  const warm = { running: true, hot: true };
+  between(fiEcuData(on(null, warm)).eot, 77, 84, "aceite caliente");
+  assert.equal(fiEcuData(on(null, warm)).rpm, 1400);
+  /* Los voltios del escáner son los de la caja de pines. */
+  between(idle.eotV - volts(on(), pin(24)), -0.05, 0.05, "mismo dato");
+  /* Con código, muestra el valor de reemplazo del manual. */
+  assert.equal(fiEcuData(on("eot")).eot, 151);
+  assert.equal(fiEcuData(on("iat")).iat, 35);
+  assert.equal(fiEcuData(on("tp", { throttleOpen: true })).tp, 0);
+  assert.equal(fiEcuData(on("map")).map, 101.3);
+  /* Corridos: sin código, pero el dato es falso. */
+  assert.deepEqual(codes(on("eot-corrido", warm)), []);
+  assert.ok(fiEcuData(on("eot-corrido", warm)).eot < 50);
+  assert.deepEqual(codes(on("tp-corrido")), []);
+  assert.ok(fiEcuData(on("tp-corrido")).tp > 5);
+  assert.ok(volts(on("tp-corrido"), pin(5)) > 0.71);
+  assert.equal(fiEcuData(on("ckp", { start: true })).rpm, 0);
+  assert.equal(fiEcuData(on(null, { start: true })).rpm, 400);
+});
+
+test("escáner: comunicación y pruebas activas", () => {
+  const link = (f, more) => fiObserve(on(f, more)).scanner;
+  assert.deepEqual(link(null), { on: true, link: true });
+  assert.deepEqual(link("corte:fi-amarillo-escaner"), { on: true, link: false });
+  for (const f of ["corte:fi-negro-azul-conector", "corte:fi-verde-negro-conector"]) assert.deepEqual(link(f), { on: false, link: false }, f);
+  assert.deepEqual(fiObserve({ ...newFi(null) }).scanner, { on: false, link: false });
+  assert.deepEqual(link("corte:fi-negro-azul-central"), { on: true, link: false });
+  for (const what of ["bomba", "inyector", "luz"]) assert.equal(fiActuate(on(), what), true, what);
+  assert.equal(fiActuate(on("bomba"), "bomba"), false);
+  assert.equal(fiActuate(on("inyector"), "inyector"), false);
+  assert.equal(fiActuate(on("inyector-tapado"), "inyector"), true);
+  assert.equal(fiActuate(on("mil"), "luz"), false);
+  /* La lista en vivo descarta sin perder la falla. */
+  const left = narrow(suspectsFor("eot-corrido"), "eot-corrido", { tool: "datos", red: "", black: "", bike: on("eot-corrido", { running: true, hot: true }), repaired: [] });
+  assert.deepEqual(left, ["eot-corrido"]);
 });
 
 test("borrado de la memoria", () => {

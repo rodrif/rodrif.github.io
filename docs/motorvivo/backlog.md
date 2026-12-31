@@ -243,8 +243,8 @@ Plan completo en [plan-simulador.md](plan-simulador.md).
 | 6.2. Mecánica: desarmar y medir piezas | Terminado |
 | 7. Aula: cuentas, grupos y resultados | En pausa |
 | 5.1a. Inyección, en la CG150 a inyección: central, sensores, luz de falla, caja de pines y 8 casos | Terminado |
-| 5.1b. Inyección: presión de nafta, inyector, bomba, válvula de ralentí, práctica libre, pistas e informe | En revisión |
-| 5.2. Escáner: leer y borrar códigos, sensores en vivo | Pendiente |
+| 5.1b. Inyección: presión de nafta, inyector, bomba, válvula de ralentí, práctica libre, pistas e informe | Terminado |
+| 5.2. Escáner: leer y borrar códigos, sensores en vivo y pruebas activas | En revisión |
 | 8. CAN bus, en una moto que lo tenga | Más adelante. Necesita otro manual |
 | 9. Inyección en autos: Honda Fit | Más adelante. Necesita el manual |
 

@@ -2,18 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { blinks, LONG, type FiLight } from "../fi.ts";
+import { blinks, FI_CODES, LONG, type FiLight } from "../fi.ts";
 
-const CODES: [number, string][] = [
-  [1, "Presión de admisión"],
-  [7, "Temperatura del aceite"],
-  [8, "Posición del acelerador"],
-  [9, "Temperatura del aire"],
-  [12, "Inyector"],
-  [21, "Oxígeno"],
-  [29, "Válvula de ralentí"],
-  [54, "Inclinación"],
-];
 const ERASED = [
   { on: true, ms: 250 },
   { on: false, ms: 250 },
@@ -122,7 +112,7 @@ export function FaultLight({
       <details className="text-sm text-slate-800">
         <summary className="cursor-pointer font-semibold">Tabla de códigos</summary>
         <dl className="mt-2 grid max-w-xs grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-          {CODES.map(([code, name]) => (
+          {FI_CODES.map(([code, name]) => (
             <div key={code} className="contents">
               <dt className="text-right font-semibold tabular-nums">{code}</dt>
               <dd>{name}</dd>

@@ -12,7 +12,7 @@ import { costNote, invoice, type Item } from "../costs.ts";
 import { complaintFor, discard, hint as hintText, narrow, placesLeft, randomFault, shortPath, stepItems, stepText, suspectsFor, type FiReading, type FiTool } from "../fi-diagnosis.ts";
 import { fiCases } from "../fi-cases.ts";
 import type { FiPartId } from "../fi-circuit.ts";
-import { FI_IDLE, fiDelivers, fiFaultInfo, fiFlow, fiMeasure, fiObserve, fiPeak, fiPointName, fiPressure, fiRepairWire, fiReplace, fiSettle, fiTestLamp, newFi, setJumper, type FiFault, type FiFix, type FiState } from "../fi.ts";
+import { FI_CODES, fiActuate, fiDelivers, fiEcuData, fiErase, fiFaultInfo, fiFlow, fiIdle, fiMeasure, fiObserve, fiPeak, fiPointName, fiPressure, fiRepairWire, fiReplace, fiSettle, fiTestLamp, newFi, setJumper, type FiActuator, type FiChannel, type FiFault, type FiFix, type FiState } from "../fi.ts";
 import { EMPTY_PRACTICE, practiceStore } from "../practice-store.ts";
 import { BikeSwitch } from "./bike-switch.tsx";
 import { Board, type BoardStatus, type Color, type Selection } from "./board.tsx";
@@ -23,14 +23,15 @@ import { nearestPoint, pointPositions, type Pt } from "./geometry.ts";
 import { Toolbar, displayFor, type Tool } from "./meter.tsx";
 import { DeliveryPanel, InvoicePanel, LogPanel, SelectionPanel } from "./panels.tsx";
 import { PinBox } from "./pin-box.tsx";
+import { Scanner, type ScanChannel, type Screen } from "./scanner.tsx";
 
 const BikeScene = dynamic(() => import("./bike-scene.tsx"), { ssr: false, loading: () => <p className="flex h-full items-center justify-center text-sm text-slate-600">Cargando la moto…</p> });
 
 type Probes = Record<Color, string | null>;
 type Drag = { color: Color; x: number; y: number; snap: string | null };
 type System = "fi-sensores" | "fi-alimentacion";
-/* La línea de nafta no es un tablero eléctrico: se muestra en su lugar. */
-type Section = System | "nafta";
+/* La línea de nafta y el escáner no son tableros eléctricos: se muestran en su lugar. */
+type Section = System | "nafta" | "escaner";
 type Work = { id: string; fault: FiFault; complaint: string };
 type Entry = { kind: "reading"; text: string; reading: FiReading } | { kind: "change"; text: string; needed: boolean; fix: FiFix };
 type Confirm = null | "giveup" | "new" | "guided" | "free";
@@ -38,6 +39,7 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: "fi-sensores", label: "Sensores" },
   { id: "fi-alimentacion", label: "Alimentación" },
   { id: "nafta", label: "Nafta" },
+  { id: "escaner", label: "Escáner" },
 ];
 const TOOLS: Tool[] = ["V", "Ω", "Lámpara", "Pico"];
 const NO_PROBES: Probes = { red: null, black: null };
@@ -52,6 +54,29 @@ const PART_IDS = (Object.keys(spots) as PartId[]).filter((id) => id.startsWith("
 /* Lo que esta moto no tiene en sus tableros. */
 const DARK: Omit<BoardStatus, "motor" | "spark" | "fi"> = { relay: false, lamp: false, stop: "apagada", turns: { giroDI: "apagada", giroDD: "apagada", giroTI: "apagada", giroTD: "apagada" }, turnLamp: "apagada", horn: "callada", high: "apagada", lowBeam: "apagada", tail: "apagada", dash: "apagada", highLamp: "apagada" };
 const REST = { headlight: "baja", clutch: false, neutral: true, flash: true, turn: "centro", brakeFront: false, brakeRear: false, horn: false } as const;
+
+const CHANNELS: (Omit<ScanChannel, "value" | "id"> & { id: FiChannel })[] = [
+  { id: "rpm", label: "Régimen", unit: "rpm", digits: 0, min: 0, max: 9000 },
+  { id: "battery", label: "Alimentación de la central", unit: "V", digits: 1, min: 0, max: 16 },
+  { id: "tp", label: "Acelerador", unit: "%", digits: 0, min: 0, max: 100 },
+  { id: "tpV", label: "Acelerador, señal", unit: "V", digits: 2, min: 0, max: 5 },
+  { id: "map", label: "Presión de admisión", unit: "kPa", digits: 0, min: 0, max: 120 },
+  { id: "mapV", label: "Presión, señal", unit: "V", digits: 2, min: 0, max: 5 },
+  { id: "eot", label: "Temperatura del aceite", unit: "°C", digits: 0, min: 0, max: 160 },
+  { id: "eotV", label: "Temperatura del aceite, señal", unit: "V", digits: 2, min: 0, max: 5 },
+  { id: "iat", label: "Temperatura del aire", unit: "°C", digits: 0, min: 0, max: 80 },
+  { id: "iatV", label: "Temperatura del aire, señal", unit: "V", digits: 2, min: 0, max: 5 },
+  { id: "o2V", label: "Oxígeno, señal", unit: "V", digits: 2, min: 0, max: 1 },
+  { id: "tiltV", label: "Inclinación, señal", unit: "V", digits: 2, min: 0, max: 5 },
+  { id: "injection", label: "Tiempo de inyección", unit: "ms", digits: 1, min: 0, max: 12 },
+  { id: "advance", label: "Avance del encendido", unit: "°", digits: 0, min: 0, max: 40 },
+];
+const TESTS: { id: FiActuator; label: string; yes: string; no: string }[] = [
+  { id: "bomba", label: "Accionar la bomba", yes: "Se oye girar la bomba.", no: "No se oye nada." },
+  { id: "inyector", label: "Accionar el inyector", yes: "Se oye el clic del inyector.", no: "No se oye nada." },
+  { id: "luz", label: "Encender la luz de falla", yes: "La luz del tablero prende.", no: "La luz no prende." },
+];
+const codeText = (list: number[]) => list.map((code) => ({ code: String(code), text: FI_CODES.find(([n]) => n === code)?.[1] ?? "" }));
 
 const practiceNumbers = practiceStore("motorvivo:fi-practice");
 
@@ -131,7 +156,9 @@ export function FiSimulator() {
   const [bike, setBike] = useState<FiState>(() => newFi(fiCases[0].fault));
   const [section, setSection] = useState<Section>("fi-sensores");
   const [board, setBoard] = useState<System>("fi-sensores");
-  const system = section === "nafta" ? board : section;
+  const system = section === "nafta" || section === "escaner" ? board : section;
+  const [plugged, setPlugged] = useState(false);
+  const [screen, setScreen] = useState<Screen>("inicio");
   const [view, setView] = useState<"circuito" | "moto">("circuito");
   const [tool, setTool] = useState<Tool>("V");
   const [probes, setProbes] = useState<Probes>(NO_PROBES);
@@ -182,6 +209,7 @@ export function FiSimulator() {
   const lamp = both && tool === "Lámpara" ? fiTestLamp(bike, both.red, both.black) : null;
   const peak = both && peakTool ? fiPeak(bike, both.red, both.black) : null;
   const shown = displayFor(reading, mode);
+  const scanData = useMemo(() => (plugged && section === "escaner" && screen === "datos" ? fiEcuData(bike) : null), [plugged, section, screen, bike]);
   const bill = useMemo(() => invoice(items), [items]);
   const selectedPart = selection?.kind === "part" ? selection.id : null;
   const cold = seen.hardCold && !bike.hot;
@@ -221,6 +249,18 @@ export function FiSimulator() {
     setDelivery("idle");
     recordProbes(settled);
     if (gauge) recordPressure(settled);
+    if (plugged && section === "escaner") recordScan(settled, screen);
+  };
+  /* Mirar una pantalla del escáner es una lectura. Los datos en vivo cuentan enteros. */
+  const recordScan = (state: FiState, at: Screen) => {
+    const o = fiObserve(state);
+    if (!o.scanner.on || (at !== "codigos" && at !== "datos")) return;
+    if (!o.scanner.link) return record(state, "codigos", "", "", "Escáner: sin comunicación");
+    if (at === "datos") {
+      const d = fiEcuData(state);
+      const show = (id: FiChannel) => `${Math.round(d[id]).toLocaleString("es-AR")} ${CHANNELS.find((c) => c.id === id)!.unit}`;
+      record(state, "datos", "", "", `Escáner, ${conditions(state)}: ${show("rpm")}, acelerador ${show("tp")}, admisión ${show("map")}, aceite ${show("eot")}, aire ${show("iat")}`);
+    } else record(state, "codigos", "", "", `Escáner, códigos: ${o.codes.join(", ") || "ninguno presente"}; guardados: ${state.stored.join(", ") || "ninguno"}`);
   };
   const recordPressure = (state: FiState) => {
     if (state.key) record(state, "presion", "", "", `Presión de nafta: ${fiPressure(state)} kPa`);
@@ -268,6 +308,8 @@ export function FiSimulator() {
     repaired.current = [];
     setGauge(false);
     setFlow(null);
+    setPlugged(false);
+    setScreen("inicio");
     setHintLevel(-1);
     setHintHistory([]);
     setReport(null);
@@ -341,6 +383,37 @@ export function FiSimulator() {
     setLog((l) => [...l, gauge ? "Saqué el manómetro" : "Conecté el manómetro de nafta"]);
     setGauge(!gauge);
   };
+  const togglePlug = () => {
+    if (bike.jumper) {
+      setNotice("El puente ocupa el conector de diagnóstico: sacalo primero.");
+      return;
+    }
+    setNotice(null);
+    if (!plugged && !items.some((i) => i.kind === "escaner")) setItems((i) => [...i, { kind: "escaner" }]);
+    setLog((l) => [...l, plugged ? "Desenchufé el escáner" : "Enchufé el escáner"]);
+    setScreen("inicio");
+    setPlugged(!plugged);
+  };
+  const openScreen = (next: Screen) => {
+    setScreen(next);
+    recordScan(bike, next);
+  };
+  const eraseCodes = () => {
+    if (bike.running) return "Apagá el motor y dejá la llave en ON para borrar.";
+    const next = fiErase(bike);
+    setBike(next);
+    setDelivery("idle");
+    setLog((l) => [...l, "Borré los códigos con el escáner"]);
+    return next.stored.length ? "Se borró, pero el código volvió enseguida: la falla sigue presente." : null;
+  };
+  const actuate = (id: string) => {
+    const t = TESTS.find((x) => x.id === id)!;
+    if (bike.running || bike.start) return "Primero apagá el motor.";
+    const text = fiActuate(bike, t.id) ? t.yes : t.no;
+    setLog((l) => [...l, `Escáner, ${t.label.toLowerCase()}: ${text}`]);
+    record(bike, "activar", t.id, "", `Escáner, ${t.label.toLowerCase()}: ${text.replace(/\.$/, "")}`);
+    return text;
+  };
   const measureFlow = () => {
     const missing = !boxed ? "Conectá la caja de pines: hay que poner el pin 8 a masa." : bike.running ? "Apagá el motor para medir el caudal." : !bike.key ? "Poné la llave en ON para que la bomba reciba tensión." : null;
     setNotice(missing);
@@ -376,6 +449,10 @@ export function FiSimulator() {
     if (peakTool) recordProbes(next);
   };
   const toggleJumper = () => {
+    if (plugged) {
+      setNotice("El escáner ocupa el conector de diagnóstico: desenchufalo primero.");
+      return;
+    }
     setErasing(ERASE_SECONDS);
     setBulbCheck(false);
     setBike(setJumper(bike, !bike.jumper));
@@ -459,7 +536,8 @@ export function FiSimulator() {
 
   const switchSection = (next: Section) => {
     setSection(next);
-    if (next === "nafta") return;
+    if (next === "escaner" && plugged) recordScan(bike, screen);
+    if (next === "nafta" || next === "escaner") return;
     setBoard(next);
     if (selection?.kind === "part" && !boards[next].boxes[selection.id]) setSelection(null);
     if (selection?.kind === "wire" && !boards[next].paths[selection.id]) setSelection(null);
@@ -468,7 +546,7 @@ export function FiSimulator() {
   const selectPart = (id: PartId) => {
     setSelection({ kind: "part", id });
     if (id === "fiManguera") setSection("nafta");
-    else if (section !== "nafta" && !layout.boxes[id]) switchSection(system === "fi-sensores" ? "fi-alimentacion" : "fi-sensores");
+    else if ((section === "fi-sensores" || section === "fi-alimentacion") && !layout.boxes[id]) switchSection(system === "fi-sensores" ? "fi-alimentacion" : "fi-sensores");
   };
 
   const tipAt = (color: Color): Pt | null => {
@@ -502,7 +580,7 @@ export function FiSimulator() {
   const names = both ? `${fiPointName(both.red)}  →  ${fiPointName(both.black)}` : probes.red ? `Roja: ${fiPointName(probes.red)}` : probes.black ? `Negra: ${fiPointName(probes.black)}` : null;
   const readout = hover ? fiPointName(hover) : (hint ?? (peakTool || tool === "Lámpara" ? null : shown.hint) ?? (armed ? `Elegí el punto para la punta ${armed === "red" ? "roja" : "negra"}.` : (names ?? "Pasá el cursor o usá Tab sobre un punto para ver su nombre.")));
   const symptoms = bike.running
-    ? [seen.lag && "Responde mal al acelerar", seen.rough && bike.rpm < 2000 && "Ralentí irregular: se quiere apagar", seen.weak && bike.rpm >= 4000 && "Le falta fuerza", seen.smoke && "Echa humo negro"].filter((x): x is string => Boolean(x))
+    ? [seen.lag && "Responde mal al acelerar", seen.rough && bike.rpm < 2000 && "Ralentí irregular: se quiere apagar", seen.highIdle && bike.rpm < 3000 && "El ralentí queda acelerado", seen.weak && bike.rpm >= 4000 && "Le falta fuerza", seen.smoke && "Echa humo negro"].filter((x): x is string => Boolean(x))
     : bike.start && cold
       ? ["Le cuesta arrancar en frío"]
       : [];
@@ -591,7 +669,7 @@ export function FiSimulator() {
           {bike.running ? (
             <label className="col-span-2 flex flex-[1.6] items-center gap-2 rounded-md px-2 py-1 text-sm font-semibold">
               <span className="whitespace-nowrap tabular-nums">{bike.rpm.toLocaleString("es-AR")} rpm</span>
-              <input type="range" min={FI_IDLE} max={8000} step={200} value={bike.rpm} aria-label="Acelerador" onChange={(e) => update({ ...bike, rpm: Number(e.target.value) })} className="min-w-0 flex-1 accent-slate-900" />
+              <input type="range" min={fiIdle(bike)} max={8000} step={200} value={bike.rpm} aria-label="Acelerador" onChange={(e) => update({ ...bike, rpm: Number(e.target.value) })} className="min-w-0 flex-1 accent-slate-900" />
             </label>
           ) : (
             <Button variant="outline" aria-pressed={bike.throttleOpen} onClick={() => update({ ...bike, throttleOpen: !bike.throttleOpen })} className={control(bike.throttleOpen)}>
@@ -632,7 +710,7 @@ export function FiSimulator() {
             </Button>
           ))}
         </div>
-        {section !== "nafta" && (
+        {(section === "fi-sensores" || section === "fi-alimentacion") && (
         <div role="tablist" aria-label="Vista" className="flex gap-2">
           {(["circuito", "moto"] as const).map((v) => (
             <Button key={v} role="tab" aria-selected={view === v} variant={view === v ? "default" : "outline"} onClick={() => setView(v)} className="h-10">
@@ -643,7 +721,31 @@ export function FiSimulator() {
         )}
       </div>
 
-      {section === "nafta" ? (
+      {section === "escaner" ? (
+        <Scanner
+          plugged={plugged}
+          on={seen.scanner.on}
+          link={seen.scanner.link}
+          screen={screen}
+          onPlug={togglePlug}
+          onScreen={openScreen}
+          onErase={eraseCodes}
+          onTest={actuate}
+          vehicle={{
+            name: "Moto 150 a inyección",
+            protocol: "línea K",
+            info: [
+              ["Vehículo", "Moto 150 a inyección, un cilindro"],
+              ["Comunicación", "Línea K, pin 30 de la central"],
+              ["Conector", "Rojo, de 4 vías"],
+              ["Códigos guardados", String(bike.stored.length)],
+            ],
+            codes: { present: codeText(seen.codes), stored: codeText(bike.stored) },
+            channels: scanData ? CHANNELS.map((c) => ({ ...c, value: scanData[c.id] })) : [],
+            tests: TESTS,
+          }}
+        />
+      ) : section === "nafta" ? (
         <FuelPanel gauge={gauge} pressure={fiPressure(bike)} flow={flow} pumping={seen.pump} injecting={bike.running} reduced={reduced} selected={selectedPart} onGauge={toggleGauge} onFlow={measureFlow} onSelect={selectPart} />
       ) : view === "circuito" ? (
         <section aria-label="Tablero" className="overflow-x-auto rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200">

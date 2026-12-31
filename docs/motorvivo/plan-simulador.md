@@ -2,7 +2,7 @@
 
 Simulador de diagnóstico: llega una moto con una orden de trabajo, el alumno investiga con instrumentos, saca, desconecta y cambia piezas, repara y entrega. Referencia: [Electude Simulator](https://simulator.electude.com/sim/help/EN.html). Se toma la forma de trabajo; el diseño, los dibujos y los casos son propios.
 
-Estado: aprobado. Etapa 1 terminada. Etapa 2 terminada. Etapa 3 terminada. Etapa 4 terminada. Entrega 6.1 terminada. Entrega 6.2 terminada. Etapa 7 en pausa: después de la 6 sigue la 5, con la 5.1a terminada y la 5.1b en revisión. Las etapas 8 y 9 quedan para más adelante.
+Estado: aprobado. Etapa 1 terminada. Etapa 2 terminada. Etapa 3 terminada. Etapa 4 terminada. Entrega 6.1 terminada. Entrega 6.2 terminada. Etapa 7 en pausa: después de la 6 sigue la 5, con la 5.1 terminada y la 5.2 en revisión. Las etapas 8 y 9 quedan para más adelante.
 
 ## Decisiones
 
@@ -119,7 +119,11 @@ Del manual: los pines y colores, las tensiones y resistencias de cada sensor, lo
 
 La línea de nafta tiene dos pruebas: presión, después de la manguera, y caudal, a la salida de la bomba. Juntas separan bomba, manguera e inyector. Del manual salen los 294 kPa y los 120 cm³; lo que marca cada falla es de práctica, igual que la tensión con la que la central vigila la válvula de ralentí.
 
-`fi-diagnosis.ts` razona como `diagnosis.ts`: 59 fallas, y todas se aíslan. La luz va primero porque es gratis. Un sensor muerto y su cable a masa marcan 0 V los dos, y se separan con el conector suelto y Ω a masa. Las pistas, el informe y los números de práctica son componentes compartidos por las dos motos.
+El escáner (`scanner.tsx`) no conoce la moto: recibe códigos, datos, pruebas y el nombre del protocolo, así que sirve para otra moto o un auto. Se alimenta del conector de diagnóstico y se comunica por la línea K; si se corta uno u otro cable, no prende o no se comunica. Muestra lo que la central cree: con un código presente, el valor de reemplazo del manual. Dos fallas son sensores corridos, que dan un valor posible pero falso y no dejan código: solo se ven comparando.
+
+Son de práctica: la lista de datos y sus nombres, las curvas de los sensores fuera de los puntos del manual, el tiempo de inyección, el avance y las pruebas activas. La pantalla es un diseño propio.
+
+`fi-diagnosis.ts` razona como `diagnosis.ts`: 64 fallas, y todas se aíslan. La luz va primero porque es gratis. Un sensor muerto y su cable a masa marcan 0 V los dos, y se separan con el conector suelto y Ω a masa. Las pistas, el informe y los números de práctica son componentes compartidos por las dos motos.
 
 ## Práctica libre
 

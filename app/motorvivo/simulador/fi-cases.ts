@@ -17,4 +17,8 @@ export const fiCases: { id: string; fault: FiFault; complaint: string }[] = [
   { id: "14", fault: "corte:fi-marron-negro", complaint: "“Se apaga en los semáforos. Ya le cambiaron la válvula de ralentí y sigue igual.”" },
   { id: "15", fault: "bomba-debil", complaint: "“Anda bien despacio, pero cuando la exijo se queda.”" },
   { id: "16", fault: "presion-alta", complaint: "“Gasta muchísima nafta y echa humo negro.”" },
+  { id: "17", fault: "corte:fi-amarillo-escaner", complaint: "“Anda bien. La llevé a escanear por el service y el aparato no se pudo comunicar.”" },
+  { id: "18", fault: "eot-corrido", complaint: "“Gasta más que antes y larga humo negro. No prende ninguna luz.”" },
+  { id: "19", fault: "tp-corrido", complaint: "“En los semáforos queda acelerada. Ya le tocaron el cable del acelerador y sigue igual.”" },
+  { id: "20", fault: "corte:fi-negro-azul-conector", complaint: "“Anda bien, pero cuando le enchufan el escáner, el escáner ni prende.”" },
 ];

@@ -6,9 +6,12 @@ import { solve, type Element } from "./solver.ts";
 const GROUND = "masa";
 const ECM = "fiCentral.2";
 const IDLE = 1400;
-export const FI_IDLE = IDLE;
+/* Con el acelerador leído de más, la central lo deja acelerado. */
+export const fiIdle = (s: Pick<FiState, "fault">) => (s.fault === "tp-corrido" ? 2200 : IDLE);
+/* Lo que significa cada código de la moto. */
+export const FI_CODES: [number, string][] = [[1, "Presión de admisión"], [7, "Temperatura del aceite"], [8, "Posición del acelerador"], [9, "Temperatura del aire"], [12, "Inyector"], [21, "Oxígeno"], [29, "Válvula de ralentí"], [54, "Inclinación"]];
 
-export type FiPartFault = "map" | "tp" | "iat" | "eot" | "inclinacion" | "oxigeno" | "ckp" | "mil" | "fusible10" | "ralenti" | "inyector" | "inyector-tapado" | "bomba" | "bomba-debil" | "presion-alta" | "manguera";
+export type FiPartFault = "map" | "tp" | "iat" | "eot" | "inclinacion" | "oxigeno" | "ckp" | "mil" | "fusible10" | "ralenti" | "inyector" | "inyector-tapado" | "bomba" | "bomba-debil" | "presion-alta" | "manguera" | "eot-corrido" | "tp-corrido";
 export type FiFault = FiPartFault | `corte:${string}` | `corto:${string}`;
 export type FiFix = { part: FiPartId } | { wire: string };
 
@@ -65,7 +68,10 @@ const COILS = [["21", "32", "1A", "1B"], ["20", "31", "2A", "2B"]];
 type Internal = { powered: boolean; lamp: boolean; pump: boolean; map: number; tilt: number; pulse: boolean };
 const OFF: Internal = { powered: false, lamp: false, pump: false, map: 0, tilt: 0, pulse: false };
 
-const throttle = (s: FiState) => (s.running ? THROTTLE.closed + ((s.rpm - IDLE) / 6600) * 0.6 : s.throttleOpen ? THROTTLE.open : THROTTLE.closed);
+/* Un sensor corrido da valores posibles pero falsos: la central no lo puede notar. */
+const DRIFT = { throttle: 0.09, oil: 1500 };
+const throttle = (s: FiState) => Math.min(0.94, (s.fault === "tp-corrido" ? DRIFT.throttle : 0) + opening(s));
+const opening = (s: FiState) => (s.running ? THROTTLE.closed + (Math.max(0, s.rpm - fiIdle(s)) / 6600) * 0.6 : s.throttleOpen ? THROTTLE.open : THROTTLE.closed);
 
 /* `cold`: medición de resistencia, con la electrónica en reposo. */
 function build(s: FiState, i: Internal, cold: boolean): Element[] {
@@ -130,7 +136,7 @@ function build(s: FiState, i: Internal, cold: boolean): Element[] {
   }
   if (s.fault !== "iat") r("aire", "fiUnidad.TA", "fiUnidad.SG", AIR_OHMS);
   if (!cold) v("presion", "fiUnidad.PB", "fiUnidad.SG", i.map, 1000);
-  if (s.fault !== "eot") r("aceite", "fiTemperatura.1", "fiTemperatura.2", s.hot ? OIL_OHMS.hot : OIL_OHMS.cold);
+  if (s.fault !== "eot") r("aceite", "fiTemperatura.1", "fiTemperatura.2", s.hot ? (s.fault === "eot-corrido" ? DRIFT.oil : OIL_OHMS.hot) : OIL_OHMS.cold);
   if (!cold) {
     v("inclinacion", "fiInclinacion.2", "fiInclinacion.3", i.tilt, 1000);
     r("consumo-inclinacion", "fiInclinacion.1", "fiInclinacion.3", 2000);
@@ -204,6 +210,40 @@ function fires(s: FiState) {
   return pulse && at("16") >= 6 && at("11") >= 6 && Math.abs(r.amps("fiBomba")) > 1 && !s.tilted;
 }
 
+/* Con el escáner conectado: si prende y si la central le contesta. */
+function scanLink(s: FiState, r: ReturnType<typeof settle>) {
+  const cut = (id: string) => s.fault === `corte:${id}`;
+  const on = !s.unplugged.includes("fiConector") && r.volts("fiConector.1") - r.volts(GROUND) > 8 && !cut("fi-verde-negro-conector");
+  return { on, link: on && r.powered && !cut("fi-amarillo-escaner") && !s.unplugged.includes("fiCentral") };
+}
+
+/* Lo que la central ve en sus pines, en voltios, y lo que cree. Si da por mala una señal, usa el valor de reemplazo del manual. */
+const KELVIN = 273.15;
+const NTC = Math.log(2650 / 220) / (1 / (20 + KELVIN) - 1 / (100 + KELVIN));
+const degrees = (volts: number, pull: number, ohms: number, at: number) => 1 / (1 / (at + KELVIN) + Math.log((volts * pull) / (5 - volts) / ohms) / NTC) - KELVIN;
+export type FiChannel = "rpm" | "tpV" | "tp" | "mapV" | "map" | "eotV" | "eot" | "iatV" | "iat" | "o2V" | "tiltV" | "battery" | "injection" | "advance";
+export function fiEcuData(s: FiState): Record<FiChannel, number> {
+  const r = settle(s, { pump: s.priming || s.running });
+  const bad = codes(s);
+  const at = (pin: string) => r.volts(`fiCentral.${pin}`) - r.volts(ECM);
+  const pick = (code: number, spare: number, value: number) => (bad.includes(code) ? spare : value);
+  const rpm = !turning(s) || fiPeak(s, "fiCentral.12", "fiCentral.23") < 0.7 ? 0 : s.running ? s.rpm : PICKUP.crank;
+  const map = pick(1, 101.3, at("27") * 34.9);
+  const eot = pick(7, 151, degrees(at("24"), PULL.aceite, OIL_OHMS.cold, 20));
+  const tp = pick(8, 0, Math.min(100, Math.max(0, ((at("5") - 0.5) / 3.95) * 100)));
+  /* Tiempo de inyección: más carga y motor más frío, más tiempo. De práctica. */
+  const injection = s.running ? (map / 101.3) * 5.2 * (1 + Math.max(0, 80 - eot) / 130) : 0;
+  return { rpm, tpV: at("5"), tp, mapV: at("27"), map, eotV: at("24"), eot, iatV: at("14"), iat: pick(9, 35, degrees(at("14"), PULL.aire, AIR_OHMS, 25)), o2V: at("3"), tiltV: at("26"), battery: r.volts("fiCentral.1") - r.volts(ECM), injection, advance: s.running ? 8 + Math.min(20, ((s.rpm - IDLE) / 4000) * 20) : 0 };
+}
+
+/* Pruebas activas: la central acciona una pieza y el alumno escucha o mira. */
+export type FiActuator = "bomba" | "inyector" | "luz";
+export function fiActuate(s: FiState, what: FiActuator): boolean {
+  const [pin, element, amps] = ({ bomba: ["8", "fiBomba", 1], inyector: ["16", "fiInyector", 0.5], luz: ["18", "fiMil", 0.08] } as const)[what];
+  const r = solve([...build(s, OFF, false), { kind: "r", id: "mando-prueba", a: `fiCentral.${pin}`, b: ECM, ohms: 0.05 }], GROUND);
+  return Math.abs(r.amps(element)) > amps;
+}
+
 /* Línea de nafta. Del manual: 294 kPa en ralentí y 120 cm³ como mínimo en 10 segundos. Lo que da cada falla es de práctica. */
 export const FUEL = { pressure: 294, flow: 120 };
 const PRESSURE: Partial<Record<FiFault, number>> = { "bomba-debil": 180, manguera: 200, "presion-alta": 390 };
@@ -246,7 +286,10 @@ export function fiObserve(s: FiState) {
     /* Lo que se nota andando. */
     weak: s.fault === "inyector-tapado" || s.fault === "bomba-debil" || s.fault === "manguera",
     rough: now.includes(29),
-    smoke: s.fault === "presion-alta",
+    smoke: s.fault === "presion-alta" || s.fault === "eot-corrido",
+    highIdle: s.fault === "tp-corrido",
+    /* El conector de diagnóstico le da energía al escáner; la línea K lo comunica. */
+    scanner: scanLink(s, r),
   };
 }
 
@@ -254,7 +297,7 @@ export function fiObserve(s: FiState) {
 export function fiSettle(s: FiState): FiState {
   let next = s;
   if (next.running && (!next.key || !fires(next))) next = { ...next, running: false, rpm: IDLE };
-  if (next.start && !next.running && fires(next)) next = { ...next, running: true, start: false, rpm: IDLE, throttleOpen: false };
+  if (next.start && !next.running && fires(next)) next = { ...next, running: true, start: false, rpm: fiIdle(next), throttleOpen: false };
   if (!next.key) next = { ...next, start: false, eraseReady: false, erased: false, priming: false };
   const seen = codes(next).filter((c) => !next.stored.includes(c));
   return seen.length ? { ...next, erased: false, stored: [...next.stored, ...seen].sort((a, b) => a - b) } : next;
@@ -266,6 +309,9 @@ export function setJumper(s: FiState, jumper: boolean): FiState {
   if (!jumper) return fiSettle({ ...s, jumper, erased: false, eraseReady: s.jumper && powered && !s.running });
   return fiSettle(s.eraseReady ? { ...s, jumper, eraseReady: false, erased: true, stored: [] } : { ...s, jumper });
 }
+
+/* Borrado con el escáner. Si la falla sigue, la central lo vuelve a guardar. */
+export const fiErase = (s: FiState): FiState => fiSettle({ ...s, stored: [], erased: false, eraseReady: false });
 
 /* Parpadeos de un código: los largos valen diez y los cortos, uno. */
 export const LONG = 1300;
@@ -325,6 +371,8 @@ const PART_FAULTS: Record<FiPartFault, { part: FiPartId; explanation: string }> 
   "bomba-debil": { part: "fiBomba", explanation: "La bomba entregaba poca nafta: el caudal estaba por debajo del mínimo y por eso faltaba presión." },
   "presion-alta": { part: "fiBomba", explanation: "El regulador de presión, que viene dentro de la bomba, estaba trabado: sobraba presión y entraba nafta de más." },
   manguera: { part: "fiManguera", explanation: "La manguera estaba doblada. La bomba daba buen caudal, pero después de la manguera faltaba presión." },
+  "eot-corrido": { part: "fiTemperatura", explanation: "El sensor de temperatura del aceite marcaba frío con el motor caliente. Era un valor posible, así que la central le creía e inyectaba de más, sin guardar ningún código." },
+  "tp-corrido": { part: "fiUnidad", explanation: "El sensor del acelerador marcaba abierto con el acelerador cerrado. Estaba dentro de lo posible, así que la central no guardaba ningún código." },
   fusible10: { part: "fiFusible10", explanation: "El fusible del tablero estaba cortado: sin él, la luz de falla no puede avisar nada." },
 };
 
@@ -366,7 +414,8 @@ export function fiDelivers(s: FiState): { ok: boolean; reason: string | null } {
   if (!fiObserve({ ...base, start: true }).starts) return no("La moto no arranca.");
   if (!fiObserve(base).bulb) return no("La luz de falla no se prende al poner la llave.");
   const road = fiObserve({ ...base, running: true, hot: true, rpm: 7000, stored: [] });
-  if (road.weak || road.smoke) return no("Anda, pero no como debería: medí la presión de nafta.");
+  if (road.weak || road.smoke || road.highIdle) return no("Anda, pero no como debería.");
+  if (!road.scanner.link) return no("El escáner no se comunica con la central.");
   if (road.codes.length || fiObserve(base).codes.length || road.light !== "apagada") return no("La luz de falla sigue avisando.");
   if (s.stored.length) return no("Quedó un código guardado en la memoria de la central.");
   return { ok: true, reason: null };

@@ -18,6 +18,10 @@ const PLANS = {
   13: { blinks: ["2 largos y 9 cortos"], pins: ["Pin 21:", "Pin 4:"], shows: /^4,9|^5,0/, part: "Válvula de ralentí" },
   14: { blinks: ["2 largos y 9 cortos"], pins: ["Pin 20:", "Pin 4:"], shows: /^4,9|^5,0/, wire: "Marrón/Negro (al ralentí)" },
   15: { pressure: 180, flow: 80, part: "Bomba de nafta" },
+  17: { scan: "Sin comunicación", wire: "Amarillo (al conector de diagnóstico)", power: true },
+  18: { data: "Temperatura del aceite: 35 °C", part: "Sensor de temperatura del aceite" },
+  19: { data: "Acelerador: 11 %", part: "Unidad de sensores" },
+  20: { scan: "Sin energía", wire: "Negro/Azul (al conector de diagnóstico)", power: true },
   16: { pressure: 390, flow: 150, part: "Bomba de nafta" },
 };
 const SIZES = [[1280, 900], [820, 1180], [375, 800]];
@@ -71,6 +75,24 @@ try {
         if (plan.pins) {
           const value = await b.run("return document.querySelector('output').textContent");
           check(plan.shows.test(value), `el tester marca ${value}`);
+        } else if (plan.scan || plan.data) {
+          await b.click("Escáner");
+          await b.click("Enchufar el escáner");
+          if (plan.scan) check(await b.waitFor(plan.scan, 1000), "el escáner no avisa");
+          else {
+            await b.click("Códigos");
+            check((await b.text()).split("Ninguno.").length === 3, "no tenía que haber códigos");
+            await b.click("Volver al menú");
+            await b.click("Dar arranque", 1200);
+            check(await b.waitFor("en marcha a", 3000), "no arranca");
+            await b.click("Motor frío: calentar");
+            await b.click("Datos en vivo");
+            check((await b.run("return [...document.querySelectorAll('[aria-label]')].map((e)=>e.getAttribute('aria-label'))")).includes(plan.data), `no muestra ${plan.data}`);
+            await b.click(plan.data.split(":")[0], 1500);
+            if (id === "18") await b.shot(`inyeccion-escaner-${w}`, "[aria-label='Escáner']");
+            await b.click("Apagar");
+            await b.click("Llave: OFF");
+          }
         } else {
           await b.click("Nafta");
           await b.click("Conectar el manómetro");
@@ -85,7 +107,7 @@ try {
         }
         if (id === "1" && w === 1280) await b.shot("inyeccion-sensores-1280", "body");
         if (plan.power) await b.click("Alimentación");
-        else if (plan.pins) await b.click("Sensores");
+        else if (plan.pins || plan.data) await b.click("Sensores");
         if (id === "7") await b.shot(`inyeccion-alimentacion-${w}`, "body");
         await b.click("Llave: ON");
         if (plan.decoy) {
@@ -124,15 +146,39 @@ try {
     console.log(await b.run("return document.querySelector('[aria-labelledby=pistas] > p.text-base').innerText"));
   }
   if (!(await b.waitFor("Queda un solo lugar: Manguera de nafta", 1000))) failed.push("las pistas del caso 10 no llegan a la manguera");
+  /* Escáner con una falla presente: el código vuelve, y después de reparar se borra. */
+  await b.click("Caso 13");
+  await b.click("Llave: OFF");
+  await b.click("Escáner");
+  await b.click("Enchufar el escáner");
+  await b.shot("inyeccion-escaner-menu", "[aria-label='Escáner']");
+  await b.click("Poner el puente");
+  if (!(await b.waitFor("El escáner ocupa el conector", 500))) failed.push("deja poner el puente con el escáner enchufado");
+  await b.click("Códigos");
+  await b.click("Borrar códigos");
+  if (!(await b.waitFor("el código volvió enseguida", 500))) failed.push("el código no vuelve con la falla presente");
+  await b.click("Sensores");
+  await b.tap("Válvula de ralentí");
+  await b.click("Cambiar por una nueva");
+  await b.click("Escáner");
+  await b.click("Borrar códigos");
+  if (!(await b.waitFor("Memoria borrada", 500))) failed.push("no borra después de reparar");
+  await b.click("Volver al menú");
+  await b.click("Pruebas activas");
+  await b.click("Accionar la bomba");
+  if (!(await b.waitFor("Se oye girar la bomba", 500))) failed.push("la prueba activa de la bomba no responde");
+  await b.click("Entregar la moto");
+  if (!(await b.waitFor("Caso resuelto"))) failed.push("no entrega después de borrar con el escáner");
   /* Práctica libre: una moto al azar, rendirse y pedir otra. */
   await b.click("Práctica libre");
-  await b.click("Sí");
+  if ((await b.text()).includes("¿Dejar esta moto")) await b.click("Sí");
   await b.click("Nueva moto", 1500);
   await b.click("Rendirse y ver la falla");
   await b.click("Sí");
   if (!(await b.waitFor("La falla era")) || !(await b.waitFor("Tu recorrido"))) failed.push("práctica libre: no muestra la falla o el informe");
   await b.click("Nueva moto", 1500);
   if ((await b.text()).includes("La falla era")) failed.push("práctica libre: la moto nueva arranca con la falla a la vista");
+  await b.click("Sensores");
   await b.run("[...document.querySelectorAll('[role=tab]')].find((x)=>x.textContent==='Moto').click()");
   await sleep(5000);
   await b.clickIn("Piezas", "Central de inyección", 2500);
