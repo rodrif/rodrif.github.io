@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { saveLessonProgress, useProgress } from "../../_components/progress";
+import { BeforeYouStart } from "../../_components/lesson-links";
 import { useReducedMotion } from "../../_components/use-reduced-motion";
 import { applyFuses, delivers, engine, measure, newBike, observe, pointName, repairWire, replacePart, sparkTest, testLamp, waveform, type BikeState, type Glow, type Mode } from "../bike.ts";
 import { cases } from "../cases.ts";
@@ -827,6 +828,7 @@ export function Simulator() {
           <p className="mt-1 text-base leading-relaxed text-amber-950">{current.complaint}</p>
         </div>
 )}
+        {modeTab === "guided" && <BeforeYouStart sim="carburador" id={current.id} />}
         {bench && delivery !== "done" && !gaveUp && confirm === null && (
           <Button variant="outline" onClick={() => setConfirm("giveup")} className="h-10">
             Rendirse y ver la falla

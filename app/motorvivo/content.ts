@@ -1,6 +1,13 @@
 export type Lesson = { slug: string; title: string; summary: string; available?: boolean; caseOnly?: boolean };
 
-export type Section = { slug: string; title: string; summary: string; lessons?: Lesson[] };
+export type Track = "comun" | "auto" | "moto";
+export type Section = { slug: string; title: string; summary: string; /* Sin `track`, es de moto. */ track?: Track; lessons?: Lesson[] };
+
+export const tracks: { id: Track; title: string; text: string }[] = [
+  { id: "comun", title: "Base común", text: "Para empezar de cero. Sirve igual para moto y para auto, y con esto ya podés medir." },
+  { id: "auto", title: "Auto", text: "Electrónica, escáner y redes. Conviene haber hecho antes la base común." },
+  { id: "moto", title: "Moto", text: "De las partes de la moto al diagnóstico de fallas." },
+];
 
 export type Question = {
   data?: string;
@@ -9,6 +16,41 @@ export type Question = {
 };
 
 export const sections: Section[] = [
+  {
+    slug: "primeros-pasos",
+    title: "Primeros pasos en el taller",
+    summary: "Buscar una falla, entender la electricidad y usar el tester.",
+    track: "comun",
+    lessons: [
+      { slug: "buscar-fallas", title: "Cómo se busca una falla", summary: "Descartar antes de cambiar.", available: true },
+      { slug: "electricidad-basica", title: "Electricidad sin fórmulas", summary: "Tensión, corriente, resistencia y masa.", available: true },
+      { slug: "tester", title: "El tester", summary: "Dónde va cada punta y qué dice el número.", available: true },
+      { slug: "leer-circuitos", title: "Leer un circuito", summary: "Conectores, colores, fusibles y relés.", available: true },
+      { slug: "tipos-de-falla", title: "Cortado, a masa o mal contacto", summary: "Las tres fallas de un cable.", available: true },
+      { slug: "osciloscopio", title: "El osciloscopio", summary: "Ver una tensión que cambia.", available: true },
+    ],
+  },
+  {
+    slug: "auto-electronica",
+    title: "Electrónica y escáner",
+    summary: "Centrales, sensores, códigos y datos en vivo.",
+    track: "auto",
+    lessons: [
+      { slug: "centrales-y-sensores", title: "Centrales, sensores y actuadores", summary: "Leer, decidir y ordenar.", available: true },
+      { slug: "escaner", title: "El escáner", summary: "Qué dice y qué no dice un código.", available: true },
+    ],
+  },
+  {
+    slug: "auto-redes",
+    title: "Redes del auto",
+    summary: "CAN, los 60 Ω y la red de carrocería.",
+    track: "auto",
+    lessons: [
+      { slug: "can", title: "La red CAN", summary: "Dos cables que comparten todos.", available: true },
+      { slug: "carroceria", title: "La red de carrocería", summary: "El tablero como intermediario y la línea K.", available: true },
+    ],
+  },
+  { slug: "auto-sistemas", title: "Sistemas del auto", summary: "Acelerador electrónico, ABS, dirección y cuatro cilindros.", track: "auto" },
   {
     slug: "conoce-tu-moto",
     title: "Conocé tu moto",

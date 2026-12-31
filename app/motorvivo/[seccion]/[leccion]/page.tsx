@@ -2,6 +2,9 @@ import type { ComponentType } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { sections } from "../../content";
+import { richLessons } from "../../rich-lessons";
+import { LessonFooter } from "../../_components/lesson-links";
+import { RichLessonView } from "../../_components/rich-lesson";
 import { CycleLesson } from "../../_components/cycle-lesson";
 import { PiezasLesson } from "../../_components/piezas-lesson";
 import { CilindradaLesson } from "../../_components/cilindrada-lesson";
@@ -123,7 +126,7 @@ export default async function LeccionPage({ params }: Props) {
   if (!found) notFound();
   const { section, lesson } = found;
   const View = lessonViews[lesson.slug];
-  if (!View) notFound();
+  if (!View && !richLessons[lesson.slug]) notFound();
 
   return (
     <article className="space-y-8">
@@ -152,7 +155,8 @@ export default async function LeccionPage({ params }: Props) {
         <p className="max-w-2xl text-base leading-relaxed text-slate-700">{lesson.summary}</p>
       </header>
 
-      <View />
+      {View ? <View /> : <RichLessonView slug={lesson.slug} />}
+      <LessonFooter slug={lesson.slug} />
     </article>
   );
 }

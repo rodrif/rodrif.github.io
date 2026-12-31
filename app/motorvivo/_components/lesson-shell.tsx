@@ -4,7 +4,9 @@ import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Question } from "../content";
+import type { TheoryBlock } from "../theory";
 import { Quiz, Workshop } from "./lesson-activities";
+import { BlockBody } from "./rich";
 
 const tabTriggerClass = "text-sm sm:text-base";
 const tabContentClass = "mt-6 data-[state=inactive]:hidden";
@@ -18,7 +20,7 @@ export function LessonShell({
   visual,
 }: {
   lessonSlug: string;
-  theory: { title: string; paragraphs: string[] }[];
+  theory: TheoryBlock[];
   quiz: Question[];
   workshop: { story: string; steps: Question[] };
   visualLabel: string;
@@ -45,13 +47,9 @@ export function LessonShell({
       <TabsContent value="teoria" className="mt-6">
         <div className="max-w-2xl space-y-6">
           {theory.map((block) => (
-            <section key={block.title} className="space-y-2">
+            <section key={block.title} className="space-y-3">
               <h2 className="text-xl font-semibold">{block.title}</h2>
-              {block.paragraphs.map((paragraph) => (
-                <p key={paragraph} className="text-base leading-relaxed text-slate-700">
-                  {paragraph}
-                </p>
-              ))}
+              <BlockBody block={block} />
             </section>
           ))}
           <Button onClick={() => setTab("mirar")}>{visualLabel}</Button>

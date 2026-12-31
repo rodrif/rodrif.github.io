@@ -1,13 +1,13 @@
 import Link from "next/link";
-import { sections } from "./content";
+import { sections, tracks } from "./content";
 
 export default function MotorVivoHome() {
   return (
     <div className="space-y-10">
       <section className="space-y-4">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Cómo funciona una moto, por dentro</h1>
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Motos y autos, por dentro</h1>
         <p className="max-w-2xl text-base leading-relaxed text-slate-700 sm:text-lg">
-          Lecciones cortas con dibujos animados, controles para probar y preguntas con explicación. Empezá por el motor de 4 tiempos.
+          Lecciones cortas con dibujos animados, controles para probar y preguntas con explicación. ¿No sabés nada? Empezá por la base común: con eso ya podés medir y buscar tu primera falla.
         </p>
       </section>
 
@@ -20,12 +20,16 @@ export default function MotorVivoHome() {
         <span className="mt-2 block max-w-2xl text-base leading-relaxed text-slate-200">Dos motos en 3D y un auto con red CAN, ABS y motor de cuatro cilindros: medí, desconectá y repará, con casos guiados o fallas al azar.</span>
       </Link>
 
-      <section aria-labelledby="secciones" className="space-y-4">
-        <h2 id="secciones" className="text-xl font-semibold">
-          Secciones
-        </h2>
+      {tracks.map((track) => (
+      <section key={track.id} aria-labelledby={`pista-${track.id}`} className="space-y-4">
+        <div className="space-y-1">
+          <h2 id={`pista-${track.id}`} className="text-2xl font-bold tracking-tight">
+            {track.title}
+          </h2>
+          <p className="max-w-2xl text-base leading-relaxed text-slate-700">{track.text}</p>
+        </div>
         <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {sections.map((section, index) => {
+          {sections.filter((s) => (s.track ?? "moto") === track.id).map((section, index) => {
             const number = String(index + 1).padStart(2, "0");
             const card = (
               <>
@@ -65,6 +69,12 @@ export default function MotorVivoHome() {
           })}
         </ol>
       </section>
+      ))}
+
+      <Link href="/motorvivo/libro" className="block rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-colors hover:border-slate-400 focus-visible:ring-3 focus-visible:ring-slate-400 focus-visible:outline-none">
+        <span className="block text-xl font-bold tracking-tight">El libro</span>
+        <span className="mt-2 block max-w-2xl text-base leading-relaxed text-slate-700">Para profundizar: los porqués, las cuentas y diagnósticos completos. Ya podés leer el capítulo sobre redes CAN.</span>
+      </Link>
     </div>
   );
 }

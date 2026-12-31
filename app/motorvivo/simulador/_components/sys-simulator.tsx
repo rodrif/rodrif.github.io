@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { saveLessonProgress, useProgress } from "../../_components/progress";
+import { BeforeYouStart } from "../../_components/lesson-links";
 import { useReducedMotion } from "../../_components/use-reduced-motion";
 import { auCases } from "../au-cases.ts";
 import { auConnectors, auParts, auPinLabel, auPinUse, auWires, CYLS, WHEELS, WHEEL_NAME, type AuPartId, type AuSystem, type Cyl, type Wheel } from "../au-circuit.ts";
@@ -522,6 +523,7 @@ export function SysSimulator() {
             <p className="mt-1 text-base leading-relaxed text-amber-950">{current.complaint}</p>
           </div>
         )}
+        {work && !free && <BeforeYouStart sim="sistemas" id={current.id} />}
         {work && gaveUp && (
           <p role="status" className="rounded-lg bg-rose-50 p-3 text-sm leading-relaxed text-rose-900 ring-1 ring-rose-200">
             La falla era: {auFaultInfo(current.fault).explanation}

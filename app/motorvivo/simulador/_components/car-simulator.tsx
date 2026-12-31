@@ -3,11 +3,13 @@
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { saveLessonProgress, useProgress } from "../../_components/progress";
+import { BeforeYouStart, lessonLink } from "../../_components/lesson-links";
 import { useReducedMotion } from "../../_components/use-reduced-motion";
 import { carCases } from "../car-cases.ts";
 import { complaintFor, discard, hint as hintText, narrow, placesLeft, randomFault, scanShows, shortPath, stepItems, stepText, suspectsFor, type CarReading, type CarTool } from "../car-diagnosis.ts";
 import { carModules, carWires, type CarModule } from "../car-net.ts";
 import { CODE_TEXT, GROUND, VIA, carDecay, carDelivers, carErase, carFaultInfo, carMeasure, carObserve, carPointName, carRepair, carScope, carSettle, cures, newCar, type CarCode, type CarFault, type CarFix, type CarState } from "../car.ts";
+import { mainLesson } from "../../lesson-links.ts";
 import { costNote, invoice, type Item } from "../costs.ts";
 import { bestStore, EMPTY_PRACTICE, parseBest, practiceStore } from "../practice-store.ts";
 import { BikeSwitch } from "./bike-switch.tsx";
@@ -74,7 +76,7 @@ function buildReport(fault: CarFault, timeline: Entry[]): Report {
   const path = steps.length ? steps.map((s) => `${stepText(s)} → ${placesLeft(s.next) === 1 ? "queda 1" : `quedan ${placesLeft(s.next)}`}`) : ["La queja ya alcanzaba: solo una falla se comporta así."];
   const { fix } = carFaultInfo(fault);
   const repair: Item = "module" in fix ? { kind: "modulo", module: fix.module } : { kind: "cable" };
-  return { total, lines, path, cost: invoice([...stepItems(steps), repair]).total };
+  return { total, lines, path, cost: invoice([...stepItems(steps), repair]).total, lesson: lessonLink(mainLesson("red", /B$|B:|^corto:B|central-H|tablero-masa/.test(fault) ? "9" : "1")) };
 }
 
 export function CarSimulator() {
@@ -413,6 +415,7 @@ export function CarSimulator() {
             <p className="mt-1 text-base leading-relaxed text-amber-950">{current.complaint}</p>
           </div>
         )}
+        {work && !free && <BeforeYouStart sim="red" id={current.id} />}
         {work && gaveUp && (
           <p role="status" className="rounded-lg bg-rose-50 p-3 text-sm leading-relaxed text-rose-900 ring-1 ring-rose-200">
             La falla era: {carFaultInfo(current.fault).explanation}

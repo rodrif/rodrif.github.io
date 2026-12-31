@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { saveLessonProgress, useProgress } from "../../_components/progress";
+import { BeforeYouStart } from "../../_components/lesson-links";
 import { useReducedMotion } from "../../_components/use-reduced-motion";
 import { modelCredit, spots } from "../bike-view.ts";
 import { boards } from "../board-layout.ts";
@@ -612,6 +613,7 @@ export function FiSimulator() {
             <p className="mt-1 text-base leading-relaxed text-amber-950">{current.complaint}</p>
           </div>
         )}
+        {!free && <BeforeYouStart sim="inyeccion" id={current.id} />}
         {work && gaveUp && (
           <p role="status" className="rounded-lg bg-rose-50 p-3 text-sm leading-relaxed text-rose-900 ring-1 ring-rose-200">
             La falla era: {fiFaultInfo(current.fault).explanation}

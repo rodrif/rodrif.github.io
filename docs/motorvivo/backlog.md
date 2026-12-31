@@ -226,6 +226,21 @@ Una lección está completada cuando se responde el cuestionario y se resuelve e
 - Cuentas, grupos y panel docente.
 - Modo presentación para clase.
 
+## Teoría
+
+Plan completo en [plan-teoria.md](plan-teoria.md). Objetivo: que alguien que no sabe nada pueda leer las lecciones y resolver los casos sin ayuda, y que quien quiera más tenga un libro para profundizar.
+
+| Etapa | Entregable | Estado |
+|-------|------------|--------|
+| T1. Orden | La portada separa Base común, Moto y Auto. Las 12 secciones actuales quedan marcadas como de moto, con las mismas direcciones | En revisión |
+| T2. Base común | 6 lecciones: diagnosticar, electricidad sin fórmulas, tester, leer un circuito, tipos de falla y osciloscopio | En revisión |
+| T3. Auto: escáner y red CAN | 4 lecciones, enlazadas con los 14 casos de red, y el capítulo del libro sobre redes, que es el primero que se escribe | En revisión |
+| T4. Prueba con alumnos | 2 o 3 personas sin conocimientos resuelven casos solo con las lecciones. Lo que falle corrige el formato antes de seguir | Es lo que sigue |
+| T5. Auto: sistemas | 5 lecciones: acelerador, ABS, dirección, cilindros, y mezcla y sensores. Enlazadas con los 18 casos | Propuesto |
+| T6. Moto: inyección | 4 lecciones nuevas, para los 20 casos | Propuesto |
+| T7. Moto: eléctrica y mecánica | 5 lecciones nuevas y ampliación de las que ya existen, para los 46 casos | Propuesto |
+| T8. Libro | El resto de los capítulos, de a uno, en el orden en que se hacen las lecciones | Propuesto |
+
 ## Simulador
 
 Plan completo en [plan-simulador.md](plan-simulador.md).

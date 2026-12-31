@@ -66,6 +66,15 @@ export async function launch(port = 9333) {
       }
       throw Error(`No abre ${URL_SIM}. ¿Está corriendo pnpm dev?`);
     },
+    /* Cualquier página del sitio, por su dirección desde /motorvivo. */
+    async goto(path, ready) {
+      await send("Page.navigate", { url: new URL(`/motorvivo${path.replace("/../..", "")}`, URL_SIM).href });
+      for (let i = 0; i < 100; i++) {
+        await sleep(200);
+        if (await run(`return location.pathname.endsWith(${JSON.stringify(path.replace("/../..", ""))})&&document.body.innerText.toLowerCase().includes(${JSON.stringify(ready.toLowerCase())})`).catch(() => false)) return sleep(700);
+      }
+      throw Error(`No abre ${path}`);
+    },
     /* Botón por su nombre, o por cómo empieza. */
     click: async (name, wait = 150) => must(name, await press("[...document.querySelectorAll('button')].filter((b)=>b.getClientRects().length)", name, wait)),
     clickIn: async (group, name, wait = 100) => must(name, await press(`[...document.querySelectorAll('[aria-label="${group}"] button')]`, name, wait)),
