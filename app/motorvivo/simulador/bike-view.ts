@@ -18,6 +18,8 @@ export const spots: Record<PartId, { at: [number, number, number]; from: [number
   fiTemperatura: { at: [-0.09, 0.42, 0.12], from: [-0.95, 0.65, 0.4], place: "En el motor, lado derecho" },
   fiInclinacion: { at: [0.06, 0.77, -0.08], from: [0.9, 1.1, 0], place: "En el chasis, bajo el asiento" },
   fiOxigeno: { at: [0.02, 0.6, 0.245], from: [0.75, 0.8, 0.85], place: "En la culata, junto al escape" },
+  fiRalenti: { at: [0.02, 0.725, 0.01], from: [0.9, 1.05, 0.1], place: "En el cuerpo del acelerador" },
+  fiManguera: { at: [0.05, 0.75, 0.07], from: [0.95, 1, 0.2], place: "Entre la bomba y el inyector" },
   fiCaptador: { at: [0.12, 0.43, 0.17], from: [0.95, 0.6, 0.45], place: "Detrás de la tapa izquierda del motor" },
   bateria: { at: [0.04, 0.66, -0.22], from: [1.04, 1.01, -0.37], place: "Detrás de la tapa lateral izquierda" },
   rele: { at: [0.08, 0.63, -0.09], from: [0.98, 0.93, 0.01], place: "Detrás de la tapa lateral izquierda" },

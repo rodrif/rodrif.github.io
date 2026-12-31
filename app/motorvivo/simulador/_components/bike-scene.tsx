@@ -9,7 +9,6 @@ import type { PartId, System } from "../circuit.ts";
 import { boards } from "../board-layout.ts";
 import type { BikeState } from "../bike.ts";
 import { spots } from "../bike-view.ts";
-import { fiPowerBoard, fiSensorBoard } from "../fi-layout.ts";
 
 export type SceneStatus = {
   spark?: boolean;
@@ -244,6 +243,16 @@ function buildPart(part: PartId): THREE.Group {
     case "fiOxigeno":
       add(cyl(0.008, 0.03, "#cbd5e1")).rotation.z = 0.5;
       break;
+    case "fiRalenti":
+      add(cyl(0.013, 0.03, "#475569"));
+      add(cyl(0.007, 0.012, "#f59e0b"), 0, 0.02, 0);
+      break;
+    case "fiManguera": {
+      const [from, to] = [new THREE.Vector3(...spots.fiBomba.at), new THREE.Vector3(...spots.fiInyector.at)].map((p) => p.sub(new THREE.Vector3(...spots.fiManguera.at)));
+      const curve = new THREE.CatmullRomCurve3([from, new THREE.Vector3(0.05, 0.01, 0), to]);
+      add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.006, 8), new THREE.MeshStandardMaterial({ color: "#f97316", roughness: 0.6 })));
+      break;
+    }
     case "fiInyector":
       add(cyl(0.006, 0.03, "#16a34a"));
       break;
@@ -376,7 +385,7 @@ function Scene(props: Props & { onReady: (r: { bodyMeshes: THREE.Mesh[] }) => vo
   const { onReady } = props;
   const st = props.status;
   const systemParts = useMemo(
-    () => (Object.keys(spots) as PartId[]).filter((part) => (props.system.startsWith("fi-") ? Boolean(fiSensorBoard.boxes[part] || fiPowerBoard.boxes[part]) : Boolean(boards[props.system].boxes[part]))),
+    () => (Object.keys(spots) as PartId[]).filter((part) => (props.system.startsWith("fi-") ? part.startsWith("fi") : Boolean(boards[props.system].boxes[part]))),
     [props.system],
   );
   const onLoaded = useCallback(

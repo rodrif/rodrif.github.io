@@ -8,11 +8,10 @@ import { useReducedMotion } from "../../_components/use-reduced-motion";
 import { applyFuses, delivers, engine, measure, newBike, observe, pointName, repairWire, replacePart, sparkTest, testLamp, waveform, type BikeState, type Glow, type Mode } from "../bike.ts";
 import { cases } from "../cases.ts";
 import { connectors, faultInfo, GROUND, HIGH_VOLTAGE, parts, wires, type FaultId, type Fix, type PartId, type System } from "../circuit.ts";
-import Link from "next/link";
 import { bestStep, discard, hint, lessonFor, lookAtFuses, narrow, placesLeft, shortPath, stepItem, stepOpens, stepText, suspectsFor, type Reading, type Tool as DiagTool } from "../diagnosis.ts";
 import { randomCase, type PracticeScope } from "../random.ts";
 import { boards } from "../board-layout.ts";
-import { costNote, HINT_PRICES, invoice, repairItems, type EngineTest, type Item } from "../costs.ts";
+import { costNote, invoice, repairItems, type EngineTest, type Item } from "../costs.ts";
 import { canClose, canOpen, closeStep, COVERS, doJob, openStep, pathTo, REACH, RENEWS, STEPS, type CheckId, type OpenStep } from "../teardown.ts";
 import { PieceBench, StepList, type PieceReading } from "./teardown-bench.tsx";
 import { modelCredit, spots } from "../bike-view.ts";
@@ -20,7 +19,9 @@ import { Board, type Color, type Selection } from "./board.tsx";
 import { nearestPoint, pointPositions, type Pt } from "./geometry.ts";
 import { Toolbar, displayFor, type Tool } from "./meter.tsx";
 import { Scope } from "./scope.tsx";
+import { EMPTY_PRACTICE, practiceStore } from "../practice-store.ts";
 import { BikeSwitch } from "./bike-switch.tsx";
+import { HintPanel, PracticeNumbers, ReportPanel, type Report } from "./guide-panels.tsx";
 import { EngineView } from "./engine-view.tsx";
 import { EngineBench, type EngineReading } from "./engine-bench.tsx";
 import { CargaRow, CargaStatus, ControlRow, EncendidoRow, EncendidoStatus, DeliveryPanel, InvoicePanel, LightsRow, LightsStatus, LogPanel, SelectionPanel, StatusStrip } from "./panels.tsx";
@@ -32,8 +33,6 @@ type Drag = { color: Color; x: number; y: number; snap: string | null };
 type Probes = Record<Color, string | null>;
 type View = "moto" | "circuito" | "motor" | "desarme";
 type Timeline = { kind: "reading"; text: string; reading: Reading } | { kind: "change"; text: string; needed: boolean; fix: Fix };
-type Report = { total: number; lines: string[]; path: string[]; cost: number; lesson: { href: string; title: string }; fault: FaultId };
-const HINT_LABELS = ["Pedir una pista", "Qué medir", "Qué significa"];
 
 /* Informe del recorrido: repasa las lecturas y cambios en orden, con el mismo razonamiento de diagnosis.ts. */
 function buildReport(fault: FaultId, system: System, timeline: Timeline[]): Report {
@@ -59,7 +58,7 @@ function buildReport(fault: FaultId, system: System, timeline: Timeline[]): Repo
   const repair: Item = "part" in fix ? { kind: "pieza", part: fix.part } : { kind: "cable" };
   const opened = [...new Set([...steps.flatMap(stepOpens), ...pathTo("part" in fix ? (REACH[fix.part] ?? null) : null)])];
   const cost = invoice([...opened.map((step): Item => ({ kind: "desarme", step })), ...steps.flatMap((st) => { const it = stepItem(st); return it ? [it] : []; }), repair]).total;
-  return { total, lines, path, cost, lesson: lessonFor(fault), fault };
+  return { total, lines, path, cost, lesson: lessonFor(fault) };
 }
 
 /* En qué condiciones se tomó una lectura. */
@@ -80,18 +79,6 @@ function conditions(b: BikeState) {
   return on.length ? `con llave y ${on.join(", ")}` : "con llave";
 }
 
-const placesText = (n: number) => (n === 1 ? "un solo lugar posible" : `${n} lugares posibles`);
-
-function reportText(r: Report) {
-  return [
-    `Al recibirla había ${placesText(r.total)}.`,
-    ...r.lines,
-    "Un camino corto:",
-    ...r.path,
-    `Costo aproximado: ${r.cost} créditos`,
-    `Para repasar: ${r.lesson.title}`,
-  ].join("\n");
-}
 type ConfirmKind = null | "new" | "giveup" | "guided" | "free";
 
 const KEY_NOTE = "Conviene cortar la llave antes de desconectar.";
@@ -99,8 +86,6 @@ const EMPTY_PROBES: Probes = { red: null, black: null };
 const IDLE_HINT = "Pasá el cursor o usá Tab sobre un punto para ver su nombre.";
 const ARMED_HINT: Record<Color, string> = { red: "Elegí el punto para la punta roja.", black: "Elegí el punto para la punta negra." };
 const BEST_KEY = "motorvivo:sim-best";
-const PRACTICE_KEY = "motorvivo:sim-practice";
-type Practice = { solved: number; unnecessary: number; credits: number; gaveUp: number };
 /* Evita mostrar "-0,00". */
 const cleanZero = (v: number) => (Math.abs(v) < 0.005 ? 0 : v);
 /* Lo que se oye o se ve en marcha: lo que el alumno observa, sin decir la causa. */
@@ -122,53 +107,7 @@ const HV_NOTICE = "Ahí hay miles de voltios: no se mide con estas herramientas.
 const peakText = (v: number) => `${v.toLocaleString("es-AR", { minimumFractionDigits: v >= 10 ? 1 : 2, maximumFractionDigits: v >= 10 ? 1 : 2 })} V`;
 const isHighVoltage = (point: string) => HIGH_VOLTAGE.includes(point.replace("~", ""));
 const SPARK_TEXT = { "hay chispa": "Con una bujía buena: hay chispa", "no hay chispa": "Con una bujía buena: no hay chispa", "sin girar": "Da arranque mientras probás: el motor no gira." } as const;
-const EMPTY_PRACTICE: Practice = { solved: 0, unnecessary: 0, credits: 0, gaveUp: 0 };
-const PRACTICE_EVENT = "motorvivo:sim-practice-change";
-let practiceRaw: string | null | undefined;
-let practiceCache: Practice = EMPTY_PRACTICE;
-
-function parsePractice(raw: string | null): Practice {
-  if (!raw) return EMPTY_PRACTICE;
-  try {
-    const data: unknown = JSON.parse(raw);
-    if (typeof data !== "object" || data === null || Array.isArray(data)) return EMPTY_PRACTICE;
-    const num = (k: keyof Practice) => {
-      const v = (data as Record<string, unknown>)[k];
-      return typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0;
-    };
-    return { solved: num("solved"), unnecessary: num("unnecessary"), credits: num("credits"), gaveUp: num("gaveUp") };
-  } catch {
-    return EMPTY_PRACTICE;
-  }
-}
-
-function readPracticeSnapshot(): Practice {
-  let raw: string | null = null;
-  try {
-    raw = window.localStorage.getItem(PRACTICE_KEY);
-  } catch {}
-  if (raw !== practiceRaw) {
-    practiceRaw = raw;
-    practiceCache = parsePractice(raw);
-  }
-  return practiceCache;
-}
-
-function subscribePractice(onChange: () => void) {
-  window.addEventListener("storage", onChange);
-  window.addEventListener(PRACTICE_EVENT, onChange);
-  return () => {
-    window.removeEventListener("storage", onChange);
-    window.removeEventListener(PRACTICE_EVENT, onChange);
-  };
-}
-
-function writePractice(next: Practice) {
-  try {
-    window.localStorage.setItem(PRACTICE_KEY, JSON.stringify(next));
-  } catch {}
-  window.dispatchEvent(new Event(PRACTICE_EVENT));
-}
+const practiceNumbers = practiceStore("motorvivo:sim-practice");
 const PART_IDS = Object.keys(spots) as PartId[];
 
 const freshBike = (c: Case) => applyFuses(newBike(c.fault));
@@ -229,7 +168,7 @@ export function Simulator() {
   const [confirm, setConfirm] = useState<ConfirmKind>(null);
   const [lastFault, setLastFault] = useState<FaultId | null>(null);
   const [gaveUp, setGaveUp] = useState(false);
-  const practice = useSyncExternalStore(subscribePractice, readPracticeSnapshot, () => EMPTY_PRACTICE);
+  const practice = useSyncExternalStore(practiceNumbers.subscribe, practiceNumbers.read, () => EMPTY_PRACTICE);
   const [bike, setBike] = useState<BikeState>(() => freshBike(cases[0]));
   const [probes, setProbes] = useState<Probes>(EMPTY_PROBES);
   const [armed, setArmed] = useState<Color | null>(null);
@@ -312,11 +251,10 @@ export function Simulator() {
   const fusesLookedRef = useRef(false);
   const fuseHintRef = useRef(false);
   const [hintLevel, setHintLevel] = useState(-1);
-  const [hintHistory, setHintHistory] = useState<{ level: number; text: string }[]>([]);
+  const [hintHistory, setHintHistory] = useState<string[]>([]);
   const [report, setReport] = useState<Report | null>(null);
   const [fuseHintRound, setFuseHintRound] = useState(false);
   const [hintBusy, setHintBusy] = useState(false);
-  const [copied, setCopied] = useState<"" | "ok" | "no">("");
   useEffect(() => {
     bikeRef.current = bike;
   });
@@ -373,7 +311,6 @@ export function Simulator() {
     setFuseHintRound(false);
     setHintHistory([]);
     setReport(null);
-    setCopied("");
     setBike(freshBike(c));
     setProbes(EMPTY_PROBES);
     setArmed(null);
@@ -436,7 +373,7 @@ export function Simulator() {
   const doGiveUp = () => {
     setConfirm(null);
     setGaveUp(true);
-    if (modeTab === "free") writePractice({ ...practice, gaveUp: practice.gaveUp + 1 });
+    if (modeTab === "free") practiceNumbers.write({ ...practice, gaveUp: practice.gaveUp + 1 });
     finishReport();
   };
   const confirmYes = () => {
@@ -473,21 +410,11 @@ export function Simulator() {
       /* Mirar fusibles no es una lectura: al terminar esa pista se puede pedir otra. */
       setFuseHintRound(fuseHintRef.current && !fusesLookedRef.current);
       setHintLevel(nextLevel);
-      setHintHistory((h) => [...h, { level: nextLevel, text }]);
+      setHintHistory((h) => [...h, text]);
       setItems((i) => [...i, { kind: "pista", level: nextLevel }]);
       setLog((l) => [...l, "Pedí una pista"]);
       setHintBusy(false);
     }, 0);
-  };
-
-  const copyReport = async () => {
-    if (!report) return;
-    try {
-      await navigator.clipboard.writeText(reportText(report));
-      setCopied("ok");
-    } catch {
-      setCopied("no");
-    }
   };
 
   /* Los controles momentáneos del sistema que se deja se sueltan; la llave se conserva. */
@@ -782,7 +709,7 @@ export function Simulator() {
     if (gaveUp) return;
     finishReport();
     if (modeTab === "free") {
-      writePractice({ ...practice, solved: practice.solved + 1, credits: practice.credits + bill.total, unnecessary: practice.unnecessary + changes.filter((needed) => !needed).length });
+      practiceNumbers.write({ ...practice, solved: practice.solved + 1, credits: practice.credits + bill.total, unnecessary: practice.unnecessary + changes.filter((needed) => !needed).length });
       return;
     }
     saveLessonProgress(`sim-${current.id}`, { workshop: true });
@@ -820,71 +747,6 @@ export function Simulator() {
     onDragStart: dragStart,
     onDragMove: dragMove,
     onDragEnd: dragEnd,
-  };
-
-  const renderPistas = () => {
-    const finished = delivery === "done" || gaveUp;
-    const next = HINT_LABELS[hintLevel + 1];
-    const price = HINT_PRICES[hintLevel + 1];
-    return (
-      <section aria-labelledby="pistas" className="space-y-3 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-        <h3 id="pistas" className="text-lg font-semibold">
-          Pistas
-        </h3>
-        {hintHistory.length > 1 && (
-          <details className="text-sm text-slate-700">
-            <summary className="cursor-pointer">Pistas anteriores ({hintHistory.length - 1})</summary>
-            <ul className="mt-2 space-y-1">
-              {hintHistory.slice(0, -1).map((h, i) => (
-                <li key={i}>{h.text}</li>
-              ))}
-            </ul>
-          </details>
-        )}
-        {hintHistory.length > 0 && <p className="text-base leading-relaxed text-slate-900">{hintHistory[hintHistory.length - 1].text}</p>}
-        {(hintLevel < 2 || fuseHintRound) && (
-          <Button variant="outline" disabled={finished || hintBusy} onClick={requestHint} className="h-10">
-            {hintLevel < 0 || hintLevel >= 2 ? `Pedir una pista (${HINT_PRICES[0]} créditos)` : `${next} (${price} créditos)`}
-          </Button>
-        )}
-        <p className="text-xs leading-5 text-slate-600">Se calculan con lo que ya mediste.</p>
-      </section>
-    );
-  };
-
-  const renderReport = () => {
-    if (!report) return null;
-    return (
-      <section aria-labelledby="recorrido" className="space-y-4 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-        <h2 id="recorrido" className="text-lg font-semibold">
-          Tu recorrido
-        </h2>
-        <p className="text-base font-semibold text-slate-900">Al recibirla había {placesText(report.total)}.</p>
-        <ol className="list-decimal space-y-1 pl-5 text-sm leading-relaxed text-slate-800">
-          {report.lines.map((line, i) => (
-            <li key={i}>{line}</li>
-          ))}
-        </ol>
-        <div className="space-y-1">
-          <p className="text-sm font-semibold text-slate-900">Un camino corto</p>
-          <ol className="list-decimal space-y-1 pl-5 text-sm leading-relaxed text-slate-800">
-            {report.path.map((line, i) => (
-              <li key={i}>{line}</li>
-            ))}
-          </ol>
-        </div>
-        <p className="text-sm font-semibold text-slate-900">Costo aproximado: {report.cost} créditos</p>
-        <div className="flex flex-wrap items-center gap-3">
-          <Link href={report.lesson.href} className="text-sm font-semibold underline">
-            Para repasar: {report.lesson.title}
-          </Link>
-          <Button variant="outline" onClick={copyReport} className="h-9">
-            Copiar informe
-          </Button>
-          {copied === "ok" && <span className="text-sm text-slate-700">Copiado.</span>}
-        </div>
-      </section>
-    );
   };
 
   return (
@@ -944,9 +806,7 @@ export function Simulator() {
               </Button>
 
             </div>
-            <p className="text-sm font-semibold text-slate-700">
-              Motos entregadas: {practice.solved} · Promedio: {practice.solved ? Math.round(practice.credits / practice.solved) : 0} créditos · Cambios sin necesidad: {practice.unnecessary}
-            </p>
+            <PracticeNumbers practice={practice} />
             {!bench && <p className="text-base leading-relaxed text-slate-700">Tocá “Nueva moto” para recibir una con una falla al azar.</p>}
           </div>
         )}
@@ -1155,7 +1015,7 @@ export function Simulator() {
         <SelectionPanel bike={bike} selection={selection} feedback={feedback} onUnplug={unplug} onPlug={plug} onReplace={replace} onRepairWire={repair} />
         <div className="space-y-6">
           <InvoicePanel bill={bill} note={costNote} />
-          {renderPistas()}
+          <HintPanel level={hintLevel} history={hintHistory} disabled={delivery === "done" || gaveUp || hintBusy} again={fuseHintRound} onAsk={requestHint} />
           <DeliveryPanel
             state={delivery}
             openMotor={bike.open.length > 0}
@@ -1173,7 +1033,7 @@ export function Simulator() {
         </div>
       </div>
 
-      {renderReport()}
+      {report && <ReportPanel report={report} />}
 
       <LogPanel entries={log} />
       </>

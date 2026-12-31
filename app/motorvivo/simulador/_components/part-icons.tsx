@@ -406,6 +406,21 @@ export function PartIcon({ part, state }: { part: PartId; state: IconState }) {
           <path d="M8 22 L8 14 L14 14 L16 10 L26 10 L28 14 L32 14 L32 22 L26 26 L14 26 Z" fill={state.fi?.mil ? "#f59e0b" : "#cbd5e1"} stroke={LINE} strokeWidth={1.5} strokeLinejoin="round" />
         </g>
       );
+    case "fiRalenti":
+      return (
+        <g aria-hidden>
+          <rect x={5} y={10} width={18} height={18} rx={3} fill="#475569" stroke={LINE} strokeWidth={1.5} />
+          <path d="M9 14H19M9 19H19M9 24H19" stroke="#f59e0b" strokeWidth={2} />
+          <path d="M23 15H29L36 19L29 23H23Z" fill="#cbd5e1" stroke={LINE} strokeWidth={1.5} strokeLinejoin="round" />
+        </g>
+      );
+    case "fiManguera":
+      return (
+        <g aria-hidden>
+          <path d="M6 8V20Q6 29 16 29H34" fill="none" stroke={LINE} strokeWidth={7} strokeLinecap="round" />
+          <path d="M6 8V20Q6 29 16 29H34" fill="none" stroke="#f59e0b" strokeWidth={3} strokeLinecap="round" />
+        </g>
+      );
     case "fiConector":
       return (
         <g aria-hidden>

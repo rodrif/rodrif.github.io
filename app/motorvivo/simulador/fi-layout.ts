@@ -8,17 +8,18 @@ const branch = (from: number, to: number, lane: number, low: number): Path => [[
 /* La central va arriba, con cada pin sobre la pieza que le corresponde: casi todos los cables bajan derecho. */
 const LOW_A = 416;
 export const fiSensorBoard: BoardLayout = {
-  width: 1210,
+  width: 1490,
   height: 650,
   chassisY: 610,
   groundX: 960,
   boxes: {
-    fiCentral: { x: 40, y: 30, w: 1130, h: 98, side: "bottom", pins: { 6: 80, 5: 140, 27: 200, 14: 260, 4: 320, 24: 440, 26: 685, 3: 890, 12: 1045, 23: 1125 } },
+    fiCentral: { x: 40, y: 30, w: 1410, h: 98, side: "bottom", pins: { 6: 80, 5: 140, 27: 200, 14: 260, 4: 320, 24: 440, 26: 685, 3: 890, 12: 1045, 23: 1125, 21: 1245, 32: 1300, 20: 1355, 31: 1410 } },
     fiUnidad: { x: 40, y: 440, w: 320, h: 120, side: "top", pins: { VCC: 80, THL: 140, PB: 200, TA: 260, SG: 320 } },
     fiTemperatura: { x: 395, y: 440, w: 160, h: 120, side: "top", pins: { 1: 440, 2: 510 } },
     fiInclinacion: { x: 590, y: 440, w: 190, h: 120, side: "top", pins: { 1: 625, 2: 685, 3: 745 } },
     fiOxigeno: { x: 815, y: 440, w: 150, h: 120, side: "top", pins: { 1: 890 } },
     fiCaptador: { x: 1000, y: 440, w: 170, h: 120, side: "top", pins: { P: 1045, M: 1125 } },
+    fiRalenti: { x: 1210, y: 440, w: 240, h: 120, side: "top", pins: { "1A": 1245, "1B": 1300, "2A": 1355, "2B": 1410 } },
   },
   paths: {
     "fi-amarillo-rojo": straight(80, LOW_A),
@@ -34,6 +35,10 @@ export const fiSensorBoard: BoardLayout = {
     "fi-negro-blanco": straight(890, LOW_A),
     "fi-azul-amarillo": straight(1045, LOW_A),
     "fi-blanco-amarillo": straight(1125, LOW_A),
+    "fi-azul-blanco": straight(1245, LOW_A),
+    "fi-azul-negro": straight(1300, LOW_A),
+    "fi-marron-blanco": straight(1355, LOW_A),
+    "fi-marron-negro": straight(1410, LOW_A),
   },
 };
 

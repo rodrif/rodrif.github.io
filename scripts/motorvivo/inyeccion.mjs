@@ -1,5 +1,5 @@
 /* Resuelve los casos de inyección como un alumno: lee la luz, mide en la caja de pines, repara, borra la memoria y entrega. */
-import { launch } from "./chrome.mjs";
+import { launch, sleep } from "./chrome.mjs";
 
 /* `blinks`: lo que tiene que mostrar la luz. `pins`: roja y negra en la caja. `shows`: lo que marca el tester. */
 const PLANS = {
@@ -11,6 +11,14 @@ const PLANS = {
   6: { pins: ["Pin 12:", "Pin 23:"], tool: "Pico", crank: true, shows: /^0,0/, part: "Sensor de cigüeñal" },
   7: { pins: ["Pin 18:", "Masa"], shows: /^0,/, power: true, part: "Fusible secundario" },
   8: { blinks: ["1 corto", "8 cortos", "5 largos y 4 cortos"], pins: ["Pin 6:", "Pin 4:"], shows: /^-?0,0/, wire: "Amarillo/Rojo (a la unidad de sensores)" },
+  9: { pressure: 0, flow: 0, part: "Bomba de nafta" },
+  10: { pressure: 200, flow: 150, fuel: "Manguera de nafta", job: "Cambiar la manguera" },
+  11: { pressure: 294, flow: 150, part: "Inyector" },
+  12: { blinks: ["1 largo y 2 cortos"], pins: ["Pin 16:", "Masa"], shows: /^0,0/, power: true, part: "Inyector" },
+  13: { blinks: ["2 largos y 9 cortos"], pins: ["Pin 21:", "Pin 4:"], shows: /^4,9|^5,0/, part: "Válvula de ralentí" },
+  14: { blinks: ["2 largos y 9 cortos"], pins: ["Pin 20:", "Pin 4:"], shows: /^4,9|^5,0/, wire: "Marrón/Negro (al ralentí)" },
+  15: { pressure: 180, flow: 80, part: "Bomba de nafta" },
+  16: { pressure: 390, flow: 150, part: "Bomba de nafta" },
 };
 const SIZES = [[1280, 900], [820, 1180], [375, 800]];
 
@@ -58,13 +66,26 @@ try {
         await b.click("Conectar la caja");
         await b.click("Llave: OFF");
         await b.click(plan.tool ?? "V");
-        for (const pin of plan.pins) await b.click(pin);
+        for (const pin of plan.pins ?? []) await b.click(pin);
         if (plan.crank) await b.click("Dar arranque", 300);
-        const value = await b.run("return document.querySelector('output').textContent");
-        check(plan.shows.test(value), `el tester marca ${value}`);
+        if (plan.pins) {
+          const value = await b.run("return document.querySelector('output').textContent");
+          check(plan.shows.test(value), `el tester marca ${value}`);
+        } else {
+          await b.click("Nafta");
+          await b.click("Conectar el manómetro");
+          check(await b.waitFor("descargá la presión", 500), "deja tocar la línea con la llave puesta");
+          await b.click("Medir el caudal");
+          check(await b.waitFor(`Caudal: ${plan.flow} cm³`, 4000), "caudal");
+          await b.click("Llave: ON");
+          await b.click("Conectar el manómetro");
+          await b.click("Llave: OFF");
+          check(await b.waitFor(`Presión: ${plan.pressure} kPa`, 1000), "presión");
+          if (id === "10") await b.shot(`inyeccion-nafta-${w}`, "body");
+        }
         if (id === "1" && w === 1280) await b.shot("inyeccion-sensores-1280", "body");
         if (plan.power) await b.click("Alimentación");
-        else await b.click("Sensores");
+        else if (plan.pins) await b.click("Sensores");
         if (id === "7") await b.shot(`inyeccion-alimentacion-${w}`, "body");
         await b.click("Llave: ON");
         if (plan.decoy) {
@@ -73,8 +94,8 @@ try {
           await b.click("Entregar la moto");
           check(await b.waitFor("Todavía no.", 1000), "acepta la central nueva como solución");
         }
-        await b.tap(plan.part ?? plan.wire);
-        await b.click(plan.part ? "Cambiar por una nueva" : "Reparar cable");
+        await b.tap(plan.part ?? plan.fuel ?? plan.wire);
+        await b.click(plan.job ?? (plan.part ? "Cambiar por una nueva" : "Reparar cable"));
         await b.click("Llave: OFF");
         /* La central nueva del caso 4 ya viene con la memoria vacía. */
         if ((plan.blinks || plan.stored) && !plan.decoy) {
@@ -86,6 +107,8 @@ try {
         check(await b.waitFor("en marcha a", 3000), "no arranca reparada");
         await b.click("Entregar la moto");
         check(await b.waitFor("Caso resuelto"), "no se entregó");
+        check(await b.waitFor("Tu recorrido"), "no mostró el informe");
+        if (w === 1280) console.log(`\nCaso ${id}\n${await b.run("return document.querySelector('[aria-labelledby=recorrido] ol').innerText")}`);
         check(!(await b.overflow()), "se desborda a lo ancho");
       } catch (e) {
         failed.push(`${w} px, caso ${id}: ${e.message}`);
@@ -94,7 +117,24 @@ try {
   }
   await b.size(1280, 900);
   await b.open("/inyeccion");
-  await b.click("Moto", 5000);
+  /* Las pistas llevan hasta una sola pieza. */
+  await b.click("Caso 10");
+  for (const label of ["Pedir una pista", "Qué medir", "Qué significa"]) {
+    await b.click(label, 1500);
+    console.log(await b.run("return document.querySelector('[aria-labelledby=pistas] > p.text-base').innerText"));
+  }
+  if (!(await b.waitFor("Queda un solo lugar: Manguera de nafta", 1000))) failed.push("las pistas del caso 10 no llegan a la manguera");
+  /* Práctica libre: una moto al azar, rendirse y pedir otra. */
+  await b.click("Práctica libre");
+  await b.click("Sí");
+  await b.click("Nueva moto", 1500);
+  await b.click("Rendirse y ver la falla");
+  await b.click("Sí");
+  if (!(await b.waitFor("La falla era")) || !(await b.waitFor("Tu recorrido"))) failed.push("práctica libre: no muestra la falla o el informe");
+  await b.click("Nueva moto", 1500);
+  if ((await b.text()).includes("La falla era")) failed.push("práctica libre: la moto nueva arranca con la falla a la vista");
+  await b.run("[...document.querySelectorAll('[role=tab]')].find((x)=>x.textContent==='Moto').click()");
+  await sleep(5000);
   await b.clickIn("Piezas", "Central de inyección", 2500);
   await b.shot("inyeccion-moto-1280", "body");
 } finally {

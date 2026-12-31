@@ -9,4 +9,12 @@ export const fiCases: { id: string; fault: FiFault; complaint: string }[] = [
   { id: "6", fault: "ckp", complaint: "“Se paró andando y no arrancó más. Gira con fuerza y la luz no marca nada.”" },
   { id: "7", fault: "fusible10", complaint: "“Anda bien, pero no se prende la luz del motor ni al poner la llave.”" },
   { id: "8", fault: "corto:fi-amarillo-rojo", complaint: "“Le cambiaron la unidad de sensores y la luz sigue igual.”" },
+  { id: "9", fault: "bomba", complaint: "“Gira y no arranca. Antes, al poner la llave, se oía un zumbido, y ahora no.”" },
+  { id: "10", fault: "manguera", complaint: "“En las subidas se queda sin fuerza. Empezó después de que le sacaron el tanque.”" },
+  { id: "11", fault: "inyector-tapado", complaint: "“No tiene fuerza. Estuvo parada seis meses con nafta en el tanque.”" },
+  { id: "12", fault: "inyector", complaint: "“Se paró de golpe y no arranca más. La luz del motor parpadea.”" },
+  { id: "13", fault: "ralenti", complaint: "“Se apaga en los semáforos y la luz parpadea un montón.”" },
+  { id: "14", fault: "corte:fi-marron-negro", complaint: "“Se apaga en los semáforos. Ya le cambiaron la válvula de ralentí y sigue igual.”" },
+  { id: "15", fault: "bomba-debil", complaint: "“Anda bien despacio, pero cuando la exijo se queda.”" },
+  { id: "16", fault: "presion-alta", complaint: "“Gasta muchísima nafta y echa humo negro.”" },
 ];

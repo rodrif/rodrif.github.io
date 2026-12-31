@@ -2,7 +2,7 @@
 
 Simulador de diagnóstico: llega una moto con una orden de trabajo, el alumno investiga con instrumentos, saca, desconecta y cambia piezas, repara y entrega. Referencia: [Electude Simulator](https://simulator.electude.com/sim/help/EN.html). Se toma la forma de trabajo; el diseño, los dibujos y los casos son propios.
 
-Estado: aprobado. Etapa 1 terminada. Etapa 2 terminada. Etapa 3 terminada. Etapa 4 terminada. Entrega 6.1 terminada. Entrega 6.2 terminada. Etapa 7 en pausa: después de la 6 sigue la 5, con la entrega 5.1a en revisión. Las etapas 8 y 9 quedan para más adelante.
+Estado: aprobado. Etapa 1 terminada. Etapa 2 terminada. Etapa 3 terminada. Etapa 4 terminada. Entrega 6.1 terminada. Entrega 6.2 terminada. Etapa 7 en pausa: después de la 6 sigue la 5, con la 5.1a terminada y la 5.1b en revisión. Las etapas 8 y 9 quedan para más adelante.
 
 ## Decisiones
 
@@ -115,7 +115,11 @@ Es una segunda moto, con su propio modelo: `fi-circuit.ts` (piezas, pines y colo
 
 La central decide con las tensiones que llegan a sus pines. Por eso el mismo código aparece con el sensor roto, el cable cortado o el cable a masa, y un corto en la línea de 5 V da varios a la vez. La luz parpadea el código (largo vale 10, corto vale 1), queda fija por encima de 2.000 rpm y los códigos guardados se leen y se borran con un puente en el conector de diagnóstico.
 
-Del manual: los pines y colores, las tensiones y resistencias de cada sensor, los límites del inyector, los códigos, los valores de reemplazo y el borrado. Son de práctica: las resistencias internas de la central, los límites con los que da por mala una señal, la tensión de los sensores en marcha, el consumo de la bomba y los costos. No están modelados la carga, el circuito de arranque ni la válvula de ralentí.
+Del manual: los pines y colores, las tensiones y resistencias de cada sensor, los límites del inyector, los códigos, los valores de reemplazo y el borrado. Son de práctica: las resistencias internas de la central, los límites con los que da por mala una señal, la tensión de los sensores en marcha, el consumo de la bomba y los costos. No están modelados la carga ni el circuito de arranque. Tampoco los cortos en cables de alimentación, que quemarían un fusible.
+
+La línea de nafta tiene dos pruebas: presión, después de la manguera, y caudal, a la salida de la bomba. Juntas separan bomba, manguera e inyector. Del manual salen los 294 kPa y los 120 cm³; lo que marca cada falla es de práctica, igual que la tensión con la que la central vigila la válvula de ralentí.
+
+`fi-diagnosis.ts` razona como `diagnosis.ts`: 59 fallas, y todas se aíslan. La luz va primero porque es gratis. Un sensor muerto y su cable a masa marcan 0 V los dos, y se separan con el conector suelto y Ω a masa. Las pistas, el informe y los números de práctica son componentes compartidos por las dos motos.
 
 ## Práctica libre
 

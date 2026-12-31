@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { blinks, codes, fiDelivers, fiFaultInfo, fiMeasure, fiObserve, fiPeak, fiRepairWire, fiReplace, fiSettle, newFi, setJumper } from "./fi.ts";
+import { discard, fiFaults, hint, narrow, placesLeft, randomFault, complaintFor, shortPath, stepText, suspectsFor } from "./fi-diagnosis.ts";
+import { blinks, codes, fiDelivers, fiFaultInfo, fiFlow, fiMeasure, fiObserve, fiPeak, fiPressure, fiRepairWire, fiReplace, fiSettle, newFi, setJumper } from "./fi.ts";
 import { fiCases } from "./fi-cases.ts";
 import { fiConnectors, fiParts, fiWires } from "./fi-circuit.ts";
 
@@ -90,6 +91,64 @@ test("la luz: control, parpadeo, fija y memoria", () => {
   assert.deepEqual(fiObserve(setJumper(state, true)).shown, [7]);
   assert.equal(fiObserve(on("corto:fi-azul")).light, "fija");
   assert.deepEqual(blinks([29]).filter((b) => b.on).map((b) => b.ms), [1300, 1300, ...Array(9).fill(500)]);
+});
+
+test("línea de nafta y ralentí", () => {
+  assert.equal(fiPressure(on()), 294);
+  assert.ok(fiFlow(on()) >= 120);
+  assert.equal(fiPressure(newFi(null)), 0);
+  /* La manguera solo baja la presión; la bomba, las dos cosas. */
+  assert.ok(fiPressure(on("manguera")) < 294 && fiFlow(on("manguera")) >= 120);
+  assert.ok(fiPressure(on("bomba-debil")) < 294 && fiFlow(on("bomba-debil")) < 120);
+  assert.equal(fiPressure(on("inyector-tapado")), 294);
+  assert.equal(fiPressure(on("bomba")), 0);
+  assert.deepEqual(newFi("bomba").stored, []);
+  const loose = on(null, { unplugged: ["fiRalenti"] });
+  between(ohms(loose, "fiRalenti.1A", "fiRalenti.1B"), 110, 150, "bobina azul");
+  between(ohms(loose, "fiRalenti.2A", "fiRalenti.2B"), 110, 150, "bobina marrón");
+  assert.equal(ohms(on("ralenti", { unplugged: ["fiRalenti"] }), "fiRalenti.1A", "fiRalenti.1B"), null);
+  for (const f of ["ralenti", ...["fi-azul-blanco", "fi-azul-negro", "fi-marron-blanco", "fi-marron-negro"].flatMap((w) => [`corte:${w}`, `corto:${w}`])]) assert.deepEqual(codes(on(f)), [29], f);
+  assert.equal(start(newFi("ralenti")).running, true);
+});
+
+test("cada falla se nota, tiene queja, se arregla y se puede ubicar", () => {
+  const all = fiFaults();
+  assert.ok(all.length >= 55);
+  for (const c of fiCases) assert.ok(all.includes(c.fault), c.id);
+  for (const f of all) {
+    assert.doesNotMatch(complaintFor(f), /no sé decirte/, f);
+    const { fix } = fiFaultInfo(f);
+    const { state } = "part" in fix ? fiReplace(on(f), fix.part) : fiRepairWire(on(f), fix.wire);
+    assert.equal(fiDelivers({ ...state, stored: [] }).ok, true, f);
+    const path = shortPath(f);
+    const left = path.length ? path.at(-1).next : suspectsFor(f);
+    assert.ok(left.includes(f) && placesLeft(left) === 1, `${f}: quedan ${placesLeft(left)}`);
+    for (const step of path) assert.doesNotMatch(stepText(step), /Batería: Negativo.*Ω|Ω.*Batería/, f);
+  }
+});
+
+test("cada lectura descarta sin perder la falla real", () => {
+  const reading = (f, tool, red, black, more = {}) => ({ tool, red, black, bike: { ...on(f), ...more }, repaired: [] });
+  for (const f of ["tp", "corto:fi-amarillo", "corte:fi-amarillo", "manguera", "ckp", "ralenti", "corte:fi-verde-blanco"]) {
+    let left = suspectsFor(f);
+    for (const r of [reading(f, "luz", "", ""), reading(f, "V", pin(5), pin(4)), reading(f, "V", "fiUnidad.THL~", "masa"), reading(f, "Ω", "fiUnidad.THL~", "masa", { key: false, unplugged: ["fiUnidad"] }), reading(f, "presion", "", ""), reading(f, "P", "fiCaptador.P~", "fiCaptador.M~", { start: true })]) {
+      const next = narrow(left, f, r);
+      assert.ok(next.includes(f) && next.length <= left.length, f);
+      left = next;
+    }
+  }
+  /* Sensor muerto y cable a masa dan 0 V: los separa la continuidad. */
+  const both = ["tp", "corto:fi-amarillo"];
+  assert.deepEqual(narrow(both, "tp", reading("tp", "V", pin(5), pin(4))), both);
+  assert.deepEqual(narrow(both, "tp", reading("tp", "Ω", "fiUnidad.THL~", "masa", { key: false, unplugged: ["fiUnidad"] })), ["tp"]);
+  assert.deepEqual(discard(both, [{ part: "fiUnidad" }]), ["corto:fi-amarillo"]);
+});
+
+test("pistas y sorteo", () => {
+  assert.match(hint(0, suspectsFor("tp"), "tp"), /luz de falla/);
+  assert.match(hint(2, suspectsFor("manguera"), "manguera"), /200 kPa/);
+  assert.match(hint(2, ["tp"], "tp"), /Unidad de sensores/);
+  for (let i = 0; i < 10; i++) assert.notEqual(randomFault("tp"), "tp");
 });
 
 test("borrado de la memoria", () => {

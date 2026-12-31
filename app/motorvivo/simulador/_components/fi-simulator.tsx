@@ -9,12 +9,16 @@ import { modelCredit, spots } from "../bike-view.ts";
 import { boards } from "../board-layout.ts";
 import { GROUND, allConnectors, allWires, parts, type PartId } from "../circuit.ts";
 import { costNote, invoice, type Item } from "../costs.ts";
+import { complaintFor, discard, hint as hintText, narrow, placesLeft, randomFault, shortPath, stepItems, stepText, suspectsFor, type FiReading, type FiTool } from "../fi-diagnosis.ts";
 import { fiCases } from "../fi-cases.ts";
 import type { FiPartId } from "../fi-circuit.ts";
-import { FI_IDLE, fiDelivers, fiFaultInfo, fiMeasure, fiObserve, fiPeak, fiPointName, fiRepairWire, fiReplace, fiSettle, fiTestLamp, newFi, setJumper, type FiState } from "../fi.ts";
+import { FI_IDLE, fiDelivers, fiFaultInfo, fiFlow, fiMeasure, fiObserve, fiPeak, fiPointName, fiPressure, fiRepairWire, fiReplace, fiSettle, fiTestLamp, newFi, setJumper, type FiFault, type FiFix, type FiState } from "../fi.ts";
+import { EMPTY_PRACTICE, practiceStore } from "../practice-store.ts";
 import { BikeSwitch } from "./bike-switch.tsx";
 import { Board, type BoardStatus, type Color, type Selection } from "./board.tsx";
 import { FaultLight } from "./fault-light.tsx";
+import { FuelPanel } from "./fuel-panel.tsx";
+import { HintPanel, PracticeNumbers, ReportPanel, type Report } from "./guide-panels.tsx";
 import { nearestPoint, pointPositions, type Pt } from "./geometry.ts";
 import { Toolbar, displayFor, type Tool } from "./meter.tsx";
 import { DeliveryPanel, InvoicePanel, LogPanel, SelectionPanel } from "./panels.tsx";
@@ -25,9 +29,15 @@ const BikeScene = dynamic(() => import("./bike-scene.tsx"), { ssr: false, loadin
 type Probes = Record<Color, string | null>;
 type Drag = { color: Color; x: number; y: number; snap: string | null };
 type System = "fi-sensores" | "fi-alimentacion";
-const SYSTEMS: { id: System; label: string }[] = [
+/* La línea de nafta no es un tablero eléctrico: se muestra en su lugar. */
+type Section = System | "nafta";
+type Work = { id: string; fault: FiFault; complaint: string };
+type Entry = { kind: "reading"; text: string; reading: FiReading } | { kind: "change"; text: string; needed: boolean; fix: FiFix };
+type Confirm = null | "giveup" | "new" | "guided" | "free";
+const SECTIONS: { id: Section; label: string }[] = [
   { id: "fi-sensores", label: "Sensores" },
   { id: "fi-alimentacion", label: "Alimentación" },
+  { id: "nafta", label: "Nafta" },
 ];
 const TOOLS: Tool[] = ["V", "Ω", "Lámpara", "Pico"];
 const NO_PROBES: Probes = { red: null, black: null };
@@ -42,6 +52,35 @@ const PART_IDS = (Object.keys(spots) as PartId[]).filter((id) => id.startsWith("
 /* Lo que esta moto no tiene en sus tableros. */
 const DARK: Omit<BoardStatus, "motor" | "spark" | "fi"> = { relay: false, lamp: false, stop: "apagada", turns: { giroDI: "apagada", giroDD: "apagada", giroTI: "apagada", giroTD: "apagada" }, turnLamp: "apagada", horn: "callada", high: "apagada", lowBeam: "apagada", tail: "apagada", dash: "apagada", highLamp: "apagada" };
 const REST = { headlight: "baja", clutch: false, neutral: true, flash: true, turn: "centro", brakeFront: false, brakeRear: false, horn: false } as const;
+
+const practiceNumbers = practiceStore("motorvivo:fi-practice");
+
+/* Repasa lecturas y cambios en orden, con el mismo razonamiento de las pistas. */
+function buildReport(fault: FiFault, timeline: Entry[]): Report {
+  let left = suspectsFor(fault);
+  const total = placesLeft(left);
+  const { fix } = fiFaultInfo(fault);
+  const lines = timeline.map((t) => {
+    const before = placesLeft(left);
+    if (t.kind === "change") {
+      left = discard(left, [t.fix]);
+      return `${t.text}: ${JSON.stringify(t.fix) === JSON.stringify(fix) ? "era la falla" : t.needed ? "hacía falta, pero no era la causa" : "no era necesario"}`;
+    }
+    left = narrow(left, fault, t.reading);
+    const after = placesLeft(left);
+    return before > after ? `${t.text}: descartó ${before - after}, ${after === 1 ? "quedaba 1" : `quedaban ${after}`}` : `${t.text}: no descartó nada`;
+  });
+  const steps = shortPath(fault);
+  const path = steps.length ? steps.map((s) => `${stepText(s)} → ${placesLeft(s.next) === 1 ? "queda 1" : `quedan ${placesLeft(s.next)}`}`) : ["La queja ya alcanzaba: solo una falla se comporta así."];
+  const repair: Item = "part" in fix ? { kind: "pieza", part: fix.part } : { kind: "cable" };
+  return { total, lines, path, cost: invoice([...stepItems(steps), repair]).total, lesson: LESSON };
+}
+
+/* En qué estado estaba la moto al medir. */
+function conditions(b: FiState) {
+  const list = [b.key ? "con llave" : "sin llave", b.running && `en marcha a ${b.rpm.toLocaleString("es-AR")} rpm`, b.start && "dando arranque", b.unplugged.length > 0 && "algo desconectado"];
+  return list.filter(Boolean).join(", ");
+}
 
 const BEST_KEY = "motorvivo:fi-best";
 const BEST_EVENT = "motorvivo:fi-best-change";
@@ -83,10 +122,16 @@ const peakText = (v: number) => `${(Math.abs(v) < 0.005 ? 0 : v).toLocaleString(
 export function FiSimulator() {
   const progress = useProgress();
   const reduced = useReducedMotion();
-  const [caseId, setCaseId] = useState(fiCases[0].id);
-  const current = fiCases.find((c) => c.id === caseId) ?? fiCases[0];
+  const [free, setFree] = useState(false);
+  /* Nada en el banco: práctica libre antes de pedir una moto. */
+  const [work, setWork] = useState<Work | null>(fiCases[0]);
+  const current: Work = work ?? fiCases[0];
+  const caseId = work?.id;
+  const practice = useSyncExternalStore(practiceNumbers.subscribe, practiceNumbers.read, () => EMPTY_PRACTICE);
   const [bike, setBike] = useState<FiState>(() => newFi(fiCases[0].fault));
-  const [system, setSystem] = useState<System>("fi-sensores");
+  const [section, setSection] = useState<Section>("fi-sensores");
+  const [board, setBoard] = useState<System>("fi-sensores");
+  const system = section === "nafta" ? board : section;
   const [view, setView] = useState<"circuito" | "moto">("circuito");
   const [tool, setTool] = useState<Tool>("V");
   const [probes, setProbes] = useState<Probes>(NO_PROBES);
@@ -104,7 +149,16 @@ export function FiSimulator() {
   const [changes, setChanges] = useState<boolean[]>([]);
   const [placements, setPlacements] = useState<string[]>([]);
   const [delivery, setDelivery] = useState<"idle" | "refused" | "done">("idle");
-  const [confirming, setConfirming] = useState(false);
+  const [confirm, setConfirm] = useState<Confirm>(null);
+  const [gauge, setGauge] = useState(false);
+  const [flow, setFlow] = useState<number | null>(null);
+  const [hintLevel, setHintLevel] = useState(-1);
+  const [hintHistory, setHintHistory] = useState<string[]>([]);
+  const [hintBusy, setHintBusy] = useState(false);
+  const [report, setReport] = useState<Report | null>(null);
+  const timeline = useRef<Entry[]>([]);
+  const readKeys = useRef(new Set<string>());
+  const repaired = useRef<FiFix[]>([]);
   const [gaveUp, setGaveUp] = useState(false);
   const [bulbCheck, setBulbCheck] = useState(false);
   const [erasing, setErasing] = useState(ERASE_SECONDS);
@@ -133,11 +187,43 @@ export function FiSimulator() {
   const cold = seen.hardCold && !bike.hot;
   const lit = bulbCheck || (seen.light !== "apagada" && bike.key);
 
+  /* Guarda una lectura para las pistas y el informe, sin repetir la misma en las mismas condiciones. */
+  const record = (state: FiState, t: FiTool, red: string, black: string, text: string) => {
+    if (!state.fault) return;
+    const key = JSON.stringify([t, red, black, { ...state, fault: null, priming: false, eraseReady: false }, repaired.current.length]);
+    if (readKeys.current.has(key)) return;
+    readKeys.current.add(key);
+    timeline.current.push({ kind: "reading", text, reading: { tool: t, red, black, bike: { ...state, priming: false }, repaired: [...repaired.current] } });
+    setHintLevel(-1);
+  };
+  const recordProbes = (state: FiState, t: Tool = tool, at: Probes = probes) => {
+    if (!at.red || !at.black) return;
+    const { red, black } = at;
+    const kind: FiTool = t === "Lámpara" ? "L" : t === "Pico" ? "P" : t === "Ω" ? "Ω" : "V";
+    /* Sin llave no hay tensión que medir: esa lectura no aporta. */
+    if (!state.key && kind !== "Ω") return;
+    const value = kind === "L" ? fiTestLamp(state, red, black) : kind === "P" ? peakText(fiPeak(state, red, black)) : displayFor(fiMeasure(state, kind, red, black), kind).main;
+    record(state, kind, red, black, `${kind === "L" ? "Lámpara" : kind === "P" ? "Pico" : kind === "Ω" ? "Resistencia" : "Tensión"} entre ${fiPointName(red)} y ${fiPointName(black)}, ${conditions(state)}: ${value}`);
+  };
+  /* La luz se lee mirándola: cuenta como lectura cuando parpadea, o cuando el puente muestra que no hay nada guardado. */
+  const { light } = seen;
+  const shownCodes = seen.shown.join(", ");
+  useEffect(() => {
+    if (bulbCheck || !bike.key || !work || (!shownCodes && !(bike.jumper && light === "fija"))) return;
+    record(bikeRef.current, "luz", "", "", shownCodes ? `Luz de falla: ${shownCodes.includes(",") ? "códigos" : "código"} ${shownCodes}` : "Luz de falla: ningún código guardado");
+  }, [bulbCheck, bike.key, bike.jumper, light, shownCodes, work]);
+
   /* Cada cambio pasa por fiSettle: el motor se para solo y la central guarda lo que detecta. */
   const update = (next: FiState) => {
-    setBike(fiSettle(next));
+    const settled = fiSettle(next);
+    setBike(settled);
     setNotice(null);
     setDelivery("idle");
+    recordProbes(settled);
+    if (gauge) recordPressure(settled);
+  };
+  const recordPressure = (state: FiState) => {
+    if (state.key) record(state, "presion", "", "", `Presión de nafta: ${fiPressure(state)} kPa`);
   };
 
   useEffect(() => {
@@ -174,10 +260,17 @@ export function FiSimulator() {
     return () => window.clearTimeout(id);
   }, [bike.start, cold, seen.turning]);
 
-  const reset = (id: string) => {
-    const c = fiCases.find((x) => x.id === id) ?? fiCases[0];
-    setCaseId(c.id);
-    setBike(newFi(c.fault));
+  const reset = (next: Work | null) => {
+    setWork(next);
+    setBike(newFi((next ?? fiCases[0]).fault));
+    timeline.current = [];
+    readKeys.current = new Set();
+    repaired.current = [];
+    setGauge(false);
+    setFlow(null);
+    setHintLevel(-1);
+    setHintHistory([]);
+    setReport(null);
     setProbes(NO_PROBES);
     setArmed(null);
     setTurn("red");
@@ -193,11 +286,71 @@ export function FiSimulator() {
     setChanges([]);
     setPlacements([]);
     setDelivery("idle");
-    setConfirming(false);
+    setConfirm(null);
     setGaveUp(false);
     setBulbCheck(false);
     setDrag(null);
     setResetKey((k) => k + 1);
+  };
+
+  const busy = work !== null && log.length > 0 && delivery !== "done" && !gaveUp;
+  const deal = () => {
+    const fault = randomFault(free ? (work?.fault ?? null) : null);
+    reset({ id: "libre", fault, complaint: complaintFor(fault) });
+  };
+  const switchMode = (toFree: boolean) => {
+    setFree(toFree);
+    reset(toFree ? null : fiCases[0]);
+  };
+  const finish = () => {
+    window.setTimeout(() => setReport(buildReport(current.fault, timeline.current)), 0);
+  };
+  const confirmed = () => {
+    setConfirm(null);
+    if (confirm === "new") deal();
+    else if (confirm === "guided" || confirm === "free") switchMode(confirm === "free");
+    else {
+      setGaveUp(true);
+      if (free) practiceNumbers.write({ ...practice, gaveUp: practice.gaveUp + 1 });
+      finish();
+    }
+  };
+  /* Calcular la pista tarda un momento: va fuera del clic. */
+  const askHint = () => {
+    const level = hintLevel >= 2 ? 0 : hintLevel + 1;
+    setHintBusy(true);
+    window.setTimeout(() => {
+      let left = suspectsFor(current.fault);
+      for (const t of timeline.current) left = t.kind === "reading" ? narrow(left, current.fault, t.reading) : discard(left, [t.fix]);
+      const text = hintText(level, left.length ? left : [current.fault], current.fault);
+      setHintLevel(level);
+      setHintHistory((h) => [...h, text]);
+      setItems((i) => [...i, { kind: "pista", level }]);
+      setLog((l) => [...l, "Pedí una pista"]);
+      setHintBusy(false);
+    }, 0);
+  };
+
+  const toggleGauge = () => {
+    if (bike.key) {
+      setNotice("Cortá la llave y descargá la presión antes de tocar la línea de nafta.");
+      return;
+    }
+    setNotice(null);
+    if (!gauge && !items.some((i) => i.kind === "manometro")) setItems((i) => [...i, { kind: "manometro" }]);
+    setLog((l) => [...l, gauge ? "Saqué el manómetro" : "Conecté el manómetro de nafta"]);
+    setGauge(!gauge);
+  };
+  const measureFlow = () => {
+    const missing = !boxed ? "Conectá la caja de pines: hay que poner el pin 8 a masa." : bike.running ? "Apagá el motor para medir el caudal." : !bike.key ? "Poné la llave en ON para que la bomba reciba tensión." : null;
+    setNotice(missing);
+    if (missing) return null;
+    const value = fiFlow(bike);
+    setFlow(value);
+    setItems((i) => [...i, { kind: "caudal" }]);
+    setLog((l) => [...l, `Caudal de la bomba: ${value} cm³ en 10 segundos`]);
+    record(bike, "caudal", "", "", `Caudal de la bomba: ${value} cm³ en 10 segundos`);
+    return value;
   };
 
   const toggleKey = () => {
@@ -218,12 +371,15 @@ export function FiSimulator() {
     }
     setNotice(null);
     setDelivery("idle");
-    setBike({ ...bike, start: !bike.start });
+    const next = { ...bike, start: !bike.start };
+    setBike(next);
+    if (peakTool) recordProbes(next);
   };
   const toggleJumper = () => {
     setErasing(ERASE_SECONDS);
     setBulbCheck(false);
     setBike(setJumper(bike, !bike.jumper));
+    setHintLevel(-1);
     setNotice(null);
     setDelivery("idle");
     setLog((l) => [...l, bike.jumper ? "Saqué el puente del conector de diagnóstico" : "Puse el puente en el conector de diagnóstico"]);
@@ -246,6 +402,7 @@ export function FiSimulator() {
     setTurn(color === "red" ? "black" : "red");
     setHint(null);
     if (!next.red || !next.black) return;
+    recordProbes(bike, tool, next);
     const key = `${tool === "Lámpara" ? "lámpara" : "tester"}|${next.red}|${next.black}`;
     if (!placements.includes(key)) {
       setPlacements((p) => [...p, key]);
@@ -266,7 +423,11 @@ export function FiSimulator() {
     setFeedback(null);
     update({ ...bike, unplugged: bike.unplugged.filter((x) => x !== id) });
   };
-  const changed = (r: { state: FiState; needed: boolean }, item: Item, text: string, note: string) => {
+  const changed = (r: { state: FiState; needed: boolean }, fix: FiFix, item: Item, text: string, note: string) => {
+    repaired.current = [...repaired.current, fix];
+    timeline.current.push({ kind: "change", text, needed: r.needed, fix });
+    setHintLevel(-1);
+    setFlow(null);
     setItems((i) => [...i, item]);
     setChanges((c) => [...c, r.needed]);
     setLog((l) => [...l, text]);
@@ -275,9 +436,9 @@ export function FiSimulator() {
   };
   const replace = (part: PartId) => {
     const r = fiReplace(bike, part as FiPartId);
-    changed(r, { kind: "pieza", part }, `Cambié por una nueva: ${parts[part].name}`, `Pieza cambiada.${part === "fiCentral" && !r.needed ? " Era la pieza más cara: conviene descartar antes cables y sensores." : ""}`);
+    changed(r, { part: part as FiPartId }, { kind: "pieza", part }, parts[part].done ?? `Cambié por una nueva: ${parts[part].name}`, `Pieza cambiada.${part === "fiCentral" && !r.needed ? " Era la pieza más cara: conviene descartar antes cables y sensores." : ""}`);
   };
-  const repair = (wire: string) => changed(fiRepairWire(bike, wire), { kind: "cable" }, `Reparé el cable: ${allWires.find((w) => w.id === wire)?.name}`, "Cable reparado.");
+  const repair = (wire: string) => changed(fiRepairWire(bike, wire), { wire }, { kind: "cable" }, `Reparé el cable: ${allWires.find((w) => w.id === wire)?.name}`, "Cable reparado.");
 
   const result = delivery === "refused" ? fiDelivers(bike) : null;
   const deliver = () => {
@@ -287,19 +448,27 @@ export function FiSimulator() {
     }
     setDelivery("done");
     if (gaveUp) return;
+    finish();
+    if (free) {
+      practiceNumbers.write({ ...practice, solved: practice.solved + 1, credits: practice.credits + bill.total, unnecessary: practice.unnecessary + changes.filter((needed) => !needed).length });
+      return;
+    }
     saveLessonProgress(`fi-${current.id}`, { workshop: true });
     if (best[current.id] === undefined || bill.total < best[current.id]) writeBest({ ...best, [current.id]: bill.total });
   };
 
-  const switchSystem = (next: System) => {
-    setSystem(next);
+  const switchSection = (next: Section) => {
+    setSection(next);
+    if (next === "nafta") return;
+    setBoard(next);
     if (selection?.kind === "part" && !boards[next].boxes[selection.id]) setSelection(null);
     if (selection?.kind === "wire" && !boards[next].paths[selection.id]) setSelection(null);
   };
   /* Desde la moto se puede elegir una pieza que está en el otro tablero. */
   const selectPart = (id: PartId) => {
     setSelection({ kind: "part", id });
-    if (!layout.boxes[id]) setSystem(system === "fi-sensores" ? "fi-alimentacion" : "fi-sensores");
+    if (id === "fiManguera") setSection("nafta");
+    else if (section !== "nafta" && !layout.boxes[id]) switchSection(system === "fi-sensores" ? "fi-alimentacion" : "fi-sensores");
   };
 
   const tipAt = (color: Color): Pt | null => {
@@ -332,7 +501,12 @@ export function FiSimulator() {
 
   const names = both ? `${fiPointName(both.red)}  →  ${fiPointName(both.black)}` : probes.red ? `Roja: ${fiPointName(probes.red)}` : probes.black ? `Negra: ${fiPointName(probes.black)}` : null;
   const readout = hover ? fiPointName(hover) : (hint ?? (peakTool || tool === "Lámpara" ? null : shown.hint) ?? (armed ? `Elegí el punto para la punta ${armed === "red" ? "roja" : "negra"}.` : (names ?? "Pasá el cursor o usá Tab sobre un punto para ver su nombre.")));
-  const symptom = bike.running ? (seen.lag ? "Responde mal al acelerar" : "No se nota nada raro") : bike.start && cold ? "Le cuesta arrancar en frío" : null;
+  const symptoms = bike.running
+    ? [seen.lag && "Responde mal al acelerar", seen.rough && bike.rpm < 2000 && "Ralentí irregular: se quiere apagar", seen.weak && bike.rpm >= 4000 && "Le falta fuerza", seen.smoke && "Echa humo negro"].filter((x): x is string => Boolean(x))
+    : bike.start && cold
+      ? ["Le cuesta arrancar en frío"]
+      : [];
+  if (bike.running && symptoms.length === 0) symptoms.push("No se nota nada raro");
 
   return (
     <div className="space-y-4 xl:-mx-16">
@@ -343,53 +517,68 @@ export function FiSimulator() {
       </header>
 
       <section aria-labelledby="casos" className="space-y-4 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-        <h2 id="casos" className="text-base font-semibold">
+        <h2 id="casos" className="sr-only">
           Casos
         </h2>
-        <div className="flex flex-wrap gap-2">
-          {fiCases.map((c) => (
-            <Button key={c.id} variant={c.id === caseId ? "default" : "outline"} aria-pressed={c.id === caseId} onClick={() => reset(c.id)} className="h-auto min-h-10 py-2">
-              Caso {c.id}
-              {progress[`fi-${c.id}`]?.workshop && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-900">Resuelto</span>}
-              {best[c.id] !== undefined && <span className="ml-2 text-xs font-semibold">Mejor: {best[c.id]} créditos</span>}
+        <div role="tablist" aria-label="Modo de práctica" className="flex flex-wrap gap-2">
+          {[false, true].map((mode) => (
+            <Button key={String(mode)} role="tab" aria-selected={free === mode} variant={free === mode ? "default" : "outline"} onClick={() => (mode === free ? undefined : busy ? setConfirm(mode ? "free" : "guided") : switchMode(mode))} className="h-10">
+              {mode ? "Práctica libre" : "Casos guiados"}
             </Button>
           ))}
         </div>
-        <div className="rounded-lg bg-amber-50 p-4">
-          <p className="text-sm font-semibold text-amber-900">Orden de trabajo</p>
-          <p className="mt-1 text-base leading-relaxed text-amber-950">{current.complaint}</p>
-        </div>
-        {gaveUp ? (
-          <p role="status" className="rounded-lg bg-rose-50 p-3 text-sm leading-relaxed text-rose-900 ring-1 ring-rose-200">
-            La falla era: {fiFaultInfo(current.fault).explanation}
-          </p>
-        ) : confirming ? (
+        {free ? (
+          <div className="space-y-3">
+            <Button onClick={() => (busy ? setConfirm("new") : deal())} className="h-10">
+              Nueva moto
+            </Button>
+            <PracticeNumbers practice={practice} />
+            {!work && <p className="text-base leading-relaxed text-slate-700">Tocá “Nueva moto” para recibir una con una falla al azar.</p>}
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {fiCases.map((c) => (
+              <Button key={c.id} variant={c.id === caseId ? "default" : "outline"} aria-pressed={c.id === caseId} onClick={() => reset(c)} className="h-auto min-h-10 py-2">
+                Caso {c.id}
+                {progress[`fi-${c.id}`]?.workshop && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-900">Resuelto</span>}
+                {best[c.id] !== undefined && <span className="ml-2 text-xs font-semibold">Mejor: {best[c.id]} créditos</span>}
+              </Button>
+            ))}
+          </div>
+        )}
+        {confirm && (
           <div role="group" aria-label="Confirmar" className="flex flex-wrap items-center gap-3 rounded-lg bg-amber-50 p-3">
-            <p className="text-sm font-semibold text-amber-950">¿Rendirse y ver la falla?</p>
-            <Button
-              onClick={() => {
-                setGaveUp(true);
-                setConfirming(false);
-              }}
-              className="h-9"
-            >
+            <p className="text-sm font-semibold text-amber-950">{confirm === "giveup" ? "¿Rendirse y ver la falla?" : "¿Dejar esta moto sin terminar?"}</p>
+            <Button onClick={confirmed} className="h-9">
               Sí
             </Button>
-            <Button variant="outline" onClick={() => setConfirming(false)} className="h-9 bg-white">
+            <Button variant="outline" onClick={() => setConfirm(null)} className="h-9 bg-white">
               No
             </Button>
           </div>
-        ) : (
-          delivery !== "done" && (
-            <Button variant="outline" onClick={() => setConfirming(true)} className="h-10">
-              Rendirse y ver la falla
-            </Button>
-          )
+        )}
+        {work && (
+          <div className="rounded-lg bg-amber-50 p-4">
+            <p className="text-sm font-semibold text-amber-900">Orden de trabajo</p>
+            <p className="mt-1 text-base leading-relaxed text-amber-950">{current.complaint}</p>
+          </div>
+        )}
+        {work && gaveUp && (
+          <p role="status" className="rounded-lg bg-rose-50 p-3 text-sm leading-relaxed text-rose-900 ring-1 ring-rose-200">
+            La falla era: {fiFaultInfo(current.fault).explanation}
+          </p>
+        )}
+        {work && !gaveUp && !confirm && delivery !== "done" && (
+          <Button variant="outline" onClick={() => setConfirm("giveup")} className="h-10">
+            Rendirse y ver la falla
+          </Button>
         )}
       </section>
 
+      {work && (
+        <>
       <div className="sticky top-0 z-30 bg-slate-50 pt-1">
-        <Toolbar tools={TOOLS} peak={peak === null ? null : peakText(peak)} mode={tool} onMode={setTool} armed={armed} onArm={(c) => { setArmed(c); setHint(null); }} onRetire={() => { setProbes(NO_PROBES); setArmed(null); setTurn("red"); setHint(null); }} reading={reading} lamp={lamp} readout={readout} probesSet={Boolean(probes.red || probes.black)} />
+        <Toolbar tools={TOOLS} peak={peak === null ? null : peakText(peak)} mode={tool} onMode={(t) => { setTool(t); recordProbes(bike, t); }} armed={armed} onArm={(c) => { setArmed(c); setHint(null); }} onRetire={() => { setProbes(NO_PROBES); setArmed(null); setTurn("red"); setHint(null); }} reading={reading} lamp={lamp} readout={readout} probesSet={Boolean(probes.red || probes.black)} />
       </div>
       <div className="z-20 space-y-2 bg-slate-50 pb-2 md:sticky md:top-[108px]">
         <section aria-label="La moto" className="grid grid-cols-2 gap-2 rounded-xl bg-white p-2 shadow-sm ring-1 ring-slate-200 md:flex md:items-center">
@@ -425,7 +614,9 @@ export function FiSimulator() {
       <ul aria-label="Estado de la moto" className="flex flex-wrap gap-x-6 gap-y-1 rounded-lg bg-white px-4 py-3 text-sm font-semibold shadow-sm ring-1 ring-slate-200">
         <li>{bike.running ? `Motor: en marcha a ${bike.rpm.toLocaleString("es-AR")} rpm` : seen.turning ? "Motor: gira" : "Motor: apagado"}</li>
         <li>Bomba de nafta: {seen.pump ? "funcionando" : "parada"}</li>
-        {symptom && <li>{symptom}</li>}
+        {symptoms.map((x) => (
+          <li key={x}>{x}</li>
+        ))}
       </ul>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -435,12 +626,13 @@ export function FiSimulator() {
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <div role="tablist" aria-label="Sistema" className="flex flex-wrap gap-2">
-          {SYSTEMS.map((s) => (
-            <Button key={s.id} role="tab" aria-selected={system === s.id} variant={system === s.id ? "default" : "outline"} onClick={() => switchSystem(s.id)} className="h-10">
+          {SECTIONS.map((s) => (
+            <Button key={s.id} role="tab" aria-selected={section === s.id} variant={section === s.id ? "default" : "outline"} onClick={() => switchSection(s.id)} className="h-10">
               {s.label}
             </Button>
           ))}
         </div>
+        {section !== "nafta" && (
         <div role="tablist" aria-label="Vista" className="flex gap-2">
           {(["circuito", "moto"] as const).map((v) => (
             <Button key={v} role="tab" aria-selected={view === v} variant={view === v ? "default" : "outline"} onClick={() => setView(v)} className="h-10">
@@ -448,9 +640,12 @@ export function FiSimulator() {
             </Button>
           ))}
         </div>
+        )}
       </div>
 
-      {view === "circuito" ? (
+      {section === "nafta" ? (
+        <FuelPanel gauge={gauge} pressure={fiPressure(bike)} flow={flow} pumping={seen.pump} injecting={bike.running} reduced={reduced} selected={selectedPart} onGauge={toggleGauge} onFlow={measureFlow} onSelect={selectPart} />
+      ) : view === "circuito" ? (
         <section aria-label="Tablero" className="overflow-x-auto rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200">
           <Board {...boardProps} />
         </section>
@@ -506,7 +701,7 @@ export function FiSimulator() {
             <h2 id="primer-plano" className="px-2 pt-1 text-lg font-semibold">
               Primer plano
             </h2>
-            {selectedPart ? (
+            {selectedPart && layout.boxes[selectedPart] ? (
               <div className="overflow-x-auto">
                 <Board {...boardProps} focus={selectedPart} />
               </div>
@@ -536,24 +731,27 @@ export function FiSimulator() {
         <SelectionPanel bike={bike} selection={selection} feedback={feedback} onUnplug={unplug} onPlug={plug} onReplace={replace} onRepairWire={repair} />
         <div className="space-y-6">
           <InvoicePanel bill={bill} note={costNote} />
+          <HintPanel level={hintLevel} history={hintHistory} disabled={delivery === "done" || gaveUp || hintBusy} onAsk={askHint} />
           <DeliveryPanel
             state={delivery}
             reason={result?.reason}
-            lesson={LESSON}
             explanation={fiFaultInfo(current.fault).explanation}
             measured={placements.length}
             changed={changes.length}
             unnecessary={changes.filter((needed) => !needed).length}
             total={bill.total}
             best={best[current.id]}
-            free={false}
+            free={free}
             onDeliver={deliver}
-            onNext={() => reset(fiCases[(fiCases.indexOf(current) + 1) % fiCases.length].id)}
-            onRepeat={() => reset(current.id)}
+            onNext={() => (free ? deal() : reset(fiCases[(fiCases.findIndex((c) => c.id === caseId) + 1) % fiCases.length]))}
+            onRepeat={() => reset(current)}
           />
         </div>
       </div>
+      {report && <ReportPanel report={report} />}
       <LogPanel entries={log} />
+        </>
+      )}
     </div>
   );
 }

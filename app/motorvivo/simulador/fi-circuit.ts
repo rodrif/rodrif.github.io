@@ -1,10 +1,10 @@
-/* Circuito de inyección de una 150 genérica, con pines y colores del manual. No incluye la carga, el arranque ni la válvula de ralentí. */
+/* Circuito de inyección de una 150 genérica, con pines y colores del manual. No incluye la carga ni el arranque. */
 export type FiPartId = "fiBateria" | "fiFusible15" | "fiRegulador" | "fiLlave" | "fiFusible10" | "fiMil" | "fiConector" | "fiBomba" | "fiInyector" | "fiBobina" | "fiCentral"
-  | "fiUnidad" | "fiTemperatura" | "fiInclinacion" | "fiOxigeno" | "fiCaptador";
+  | "fiUnidad" | "fiTemperatura" | "fiInclinacion" | "fiOxigeno" | "fiCaptador" | "fiRalenti" | "fiManguera";
 
 const MASA = "masa";
 
-export const fiParts: Record<FiPartId, { name: string; pins: Record<string, string>; note: string }> = {
+export const fiParts: Record<FiPartId, { name: string; pins: Record<string, string>; note: string; action?: string; done?: string }> = {
   fiBateria: { name: "Batería", pins: { "+": "Positivo", "-": "Negativo" }, note: "12 V – 5 Ah. Cargada: 13,0 a 13,2 V" },
   fiFusible15: { name: "Fusible principal", pins: { 1: "Entrada", 2: "Rojo/Blanco" }, note: "15 A" },
   fiRegulador: { name: "Regulador/rectificador", pins: { B: "Rojo/Blanco", S: "Rojo", G: "Verde" }, note: "Alimenta la inyección con unos 1,1 V menos que la batería. Acá no se ven sus otros cables" },
@@ -12,12 +12,12 @@ export const fiParts: Record<FiPartId, { name: string; pins: Record<string, stri
   fiFusible10: { name: "Fusible secundario", pins: { 1: "Negro/Rojo", 2: "Negro" }, note: "10 A" },
   fiMil: { name: "Luz de falla", pins: { 1: "Negro", 2: "Blanco/Azul" }, note: "La central le pone la masa para encenderla" },
   fiConector: { name: "Conector de diagnóstico", pins: { 1: "Negro/Azul", 2: "Azul", 3: "Amarillo", 4: "Verde/Negro" }, note: "Con un puente entre el azul y el verde/negro, la luz muestra los códigos guardados" },
-  fiBomba: { name: "Bomba de nafta", pins: { 1: "Negro/Azul", 2: "Marrón" }, note: "Funciona 2 segundos al poner la llave, y después con el motor en marcha" },
+  fiBomba: { name: "Bomba de nafta", pins: { 1: "Negro/Azul", 2: "Marrón" }, note: "Incluye el filtro y el regulador de presión. Funciona 2 segundos al poner la llave, y después con el motor en marcha" },
   fiInyector: { name: "Inyector", pins: { 1: "Negro/Azul", 2: "Rosa/Blanco" }, note: "Resistencia: 9 a 12 Ω a 20 °C" },
   fiBobina: { name: "Bobina de encendido", pins: { 1: "Negro/Azul", 2: "Rosa/Azul" }, note: "La maneja la central" },
   fiCentral: {
     name: "Central de inyección",
-    pins: { 1: "Negro/Azul", 2: "Verde/Negro", 3: "Negro/Blanco", 4: "Verde/Blanco", 5: "Amarillo", 6: "Amarillo/Rojo", 8: "Marrón", 9: "Verde", 10: "Verde", 11: "Rosa/Azul", 12: "Azul/Amarillo", 14: "Gris/Azul", 15: "Azul", 16: "Rosa/Blanco", 18: "Blanco/Azul", 23: "Blanco/Amarillo", 24: "Amarillo/Azul", 26: "Rojo/Azul", 27: "Verde claro/Amarillo", 30: "Amarillo" },
+    pins: { 1: "Negro/Azul", 2: "Verde/Negro", 3: "Negro/Blanco", 4: "Verde/Blanco", 5: "Amarillo", 6: "Amarillo/Rojo", 8: "Marrón", 9: "Verde", 10: "Verde", 11: "Rosa/Azul", 12: "Azul/Amarillo", 14: "Gris/Azul", 15: "Azul", 16: "Rosa/Blanco", 18: "Blanco/Azul", 20: "Marrón/Blanco", 21: "Azul/Blanco", 23: "Blanco/Amarillo", 24: "Amarillo/Azul", 26: "Rojo/Azul", 27: "Verde claro/Amarillo", 30: "Amarillo", 31: "Marrón/Negro", 32: "Azul/Negro" },
     note: "Alimenta los sensores con 5 V y lee lo que devuelven. Es la pieza más cara: se cambia solo después de descartar cables y sensores",
   },
   fiUnidad: { name: "Unidad de sensores", pins: { VCC: "Amarillo/Rojo", THL: "Amarillo", PB: "Verde claro/Amarillo", TA: "Gris/Azul", SG: "Verde/Blanco" }, note: "Tres sensores en una pieza: presión de admisión, posición del acelerador y temperatura del aire" },
@@ -25,12 +25,14 @@ export const fiParts: Record<FiPartId, { name: string; pins: Record<string, stri
   fiInclinacion: { name: "Sensor de inclinación", pins: { 1: "Amarillo/Rojo", 2: "Rojo/Azul", 3: "Verde/Blanco" }, note: "Derecha: 3,6 a 4,4 V. Inclinada unos 55°: 0,7 a 1,3 V" },
   fiOxigeno: { name: "Sensor de oxígeno", pins: { 1: "Negro/Blanco" }, note: "Genera su propia tensión cuando está caliente. Hace masa por la rosca" },
   fiCaptador: { name: "Sensor de cigüeñal", pins: { P: "Azul/Amarillo", M: "Blanco/Amarillo" }, note: "Pico mínimo: 0,7 V al dar arranque. Sin esta señal la central no inyecta ni da chispa" },
+  fiRalenti: { name: "Válvula de ralentí", pins: { "1A": "Azul/Blanco", "1B": "Azul/Negro", "2A": "Marrón/Blanco", "2B": "Marrón/Negro" }, note: "Regula el aire con el acelerador cerrado. Tiene dos bobinas, azul y marrón, de 110 a 150 Ω a 25 °C" },
+  fiManguera: { name: "Manguera de nafta", pins: {}, note: "Lleva la nafta de la bomba al inyector. Doblada o tapada, baja la presión", action: "Cambiar la manguera", done: "Cambié la manguera de nafta" },
 };
 
 /* Para qué sirve cada pin de la central, como en la caja de pines. */
 export const fiPinUse: Record<string, string> = {
   1: "Alimentación", 2: "Masa", 3: "Señal de oxígeno", 4: "Masa de sensores", 5: "Señal del acelerador", 6: "5 V para sensores", 8: "Mando de la bomba", 9: "Masa", 10: "Masa", 11: "Mando de la bobina",
-  12: "Señal del cigüeñal", 14: "Señal de temperatura del aire", 15: "Pedido de códigos", 16: "Mando del inyector", 18: "Luz de falla", 23: "Retorno del cigüeñal", 24: "Señal de temperatura del aceite", 26: "Señal de inclinación", 27: "Señal de presión", 30: "Línea del escáner",
+  12: "Señal del cigüeñal", 14: "Señal de temperatura del aire", 15: "Pedido de códigos", 16: "Mando del inyector", 18: "Luz de falla", 20: "Ralentí, bobina marrón", 21: "Ralentí, bobina azul", 23: "Retorno del cigüeñal", 24: "Señal de temperatura del aceite", 26: "Señal de inclinación", 27: "Señal de presión", 30: "Línea del escáner", 31: "Ralentí, bobina marrón", 32: "Ralentí, bobina azul",
 };
 
 export const fiConnectors: { id: string; part: FiPartId; name: string; pins: string[] }[] = [
@@ -51,6 +53,7 @@ export const fiConnectors: { id: string; part: FiPartId; name: string; pins: str
   { id: "fiInclinacion", part: "fiInclinacion", name: "Conector gris de 3 vías", pins: ["1", "2", "3"] },
   { id: "fiOxigeno", part: "fiOxigeno", name: "Conector del sensor", pins: ["1"] },
   { id: "fiCaptador", part: "fiCaptador", name: "Conector del sensor", pins: ["P", "M"] },
+  { id: "fiRalenti", part: "fiRalenti", name: "Conector negro de 4 vías", pins: ["1A", "1B", "2A", "2B"] },
 ];
 
 const C = { rojo: "#dc2626", blanco: "#f8fafc", negro: "#111827", azul: "#2563eb", verde: "#15803d", amarillo: "#facc15", marron: "#92400e", rosa: "#f472b6", gris: "#9ca3af", claro: "#84cc16" };
@@ -91,4 +94,8 @@ export const fiWires: { id: string; from: string; to: string; name: string; colo
   { id: "fi-negro-blanco", from: "fiCentral.3", to: "fiOxigeno.1", name: "Negro/Blanco (señal de oxígeno)", colors: [C.negro, C.blanco] },
   { id: "fi-azul-amarillo", from: "fiCentral.12", to: "fiCaptador.P", name: "Azul/Amarillo (señal del cigüeñal)", colors: [C.azul, C.amarillo] },
   { id: "fi-blanco-amarillo", from: "fiCentral.23", to: "fiCaptador.M", name: "Blanco/Amarillo (retorno del cigüeñal)", colors: [C.blanco, C.amarillo] },
+  { id: "fi-azul-blanco", from: "fiCentral.21", to: "fiRalenti.1A", name: "Azul/Blanco (al ralentí)", colors: [C.azul, C.blanco] },
+  { id: "fi-azul-negro", from: "fiCentral.32", to: "fiRalenti.1B", name: "Azul/Negro (al ralentí)", colors: [C.azul, C.negro] },
+  { id: "fi-marron-blanco", from: "fiCentral.20", to: "fiRalenti.2A", name: "Marrón/Blanco (al ralentí)", colors: [C.marron, C.blanco] },
+  { id: "fi-marron-negro", from: "fiCentral.31", to: "fiRalenti.2B", name: "Marrón/Negro (al ralentí)", colors: [C.marron, C.negro] },
 ];
