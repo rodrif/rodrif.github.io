@@ -244,8 +244,27 @@ Plan completo en [plan-simulador.md](plan-simulador.md).
 | 7. Aula: cuentas, grupos y resultados | En pausa |
 | 5.1a. Inyección, en la CG150 a inyección: central, sensores, luz de falla, caja de pines y 8 casos | Terminado |
 | 5.1b. Inyección: presión de nafta, inyector, bomba, válvula de ralentí, práctica libre, pistas e informe | Terminado |
-| 5.2. Escáner: leer y borrar códigos, sensores en vivo y pruebas activas | En revisión |
-| 8. CAN bus, en una moto que lo tenga | Más adelante. Necesita otro manual |
-| 9. Inyección en autos: Honda Fit | Más adelante. Necesita el manual |
+| 5.2. Escáner: leer y borrar códigos, sensores en vivo y pruebas activas | Terminado |
+| 9.1. Auto: la red CAN del motor (F-CAN), con tester, osciloscopio y escáner | Propuesto. Es lo que sigue |
+| 9.2. Auto: la red de carrocería (B-CAN) y el tablero como puerta de enlace | Propuesto |
+| 9.3. Auto: sistemas que usan la red (acelerador electrónico, ABS, dirección eléctrica) | Propuesto |
+| 9.4. Auto: inyección de cuatro cilindros con códigos P (fallo de encendido, mezcla, sensor de mezcla) | Propuesto. Manual listo, capítulo 4 |
+| 10. Auto más nuevo: lo que el Fit no tiene | Más adelante. Necesita otro auto y su manual |
+| 8. CAN bus, en una moto que lo tenga | En pausa |
 
 **Manual de la 5:** CG150 Titan 2009 a 2013, Honda 00X6B-KVSL-001, en `manual-inyeccion/` (783 páginas, portugués). Se usa la versión ES a nafta. Páginas del PDF: diagrama PGM-FI con pines y colores 122, conectores 123-124, lectura de códigos 125-128, diagnóstico por código 129-144, presión y caudal de la bomba 148-149, diagrama completo 452. El de la 452 está en baja resolución: comparar con el de la MIX ES (537), que se lee mejor pero cambia el sensor de oxígeno. La CBR600RR de la misma carpeta es solo un anexo.
+
+**Datos de la 9:** red del Honda Fit 2009 a 2012, en [las notas](../libro/17-can-bus-fit.md). El modelo 3D del WR-V no se publica hasta aclarar su origen y su licencia.
+
+**Qué cubre el Fit:** CAN de alta y de baja velocidad, puerta de enlace, línea K, acelerador electrónico, ABS y control de estabilidad, sensor de mezcla, distribución variable, inmovilizador y presión de neumáticos. Los cuatro capítulos necesarios (4, 7, 8 y 12) están en `manual-fit/`.
+
+**Para la 10, que no aparece en los capítulos revisados del Fit:**
+
+- CAN FD y redes con varias ramas separadas por una central de enlace.
+- Acceso protegido al diagnóstico, que pide autorización para borrar códigos o programar.
+- Inyección directa y turbo.
+- Asistencias a la conducción: radar, cámara, frenado automático y su calibración.
+- Freno de estacionamiento eléctrico, y llave de presencia con botón de arranque.
+- Híbridos y eléctricos. Solo teoría y medición simulada: la alta tensión exige formación aparte.
+
+El auto se elige cuando la 9 esté probada con alumnos. Buscar uno con diagrama de redes completo, códigos y valores.

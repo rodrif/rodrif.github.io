@@ -25,3 +25,5 @@ Notas propias de M. Arias-Paz, *Motocicletas*, 32.ª edición, para redactar y r
 | [14-chasis-suspension.md](14-chasis-suspension.md) | Bastidor y suspensiones | 545-591 | 10.1-10.3 |
 | [15-ruedas-frenos.md](15-ruedas-frenos.md) | Llantas, neumáticos y frenos | 600-625 | 10.4, 10.5 |
 | [16-taller.md](16-taller.md) | Averías, mantenimiento y moto usada | 660-685 | 11.x, 12.x |
+
+Aparte del libro: [17-can-bus-fit.md](17-can-bus-fit.md), con los datos de la red del Honda Fit para el simulador.
