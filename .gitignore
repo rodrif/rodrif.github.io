@@ -46,6 +46,7 @@ LIBRO-Arias Paz*.pdf
 # manuales de taller
 /manual-taller/
 /manual-inyeccion/
+/manual-fit/
 
 # modelos 3D originales (la versión optimizada está en public/)
 /models/

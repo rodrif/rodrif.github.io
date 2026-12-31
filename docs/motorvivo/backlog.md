@@ -242,4 +242,9 @@ Plan completo en [plan-simulador.md](plan-simulador.md).
 | 6.1. Mecánica: compresión, fugas, holgura y marcas | Terminado |
 | 6.2. Mecánica: desarmar y medir piezas | En revisión |
 | 7. Aula: cuentas, grupos y resultados | En pausa |
-| 5. Inyección, con otra moto y su manual | Sigue después de la 6.2. Espera el manual en `manual-inyeccion/` |
+| 5.1. Inyección: sensores, inyector, bomba y luz de falla, en la CG150 a inyección | Es lo que sigue. Espera el manual |
+| 5.2. Escáner: leer y borrar códigos, sensores en vivo | Pendiente |
+| 8. CAN bus, en una moto que lo tenga | Más adelante. Necesita otro manual |
+| 9. Inyección en autos: Honda Fit | Más adelante. Necesita el manual |
+
+**Manual que falta para la 5:** Honda 00X6B-KVS-004 (CG150 Titan a inyección, 2009 a 2013), en `manual-inyeccion/`. Hacen falta el capítulo 6 (PGM-FI) y el diagrama eléctrico de esa versión. El de la CBR600RR que está en la carpeta es solo el anexo de 2009: trae el diagrama, pero no el diagnóstico de los códigos.

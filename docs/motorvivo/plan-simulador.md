@@ -2,7 +2,7 @@
 
 Simulador de diagnóstico: llega una moto con una orden de trabajo, el alumno investiga con instrumentos, saca, desconecta y cambia piezas, repara y entrega. Referencia: [Electude Simulator](https://simulator.electude.com/sim/help/EN.html). Se toma la forma de trabajo; el diseño, los dibujos y los casos son propios.
 
-Estado: aprobado. Etapa 1 terminada. Etapa 2 terminada. Etapa 3 terminada. Etapa 4 terminada. Entrega 6.1 terminada. Entrega 6.2 en revisión. Etapa 7 en pausa: después de la 6 sigue la 5, cuando esté el manual en `manual-inyeccion/`.
+Estado: aprobado. Etapa 1 terminada. Etapa 2 terminada. Etapa 3 terminada. Etapa 4 terminada. Entrega 6.1 terminada. Entrega 6.2 en revisión. Etapa 7 en pausa: después de la 6 sigue la 5, cuando esté el manual en `manual-inyeccion/`. Las etapas 8 y 9 quedan para más adelante.
 
 ## Decisiones
 
@@ -41,7 +41,9 @@ Cada etapa termina en algo que se puede usar. Las etapas grandes se dividen en s
 | 4. Carga y encendido | Motor en marcha, faro y luz de posición, osciloscopio, captador, CDI y bobina | Las señales se distinguen y sirven para diagnosticar |
 | 6. Mecánica | 6.1: compresión, fugas, holgura de válvulas y marcas. 6.2: desarme por pasos y medición de piezas | |
 | 7. Aula | Cuentas, grupos y resultados por alumno. Requiere un servidor | |
-| 5. Inyección | Otra moto, con su propio manual de servicio. Central, sensores, escáner y caja de pines | Se diagnostica un sensor sin cambiar piezas al azar |
+| 5. Inyección | 5.1: CG150 a inyección, con central, sensores, inyector, bomba, luz de falla y caja de pines. 5.2: escáner por línea K, separado del vehículo para usarlo también en otros | Se diagnostica un sensor sin cambiar piezas al azar |
+| 8. CAN bus | Una moto con red entre central, tablero y ABS: cable cortado, resistencia entre los dos cables y señales en el osciloscopio. Hay que confirmar en su diagrama que usa CAN | Se ubica una falla de la red sin cambiar centrales |
+| 9. Autos | Honda Fit: conector de 16 pines y códigos estándar. Año, motor y uso de CAN a confirmar con el manual. Hay que decidir si va dentro de MotorVivo o como otro curso | |
 
 ## Gráficos
 
