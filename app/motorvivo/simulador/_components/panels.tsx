@@ -172,6 +172,7 @@ export function InvoicePanel({ bill, note }: { bill: { minutes: number; labour: 
 
 export function DeliveryPanel({
   state,
+  openMotor,
   explanation,
   measured,
   changed,
@@ -184,6 +185,7 @@ export function DeliveryPanel({
   onRepeat,
 }: {
   state: "idle" | "refused" | "done";
+  openMotor: boolean;
   explanation: string;
   measured: number;
   changed: number;
@@ -207,7 +209,7 @@ export function DeliveryPanel({
           </Button>
           {state === "refused" && (
             <p role="status" className="rounded-lg bg-rose-50 p-3 text-sm leading-relaxed text-rose-900 ring-1 ring-rose-200">
-              Todavía no: algo no funciona bien o quedó desconectado. Probá arranque, frenos, giros, bocina y luces, y medí la carga, y escuchá el motor en marcha.
+              Todavía no: algo no funciona bien o quedó desconectado. Probá arranque, frenos, giros, bocina y luces, y medí la carga, y escuchá el motor en marcha.{openMotor && " El motor está desarmado."}
             </p>
           )}
         </>

@@ -239,7 +239,7 @@ Plan completo en [plan-simulador.md](plan-simulador.md).
 | 3.2. Pistas, informe y enlace a las lecciones | Terminado |
 | 4.1. Motor en marcha: carga y faro | Terminado |
 | 4.2. Encendido con osciloscopio | Terminado |
-| 6.1. Mecánica: compresión, fugas, holgura y marcas | En revisión |
-| 6.2. Mecánica: desarmar y medir piezas | Pendiente |
-| 7. Aula: cuentas, grupos y resultados | Pendiente |
-| 5. Inyección, con otra moto y su manual | Al final. Espera el manual |
+| 6.1. Mecánica: compresión, fugas, holgura y marcas | Terminado |
+| 6.2. Mecánica: desarmar y medir piezas | En revisión |
+| 7. Aula: cuentas, grupos y resultados | En pausa |
+| 5. Inyección, con otra moto y su manual | Sigue después de la 6.2. Espera el manual en `manual-inyeccion/` |

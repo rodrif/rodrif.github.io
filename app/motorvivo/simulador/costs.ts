@@ -1,4 +1,5 @@
 import type { PartId } from "./circuit.ts";
+import { missing, REACH, STEPS, type OpenStep } from "./teardown.ts";
 
 /* Costos de práctica en créditos, no en pesos. Los minutos también son orientativos. */
 export const MINUTE_COST = 2;
@@ -43,14 +44,19 @@ export const partCosts: Record<PartId, { price: number; minutes: number }> = {
   bujia: { price: 10, minutes: 5 },
   reglajeAdm: { price: 0, minutes: 25 },
   reglajeEsc: { price: 0, minutes: 25 },
-  valvulaAdm: { price: 60, minutes: 180 },
-  valvulaEsc: { price: 70, minutes: 180 },
-  segmentos: { price: 150, minutes: 240 },
-  juntaCulata: { price: 25, minutes: 120 },
-  distribucion: { price: 0, minutes: 60 },
-  tensor: { price: 60, minutes: 75 },
-  retenes: { price: 15, minutes: 150 },
-  camara: { price: 25, minutes: 120 },
+  valvulaAdm: { price: 60, minutes: 60 },
+  valvulaEsc: { price: 70, minutes: 60 },
+  segmentos: { price: 60, minutes: 20 },
+  juntaCulata: { price: 0, minutes: 5 },
+  distribucion: { price: 0, minutes: 15 },
+  tensor: { price: 60, minutes: 20 },
+  retenes: { price: 0, minutes: 5 },
+  camara: { price: 0, minutes: 20 },
+  levas: { price: 120, minutes: 10 },
+  culata: { price: 40, minutes: 60 },
+  guias: { price: 40, minutes: 60 },
+  piston: { price: 120, minutes: 20 },
+  cilindro: { price: 200, minutes: 120 },
 };
 
 /* Pruebas de motor, en minutos: C compresión, F fugas, G holgura, M marcas. */
@@ -60,7 +66,7 @@ export const TEST_MINUTES: Record<EngineTest, number> = { C: 10, F: 15, G: 10, M
 /* Costo de cada nivel de pista, en créditos. */
 export const HINT_PRICES = [5, 10, 15];
 
-export type Item = { kind: "medir" | "desconectar" } | { kind: "prueba"; test: EngineTest } | { kind: "pista"; level: number } | { kind: "pieza"; part: PartId } | { kind: "cable" };
+export type Item = { kind: "medir" | "desconectar" } | { kind: "desarme"; step: OpenStep } | { kind: "pieza-medida" } | { kind: "prueba"; test: EngineTest } | { kind: "pista"; level: number } | { kind: "pieza"; part: PartId } | { kind: "cable" };
 
 export function invoice(items: Item[]) {
   let minutes = 0;
@@ -72,7 +78,7 @@ export function invoice(items: Item[]) {
       continue;
     }
     const cost =
-      item.kind === "pieza" ? partCosts[item.part] : item.kind === "cable" ? WIRE : item.kind === "prueba" ? { price: 0, minutes: TEST_MINUTES[item.test] } : { price: 0, minutes: item.kind === "medir" ? MEASURE_MIN : UNPLUG_MIN };
+      item.kind === "pieza" ? partCosts[item.part] : item.kind === "cable" ? WIRE : item.kind === "desarme" ? STEPS[item.step] : item.kind === "pieza-medida" ? { price: 0, minutes: 3 } : item.kind === "prueba" ? { price: 0, minutes: TEST_MINUTES[item.test] } : { price: 0, minutes: item.kind === "medir" ? MEASURE_MIN : UNPLUG_MIN };
     minutes += cost.minutes;
     materials += cost.price;
   }
@@ -80,3 +86,6 @@ export function invoice(items: Item[]) {
 }
 
 export const costNote = "Precios y tiempos de práctica, en créditos.";
+
+/* Lo que cobra un trabajo: abrir lo que falte para llegar, y la pieza. */
+export const repairItems = (part: PartId, open: OpenStep[]): Item[] => [...missing(open, REACH[part] ?? null).map((step): Item => ({ kind: "desarme", step })), { kind: "pieza", part }];

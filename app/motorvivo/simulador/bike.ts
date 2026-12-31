@@ -1,6 +1,7 @@
 import { connectors, faultInfo, GROUND, parts, REAR_SPLICE, splitFault, wires, type FaultId, type Fix, type PartId } from "./circuit.ts";
 import { mechanics, POWER_MIN, pressure, START_MIN } from "./mech.ts";
 import { solve, type Element } from "./solver.ts";
+import type { OpenStep } from "./teardown.ts";
 
 export type BikeState = {
   key: boolean;
@@ -21,6 +22,9 @@ export type BikeState = {
   throttleOpen: boolean;
   oil: boolean;
   tdc: boolean;
+  /* Pasos de desarme abiertos, en orden. Con alguno, el motor no arranca ni se entrega. */
+  open: OpenStep[];
+  oversize: boolean;
   /* Batería a medio cargar, porque el sistema de carga venía fallando. */
   low: boolean;
   unplugged: string[];
@@ -53,6 +57,8 @@ const healthyBattery = (fault: FaultId | null): BikeState => ({
   throttleOpen: false,
   oil: false,
   tdc: false,
+  open: [],
+  oversize: false,
   low: false,
   unplugged: [],
   blown: initiallyBlown(fault),
@@ -292,12 +298,14 @@ export function peaksToGround(s: BikeState) {
 
 /* Compresión al dar arranque sin la bujía, como pide el manual. */
 export function compressionTest(s: BikeState): number | null {
+  if (s.open.length) return null;
   const turning = observe(applyFuses({ ...s, key: true, start: true, running: false })).motor === "gira";
   return turning ? pressure(s.fault, s) : null;
 }
 
 /* Arranca si gira, hay chispa y compresión; se para al cortar la llave, la alimentación o la chispa. */
 export function engine(s: BikeState): BikeState {
+  if (s.open.length) return s;
   if (s.running) {
     const settled = settle(s);
     return s.key && settled.volts("llave.BAT2") - settled.volts(GROUND) > 8 && ignition(s, settled).spark ? s : { ...s, running: false, rpm: IDLE_RPM };
@@ -330,7 +338,7 @@ export function observe(s: BikeState) {
   const hornVolts = Math.abs(r.amps("bocina")) * HORN_OHMS;
   const load = Math.abs(r.amps("salida-giros"));
   const motorVolts = r.volts("motor.+") - r.volts(GROUND);
-  const spinning = Math.abs(r.amps("motor")) > 20;
+  const spinning = s.open.length === 0 && Math.abs(r.amps("motor")) > 20;
   const spark = ignition(s, r).spark;
   const mech = mechanics(s.fault);
   return {
@@ -347,7 +355,7 @@ export function observe(s: BikeState) {
     starts: spinning && motorVolts >= 8.5 && spark && mech.dry >= START_MIN,
     backfire: spinning && spark && mech.backfire,
     /* Lo que se nota andando. */
-    weak: s.running && mech.dry < POWER_MIN,
+    weak: s.running && (mech.dry < POWER_MIN || mech.weak),
     noise: s.running && mech.noise,
     smoke: s.running && mech.smoke,
     ping: s.running && s.rpm >= 3000 && mech.ping,
@@ -423,6 +431,7 @@ export function repairWire(s: BikeState, wire: string): { state: BikeState; need
 
 /* Prueba de entrega: arranque en sus dos condiciones, cada freno por separado, giros, bocina, carga y luces en marcha. */
 export function delivers(s: BikeState) {
+  if (s.open.length) return false;
   const base: BikeState = { ...s, key: true, start: false, clutch: false, neutral: true, brakeFront: false, brakeRear: false, turn: "centro", horn: false, flash: true, running: false, rpm: IDLE_RPM, headlight: "baja" };
   const road = { running: true, rpm: TEST_RPM };
   type Seen = ReturnType<typeof observe>;

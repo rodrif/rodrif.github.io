@@ -4,6 +4,7 @@ import { faultInfo, HIGH_VOLTAGE, parts, wires, type FaultId, type Fix, type Sys
 import type { Item } from "./costs.ts";
 import { band, feel, GAPS, isMechanical, mechanics, oilRaises, pressure, type LeakPath, type Marks, type Valve } from "./mech.ts";
 import { allFaults } from "./random.ts";
+import { CHECK_IDS, checkOf, checkText, GAUGES, gaugeOf, pathTo, PIECES, specText, STEPS, verdict, type CheckId, type Gauge, type OpenStep } from "./teardown.ts";
 
 /* Razona como un mecánico: guarda qué fallas siguen siendo posibles y busca la medición que más descarta. */
 
@@ -22,8 +23,8 @@ const SCENARIOS: { change: Controls; text: string }[] = [
 ];
 
 /* L: lámpara de prueba. P: pico, con adaptador u osciloscopio. S: prueba de chispa. C: compresión. F: fugas. M: marcas de distribución.
-   G: calibre de espesores, con la válvula en `red` y la lámina en `black`. */
-export type Tool = Mode | "L" | "P" | "S" | "C" | "F" | "M" | "G";
+   G: calibre de espesores, con la válvula en `red` y la lámina en `black`. D: pieza desarmada, con lo que se revisa en `red` y el instrumento en `black`. */
+export type Tool = Mode | "L" | "P" | "S" | "C" | "F" | "M" | "G" | "D";
 /* `bike` es el estado al medir; `repaired`, lo ya cambiado; `started`, si alguna vez se pulsó el arranque. */
 export type Reading = { tool: Tool; red: string; black: string; bike: BikeState; repaired: Fix[]; started: boolean };
 
@@ -69,6 +70,7 @@ const VOLTS_ALIKE = 0.8;
 function read(s: BikeState, r: Reading): number | string {
   if (r.tool === "L") return testLamp(s, r.red, r.black);
   if (r.tool === "S") return sparkTest(s);
+  if (r.tool === "D") return verdict(s.fault, r.red as CheckId, r.black as Gauge);
   if (r.tool === "C") {
     const value = compressionTest(s);
     /* Con el acelerador cerrado la medida no sirve para descartar. */
@@ -103,8 +105,13 @@ export const lookAtFuses = (suspects: FaultId[], actual: FaultId) => suspects.fi
 export type Step =
   | { kind: "fusibles"; next: FaultId[] }
   | { kind: "chispa"; next: FaultId[] }
+  | { kind: "pieza"; check: CheckId; result: string; healthy: string; next: FaultId[] }
   | { kind: "motor"; test: "C" | "F" | "M" | "G"; oil: boolean; valve?: Valve; result: string; healthy: string; next: FaultId[] }
   | { kind: "medir"; tool: "V" | "V~" | "P"; point: string; scenario: string; change: Controls; volts: number; healthy: number; next: FaultId[] };
+
+const stepOf = (check: CheckId) => PIECES[checkOf(check).piece].step;
+const lower = (text: string) => text[0].toLowerCase() + text.slice(1);
+const upTo = (check: CheckId) => lower(STEPS[stepOf(check)].name);
 
 const LEAK_TEXT: Record<LeakPath, string> = {
   ninguna: "casi no pierde",
@@ -208,6 +215,19 @@ export function bestStep(suspects: FaultId[], actual: FaultId, system: System): 
       }
     }
   }
+  if (best || !suspects.every(isMechanical)) return best;
+
+  /* Por fuera ya no se distinguen: recién ahí conviene desarmar, y lo menos posible. */
+  for (const check of CHECK_IDS) {
+    const of = (f: FaultId) => verdict(f, check, gaugeOf(check));
+    const groups = [...new Set(suspects.map(of))].map((v) => suspects.filter((f) => of(f) === v));
+    if (groups.length < 2) continue;
+    const value = score(groups) + 0.05 * pathTo(stepOf(check)).length;
+    if (value < bestScore - 0.001) {
+      bestScore = value;
+      best = { kind: "pieza", check, result: checkText(actual, check), healthy: checkText(null, check), next: groups.find((g) => g.includes(actual))! };
+    }
+  }
   return best;
 }
 
@@ -229,11 +249,13 @@ const count = (n: number) => (n === 1 ? "un solo lugar posible" : `${n} lugares 
 
 const WHAT = { V: "tensión", "V~": "tensión alterna", P: "el pico de tensión" };
 
-/* Lo que cuesta un paso, para la factura del camino corto. */
-export const stepItem = (s: Step): Item | null => (s.kind === "fusibles" ? null : s.kind === "motor" ? { kind: "prueba", test: s.test } : { kind: "medir" });
+/* Hasta dónde hay que desarmar para un paso. */
+export const stepOpens = (s: Step): OpenStep[] => (s.kind === "pieza" ? pathTo(stepOf(s.check)) : []);
+/* Lo que cuesta un paso, sin el desarme, para la factura del camino corto. */
+export const stepItem = (s: Step): Item | null => (s.kind === "fusibles" ? null : s.kind === "pieza" ? { kind: "pieza-medida" } : s.kind === "motor" ? { kind: "prueba", test: s.test } : { kind: "medir" });
 
 export const stepText = (s: Step) =>
-  s.kind === "motor" ? `Revisar ${testName(s.test, s.oil, s.valve)}: ${s.result} (sana: ${s.healthy}).` : s.kind === "fusibles" ? "Mirar los fusibles." : s.kind === "chispa" ? "Probar la chispa con una bujía buena." : `Medir ${WHAT[s.tool]} entre ${pointName(s.point)} y masa, ${s.scenario}: ${volt(s.volts)} (sana: ${volt(s.healthy)}).`;
+  s.kind === "pieza" ? `Desarmar hasta sacar ${upTo(s.check)} y revisar ${lower(checkOf(s.check).name)}: ${s.result} (sana: ${s.healthy}).` : s.kind === "motor" ? `Revisar ${testName(s.test, s.oil, s.valve)}: ${s.result} (sana: ${s.healthy}).` : s.kind === "fusibles" ? "Mirar los fusibles." : s.kind === "chispa" ? "Probar la chispa con una bujía buena." : `Medir ${WHAT[s.tool]} entre ${pointName(s.point)} y masa, ${s.scenario}: ${volt(s.volts)} (sana: ${volt(s.healthy)}).`;
 
 const sparkOfBike = (f: FaultId) => sparkTest(applyFuses({ ...newBike(f), key: true, start: true }));
 
@@ -252,6 +274,13 @@ export function hint(level: number, suspects: FaultId[], actual: FaultId, system
     const names = places(step.next).map(placeName);
     return `En una moto sana: ${step.healthy}. En esta: ${step.result}. ${names.length === 1 ? `Queda un solo lugar: ${names[0]}.` : `Quedan ${names.length}: ${names.join("; ")}.`}`;
   }
+  if (step.kind === "pieza") {
+    if (level === 0) return `Quedan ${count(left)}. Por fuera ya no se pueden separar: hay que desarmar.`;
+    if (level === 1) return `En Desarme, sacá hasta ${upTo(step.check)} y revisá ${lower(checkOf(step.check).name)}. Instrumento: ${lower(GAUGES[gaugeOf(step.check)].name)}.`;
+    const names = places(step.next).map(placeName);
+    const spec = specText(step.check);
+    return `En una moto sana: ${step.healthy}. En esta: ${step.result}.${spec ? ` ${spec}.` : ""} ${names.length === 1 ? `Queda un solo lugar: ${names[0]}.` : `Quedan ${names.length}: ${names.join("; ")}.`}`;
+  }
   if (level === 0) return `Quedan ${count(left)}. ${step.kind === "fusibles" ? "Antes de medir, empezá por lo que se ve a simple vista." : step.kind === "chispa" ? "Primero averiguá si hay chispa." : `Conviene medir ${WHAT[step.tool]} ${step.scenario}.`}`;
   if (level === 1) return step.kind === "fusibles" ? "Mirá si hay algún fusible cortado." : step.kind === "chispa" ? "Usá “Probar chispa” mientras das arranque: pone una bujía buena en el capuchón." : `${step.tool === "V" ? "" : `Pasá a ${step.tool === "P" ? "Pico" : "V~"}. `}Poné la roja en ${pointName(step.point)} y la negra en masa, ${step.scenario}.`;
   const names = places(step.next).map(placeName);
@@ -269,8 +298,8 @@ export function lessonFor(fault: FaultId): { href: string; title: string } {
   if (/^(regulador|estator)/.test(fault) || ("wire" in fix && ["rojo-blanco", "blanco", "amarillo-regulador", "verde-regulador"].includes(fix.wire))) return lesson("electricidad/carga", "El sistema de carga");
   if (("wire" in fix && ["rojo-negro-icm", "verde-icm", "azul-amarillo", "negro-amarillo"].includes(fix.wire)) || ("part" in fix && ["icm", "captador", "bobinaEnc", "bujia"].includes(fix.part))) return lesson("electricidad/encendido", "Encendido");
   if ("part" in fix && ["reglajeAdm", "reglajeEsc"].includes(fix.part)) return lesson("distribucion/reglaje", "Reglaje de válvulas");
-  if ("part" in fix && ["distribucion", "tensor", "valvulaAdm", "valvulaEsc", "retenes"].includes(fix.part)) return lesson("distribucion/levas", "Levas y mando");
-  if ("part" in fix && ["segmentos", "juntaCulata", "camara"].includes(fix.part)) return lesson("motor-4-tiempos/cilindrada", "Cilindrada y compresión");
+  if ("part" in fix && ["distribucion", "tensor", "levas", "valvulaAdm", "valvulaEsc", "retenes", "guias"].includes(fix.part)) return lesson("distribucion/levas", "Levas y mando");
+  if ("part" in fix && ["segmentos", "piston", "cilindro", "juntaCulata", "culata", "camara"].includes(fix.part)) return lesson("motor-4-tiempos/cilindrada", "Cilindrada y compresión");
   if ("wire" in fix) return lesson("electricidad/circuito", "El circuito eléctrico");
   if (fix.part === "bateria") return lesson("electricidad/bateria", "La batería");
   if (["rele", "motor", "boton", "embrague", "diodo", "neutro"].includes(fix.part)) return lesson("transmision/arranque", "El arranque");

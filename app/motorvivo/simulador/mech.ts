@@ -20,9 +20,10 @@ type Mech = {
   smoke: boolean;
   ping: boolean;
   backfire: boolean;
+  weak: boolean;
 };
 
-const SOUND: Mech = { dry: COMPRESSION, wet: 1450, leak: { percent: 5, path: "ninguna" }, gaps: GAPS, marks: "alineadas", noise: false, smoke: false, ping: false, backfire: false };
+const SOUND: Mech = { dry: COMPRESSION, wet: 1450, leak: { percent: 5, path: "ninguna" }, gaps: GAPS, marks: "alineadas", noise: false, smoke: false, ping: false, backfire: false, weak: false };
 
 const FAULTS: Partial<Record<FaultId, Partial<Mech>>> = {
   "apretada-adm": { dry: 860, wet: 880, leak: { percent: 35, path: "carburador" }, gaps: { ...GAPS, adm: 0 } },
@@ -40,6 +41,11 @@ const FAULTS: Partial<Record<FaultId, Partial<Mech>>> = {
   tensor: { marks: "cadena floja", noise: true },
   retenes: { smoke: true },
   carbonilla: { dry: 1750, wet: 1790, ping: true },
+  "cilindro-gastado": { dry: 1120, wet: 1350, leak: { percent: 28, path: "respiradero" }, smoke: true },
+  "piston-gastado": { dry: 1140, wet: 1360, leak: { percent: 24, path: "respiradero" }, smoke: true },
+  "culata-alabeada": { dry: 850, wet: 960, leak: { percent: 38, path: "junta" } },
+  guias: { smoke: true },
+  "leva-gastada": { weak: true },
 };
 
 export const mechanics = (fault: FaultId | null): Mech => ({ ...SOUND, ...(fault ? FAULTS[fault] : undefined) });

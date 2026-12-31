@@ -42,4 +42,10 @@ export const cases: { id: string; system: System; fault: FaultId; complaint: str
   { id: "38", system: "mecanica", fault: "distribucion", complaint: "“No arranca y pega explosiones por el carburador. Empezó después de que le abrieron el motor.”" },
   { id: "39", system: "mecanica", fault: "junta-culata", complaint: "“No tiene fuerza y se oye un soplido al costado del motor.”" },
   { id: "40", system: "mecanica", fault: "carbonilla", complaint: "“Cuando acelero a fondo se oye un cascabeleo. Le cargo la misma nafta de siempre.”" },
+  { id: "41", system: "mecanica", fault: "cilindro-gastado", complaint: "“Echa humo azul y gasta aceite. El año pasado le cambiaron los segmentos y duró dos meses.”" },
+  { id: "42", system: "mecanica", fault: "segmentos", complaint: "“Echa humo azul. Ya me pasaron presupuesto para rectificar el cilindro. ¿Hace falta?”" },
+  { id: "43", system: "mecanica", fault: "culata-alabeada", complaint: "“No tiene fuerza y sopla al costado del motor. Ya le cambiaron la junta dos veces y se vuelve a quemar.”" },
+  { id: "44", system: "mecanica", fault: "guias", complaint: "“Echa humo azul a la mañana. Le cambiaron los retenes hace un mes y sigue igual.”" },
+  { id: "45", system: "mecanica", fault: "leva-gastada", complaint: "“No tiene fuerza. Me reglaron las válvulas, midieron la compresión y dicen que está perfecta.”" },
+  { id: "46", system: "mecanica", fault: "piston-gastado", complaint: "“Echa humo azul y consume aceite. Tiene muchos kilómetros y nunca le abrieron el motor.”" },
 ];

@@ -201,6 +201,24 @@ function buildPart(part: PartId): THREE.Group {
       add(new THREE.Mesh(new THREE.TubeGeometry(loop, 48, 0.006, 6, true), new THREE.MeshStandardMaterial({ color: "#475569", roughness: 0.5 })));
       break;
     }
+    case "levas":
+      add(cyl(0.02, 0.03, "#94a3b8")).rotation.z = Math.PI / 2;
+      add(box(0.012, 0.012, 0.012, "#cbd5e1"), 0.012, 0.014, 0);
+      break;
+    case "culata":
+      add(box(0.05, 0.02, 0.05, "#64748b"));
+      break;
+    case "guias":
+      add(cyl(0.005, 0.02, "#cbd5e1"));
+      add(cyl(0.008, 0.004, "#334155"), 0, 0.012, 0);
+      break;
+    case "piston":
+      add(cyl(0.028, 0.02, "#cbd5e1"));
+      add(box(0.05, 0.004, 0.004, "#64748b"), 0, 0.01, 0);
+      break;
+    case "cilindro":
+      add(cyl(0.03, 0.06, "#475569"));
+      break;
     case "alternador": {
       add(cyl(0.07, 0.03, "#92400e")).rotation.z = Math.PI / 2;
       const rotor = new THREE.Group();

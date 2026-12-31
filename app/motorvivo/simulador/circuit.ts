@@ -3,7 +3,8 @@ export type PartId = "bateria" | "rele" | "fusible15" | "llave" | "fusible10" | 
   | "fusible5" | "frenoDel" | "frenoTras" | "stop" | "destellador" | "conmutador" | "giroDI" | "giroDD" | "giroTI" | "giroTD" | "testigoGiro" | "botonBocina" | "bocina"
   | "alternador" | "regulador" | "conmutadorFaro" | "faro" | "luzTablero" | "testigoAlta"
   | "icm" | "captador" | "bobinaEnc" | "bujia"
-  | "reglajeAdm" | "reglajeEsc" | "valvulaAdm" | "valvulaEsc" | "segmentos" | "juntaCulata" | "distribucion" | "tensor" | "retenes" | "camara";
+  | "reglajeAdm" | "reglajeEsc" | "valvulaAdm" | "valvulaEsc" | "segmentos" | "juntaCulata" | "distribucion" | "tensor" | "retenes" | "camara"
+  | "levas" | "culata" | "guias" | "piston" | "cilindro";
 
 export type System = "arranque" | "luces" | "carga" | "encendido" | "mecanica";
 
@@ -46,7 +47,12 @@ export const parts: Record<PartId, { name: string; pins: Record<string, string>;
   reglajeEsc: { name: "Reglaje de escape", pins: {}, note: "Holgura con motor frío: 0,12 mm", action: "Reglar a 0,12 mm", done: "Reglé la válvula de escape" },
   valvulaAdm: { name: "Válvula de admisión", pins: {}, note: "Tiene que cerrar contra su asiento", action: "Cambiar la válvula y asentarla", done: "Cambié y asenté la válvula de admisión" },
   valvulaEsc: { name: "Válvula de escape", pins: {}, note: "Trabaja muy caliente", action: "Cambiar la válvula y asentarla", done: "Cambié y asenté la válvula de escape" },
-  segmentos: { name: "Cilindro, pistón y segmentos", pins: {}, note: "Cilindro: 57,30 mm; límite 57,40 mm", action: "Reparar cilindro, pistón y segmentos", done: "Reparé cilindro, pistón y segmentos" },
+  segmentos: { name: "Segmentos", pins: {}, note: "Abertura: límite 0,40 mm", action: "Cambiar los segmentos", done: "Cambié los segmentos" },
+  levas: { name: "Árbol de levas", pins: {}, note: "Lóbulos: límite 32,96 mm admisión y 32,85 mm escape", action: "Cambiar el árbol de levas", done: "Cambié el árbol de levas" },
+  culata: { name: "Culata", pins: {}, note: "Alabeo máximo: 0,05 mm", action: "Rectificar la cara de la culata", done: "Rectifiqué la culata" },
+  guias: { name: "Guías de válvula", pins: {}, note: "Interior: límite 5,04 mm", action: "Cambiar las guías y rectificar los asientos", done: "Cambié las guías y rectifiqué los asientos" },
+  piston: { name: "Pistón", pins: {}, note: "Diámetro: límite 57,20 mm", action: "Cambiar el pistón y los segmentos", done: "Cambié el pistón y los segmentos" },
+  cilindro: { name: "Cilindro", pins: {}, note: "Diámetro: 57,30 mm; límite 57,40 mm", action: "Rectificar el cilindro y poner pistón sobremedida", done: "Rectifiqué el cilindro y puse pistón sobremedida" },
   juntaCulata: { name: "Junta de culata", pins: {}, note: "Sella entre el cilindro y la culata", action: "Cambiar la junta", done: "Cambié la junta de culata" },
   distribucion: { name: "Puesta a punto de la distribución", pins: {}, note: "Las marcas tienen que coincidir con el pistón arriba", action: "Poner a punto", done: "Puse a punto la distribución" },
   tensor: { name: "Cadena y tensor de distribución", pins: {}, note: "El tensor mantiene la cadena sin juego", action: "Cambiar cadena y tensor", done: "Cambié cadena y tensor de distribución" },
@@ -169,7 +175,7 @@ type NamedFault = "fusible" | "bateria" | "contacto" | "escobillas" | "boton" | 
   | "freno-delantero" | "filamento" | "fusible-giros" | "destellador" | "masa-trasera" | "bocina" | "lampara-giro" | "cable-giro"
   | "regulador-carga" | "regulador-alto" | "regulador-luz" | "estator-carga" | "estator-luz" | "faro-alta" | "faro-baja" | "posicion" | "cambio-luces"
   | "icm" | "captador" | "captador-debil" | "bobina-encendido" | "bujia"
-  | "apretada-adm" | "apretada-esc" | "floja-adm" | "floja-esc" | "valvula-adm" | "valvula-esc" | "valvula-adm-leve" | "valvula-esc-leve" | "segmentos" | "segmentos-rotos" | "junta-culata" | "distribucion" | "tensor" | "retenes" | "carbonilla";
+  | "apretada-adm" | "apretada-esc" | "floja-adm" | "floja-esc" | "valvula-adm" | "valvula-esc" | "valvula-adm-leve" | "valvula-esc-leve" | "segmentos" | "segmentos-rotos" | "junta-culata" | "distribucion" | "tensor" | "cilindro-gastado" | "piston-gastado" | "culata-alabeada" | "guias" | "leva-gastada" | "retenes" | "carbonilla";
 
 /* Fallas generadas: cable cortado, contacto sulfatado en un cable, lámpara quemada, interruptor que no cierra y fusible fundido. */
 type FaultKind = "corte" | "sulfato" | "quemada" | "abierto" | "fundido";
@@ -239,7 +245,12 @@ const faults: Record<NamedFault, { fix: { part: PartId } | { wire: string }; exp
   "valvula-esc": { fix: { part: "valvulaEsc" }, explanation: "La válvula de escape estaba quemada: el aire salía por el escape aunque la holgura era correcta." },
   "valvula-adm-leve": { fix: { part: "valvulaAdm" }, explanation: "La válvula de admisión sellaba mal: el aire salía por el carburador aunque la holgura era correcta." },
   "valvula-esc-leve": { fix: { part: "valvulaEsc" }, explanation: "La válvula de escape sellaba mal: el aire salía por el escape aunque la holgura era correcta." },
-  segmentos: { fix: { part: "segmentos" }, explanation: "Segmentos gastados: con aceite la compresión subía y el aire pasaba al cárter. El aceite que subía daba humo azul." },
+  segmentos: { fix: { part: "segmentos" }, explanation: "Segmentos gastados: con aceite la compresión subía y el aire pasaba al cárter. El cilindro y el pistón estaban dentro de medida." },
+  "cilindro-gastado": { fix: { part: "cilindro" }, explanation: "El cilindro estaba gastado arriba y pasaba el límite. Con segmentos nuevos solos iba a seguir perdiendo." },
+  "piston-gastado": { fix: { part: "piston" }, explanation: "El pistón estaba gastado y con las ranuras flojas. El cilindro estaba en medida: no hacía falta rectificarlo." },
+  "culata-alabeada": { fix: { part: "culata" }, explanation: "La culata estaba torcida: la junta se quemaba porque no apoyaba pareja. Una junta nueva sola se volvía a quemar." },
+  guias: { fix: { part: "guias" }, explanation: "La guía de escape estaba gastada: el aceite bajaba aunque el retén fuera nuevo." },
+  "leva-gastada": { fix: { part: "levas" }, explanation: "El lóbulo de admisión estaba gastado: la válvula abría poco y entraba menos mezcla. Por eso la compresión y las holguras daban bien." },
   "segmentos-rotos": { fix: { part: "segmentos" }, explanation: "Segmentos rotos: la compresión era muy baja, subía mucho con aceite y el aire pasaba al cárter." },
   "junta-culata": { fix: { part: "juntaCulata" }, explanation: "La junta de culata perdía: el aire salía entre el cilindro y la culata." },
   distribucion: { fix: { part: "distribucion" }, explanation: "La distribución estaba corrida un diente: había poca compresión, pero con las válvulas cerradas no se escapaba aire." },

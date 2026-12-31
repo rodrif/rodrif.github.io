@@ -43,8 +43,9 @@ next-env.d.ts
 # libros
 LIBRO-Arias Paz*.pdf
 
-# manual de taller
+# manuales de taller
 /manual-taller/
+/manual-inyeccion/
 
 # modelos 3D originales (la versión optimizada está en public/)
 /models/

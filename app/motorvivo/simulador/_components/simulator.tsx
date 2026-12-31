@@ -9,10 +9,12 @@ import { applyFuses, delivers, engine, measure, newBike, observe, pointName, rep
 import { cases } from "../cases.ts";
 import { connectors, faultInfo, GROUND, HIGH_VOLTAGE, parts, wires, type FaultId, type Fix, type PartId, type System } from "../circuit.ts";
 import Link from "next/link";
-import { bestStep, discard, hint, lessonFor, lookAtFuses, narrow, placesLeft, shortPath, stepItem, stepText, suspectsFor, type Reading, type Tool as DiagTool } from "../diagnosis.ts";
+import { bestStep, discard, hint, lessonFor, lookAtFuses, narrow, placesLeft, shortPath, stepItem, stepOpens, stepText, suspectsFor, type Reading, type Tool as DiagTool } from "../diagnosis.ts";
 import { randomCase, type PracticeScope } from "../random.ts";
 import { boards } from "../board-layout.ts";
-import { costNote, HINT_PRICES, invoice, type EngineTest, type Item } from "../costs.ts";
+import { costNote, HINT_PRICES, invoice, repairItems, type EngineTest, type Item } from "../costs.ts";
+import { canClose, canOpen, closeStep, COVERS, doJob, openStep, pathTo, REACH, RENEWS, STEPS, type CheckId, type OpenStep } from "../teardown.ts";
+import { PieceBench, StepList, type PieceReading } from "./teardown-bench.tsx";
 import { modelCredit, spots } from "../bike-view.ts";
 import { Board, type Color, type Selection } from "./board.tsx";
 import { nearestPoint, pointPositions, type Pt } from "./geometry.ts";
@@ -27,7 +29,7 @@ const BikeScene = dynamic(() => import("./bike-scene.tsx"), { ssr: false, loadin
 type Case = (typeof cases)[number];
 type Drag = { color: Color; x: number; y: number; snap: string | null };
 type Probes = Record<Color, string | null>;
-type View = "moto" | "circuito" | "motor";
+type View = "moto" | "circuito" | "motor" | "desarme";
 type Timeline = { kind: "reading"; text: string; reading: Reading } | { kind: "change"; text: string; needed: boolean; fix: Fix };
 type Report = { total: number; lines: string[]; path: string[]; cost: number; lesson: { href: string; title: string }; fault: FaultId };
 const HINT_LABELS = ["Pedir una pista", "Qué medir", "Qué significa"];
@@ -53,8 +55,9 @@ function buildReport(fault: FaultId, system: System, timeline: Timeline[]): Repo
   const steps = shortPath(fault, system);
   const path = steps.length === 0 ? ["La queja ya alcanzaba: solo una falla se comporta así."] : steps.map((st) => `${stepText(st)} → ${placesLeft(st.next) === 1 ? "queda 1" : `quedan ${placesLeft(st.next)}`}`);
   const fix = faultInfo(fault).fix;
-  const repair = "part" in fix ? ({ kind: "pieza", part: fix.part } as Item) : ({ kind: "cable" } as Item);
-  const cost = invoice([...steps.flatMap((st) => { const it = stepItem(st); return it ? [it] : []; }), repair]).total;
+  const repair: Item = "part" in fix ? { kind: "pieza", part: fix.part } : { kind: "cable" };
+  const opened = [...new Set([...steps.flatMap(stepOpens), ...pathTo("part" in fix ? (REACH[fix.part] ?? null) : null)])];
+  const cost = invoice([...opened.map((step): Item => ({ kind: "desarme", step })), ...steps.flatMap((st) => { const it = stepItem(st); return it ? [it] : []; }), repair]).total;
   return { total, lines, path, cost, lesson: lessonFor(fault), fault };
 }
 
@@ -246,6 +249,7 @@ export function Simulator() {
   const [drag, setDrag] = useState<Drag | null>(null);
   const [view, setView] = useState<View>("moto");
   const [engineResults, setEngineResults] = useState<Partial<Record<EngineTest, EngineReading>>>({});
+  const [pieceResults, setPieceResults] = useState<Partial<Record<CheckId, PieceReading>>>({});
   const [system, setSystem] = useState<System>("arranque");
   const layout = boards[system];
   const [seeInside, setSeeInside] = useState(true);
@@ -356,6 +360,7 @@ export function Simulator() {
   const resetAll = (c: Case) => {
     setGaveUp(false);
     setEngineResults({});
+    setPieceResults({});
     readingsRef.current = [];
     timelineRef.current = [];
     readingKeysRef.current = new Set();
@@ -535,27 +540,78 @@ export function Simulator() {
 
   const toggleKey = () => update({ ...bike, key: !bike.key, flash: true });
   const toggleStart = () => {
+    if (bike.open.length) {
+      setNotice("El motor está desarmado: armalo primero.");
+      return;
+    }
     if (!bike.start && bike.key) startedRef.current = true;
     update({ ...bike, start: !bike.start });
   };
   const turnOffEngine = () => update({ ...bike, key: false, start: false });
-  /* Trabajo de motor: el motor tiene que estar parado; cambiar o reglar quita el aceite de la prueba. */
-  const doAction = (part: PartId) => {
-    if (bike.running || bike.start) {
-      setNotice("Apagá el motor primero.");
+  /* Desarme: abrir cobra el paso; cerrar lo arma y renueva lo que trae. El motor tiene que estar parado. */
+  const stopFirst = () => {
+    setNotice("Apagá el motor primero.");
+  };
+  const openPart = (step: OpenStep) => {
+    if (bike.running || bike.start) return stopFirst();
+    if (step === "levas" && !bike.tdc) {
+      setNotice("Poné el pistón arriba, en compresión, antes de sacar el árbol de levas.");
       return;
     }
-    const r = replacePart(bike, part);
-    const done = parts[part].done ?? parts[part].name;
-    repairedRef.current = [...repairedRef.current, { part }];
-    timelineRef.current.push({ kind: "change", text: done, needed: r.needed, fix: { part } });
+    if (!canOpen(bike.open, step)) return;
+    setLog((l) => [...l, STEPS[step].off]);
+    setItems((i) => [...i, { kind: "desarme", step }]);
+    setNotice(null);
+    update(openStep(bike, step));
+  };
+  const closePart = (step: OpenStep) => {
+    if (bike.running || bike.start) return stopFirst();
+    if (!canClose(bike.open, step)) return;
+    const r = closeStep(bike, step);
+    repairedRef.current = [...repairedRef.current, ...RENEWS[step].map((part) => ({ part }))];
+    setLog((l) => [...l, STEPS[step].on]);
+    if (r.cured) {
+      timelineRef.current.push({ kind: "change", text: STEPS[step].on, needed: true, fix: { part: r.cured } });
+      setChanges((c) => [...c, true]);
+      setEngineResults({});
+      setPieceResults({});
+    }
     setHintLevel(-1);
-    setItems((i) => [...i, { kind: "pieza", part }]);
+    setNotice(null);
+    update(r.state);
+  };
+  /* Un trabajo sobre la pieza: se cobra lo que hay que abrir para llegar, y la pieza. */
+  const doJobPart = (part: PartId) => {
+    if (bike.running || bike.start) return stopFirst();
+    const r = doJob(bike, part);
+    const done = parts[part].done ?? parts[part].name;
+    repairedRef.current = [...repairedRef.current, { part }, ...(COVERS[part] ?? []).map((p) => ({ part: p })), ...r.steps.flatMap((st) => RENEWS[st].map((p) => ({ part: p })))];
+    timelineRef.current.push({ kind: "change", text: done, needed: r.needed, fix: { part } });
+    if (r.cured && r.cured !== part) timelineRef.current.push({ kind: "change", text: `El trabajo incluyó: ${parts[r.cured].name.toLowerCase()}`, needed: true, fix: { part: r.cured } });
+    setHintLevel(-1);
+    setItems((i) => [...i, ...repairItems(part, bike.open)]);
     setChanges((c) => [...c, r.needed]);
     setLog((l) => [...l, done]);
     setEngineResults({});
+    setPieceResults({});
+    setNotice(null);
     setFeedback(`${done}.`);
     update({ ...r.state, oil: false });
+  };
+  /* Medir una pieza: lectura del diagnóstico; el cobro es una vez por medida y reparación. */
+  const onCheck = (r: PieceReading) => {
+    setPieceResults((prev) => ({ ...prev, [r.check]: r }));
+    const repairs = repairedRef.current.length;
+    const key = JSON.stringify(["D", r.check, r.gauge, repairs]);
+    if (!readingKeysRef.current.has(key)) {
+      readingKeysRef.current.add(key);
+      const reading: Reading = { tool: "D", red: r.check, black: r.gauge, bike: { ...bike, flash: true }, repaired: [...repairedRef.current], started: startedRef.current };
+      readingsRef.current.push(reading);
+      timelineRef.current.push({ kind: "reading", text: r.text, reading });
+      setItems((i) => [...i, { kind: "pieza-medida" }]);
+    }
+    setLog((l) => [...l, r.text]);
+    setHintLevel(-1);
   };
   /* Cada prueba queda como lectura del diagnóstico y se cobra una vez por condición (C) o por reparación (F, M, G). */
   const onTest = (r: EngineReading) => {
@@ -580,6 +636,10 @@ export function Simulator() {
   const onSet = (change: Partial<Pick<BikeState, "throttleOpen" | "oil" | "tdc">>) => update({ ...bike, ...change });
   /* Prueba de chispa: queda como lectura con su texto; cada condición se cobra una sola vez. */
   const sparkCheck = () => {
+    if (bike.open.length) {
+      setNotice("El motor está desarmado: armalo primero.");
+      return;
+    }
     const result = sparkTest(bike);
     const text = SPARK_TEXT[result];
     setReadoutHint(text);
@@ -633,7 +693,7 @@ export function Simulator() {
   };
   const replace = (part: PartId) => {
     if (parts[part].action) {
-      doAction(part);
+      doJobPart(part);
       return;
     }
     const r = replacePart(bike, part);
@@ -740,6 +800,7 @@ export function Simulator() {
     leak: engineResults.F?.leak ?? null,
     marks: engineResults.M?.marks ?? null,
     spark: status.spark,
+    open: bike.open,
     onSelect: selectPart,
   };
   const boardProps = {
@@ -850,7 +911,7 @@ export function Simulator() {
             <div className="space-y-4">
               {(["arranque", "luces", "carga", "encendido", "mecanica"] as System[]).map((sys) => (
                 <div key={sys} className="space-y-2">
-                  <p className="text-sm font-semibold text-slate-700">{sys === "arranque" ? "Arranque (1–8)" : sys === "luces" ? "Luces y bocina (9–16)" : sys === "carga" ? "Carga y faro (17–24)" : sys === "encendido" ? "Encendido (25–32)" : "Mecánica (33–40)"}</p>
+                  <p className="text-sm font-semibold text-slate-700">{sys === "arranque" ? "Arranque (1–8)" : sys === "luces" ? "Luces y bocina (9–16)" : sys === "carga" ? "Carga y faro (17–24)" : sys === "encendido" ? "Encendido (25–32)" : "Mecánica (33–46)"}</p>
                   <div className="flex flex-wrap gap-2">
                     {cases
                       .filter((c) => c.system === sys)
@@ -953,9 +1014,9 @@ export function Simulator() {
         ))}
       </div>
       <div role="tablist" aria-label="Vista" className="flex gap-2">
-        {(system === "mecanica" ? (["moto", "motor"] as View[]) : (["moto", "circuito"] as View[])).map((v) => (
+        {(system === "mecanica" ? (["moto", "motor", "desarme"] as View[]) : (["moto", "circuito"] as View[])).map((v) => (
           <Button key={v} role="tab" aria-selected={view === v} variant={view === v ? "default" : "outline"} onClick={() => setView(v)} className="h-10">
-            {v === "moto" ? "Moto" : v === "motor" ? "Motor" : "Circuito"}
+            {v === "moto" ? "Moto" : v === "motor" ? "Motor" : v === "desarme" ? "Desarme" : "Circuito"}
           </Button>
         ))}
       </div>
@@ -1050,7 +1111,27 @@ export function Simulator() {
       ) : view === "motor" ? (
         <div className="space-y-4">
           <EngineView {...engineProps} />
-          <EngineBench bike={bike} results={engineResults} onSet={onSet} onTest={onTest} />
+          {bike.open.length ? <p className="rounded-xl bg-white p-5 text-sm leading-relaxed text-slate-700 shadow-sm ring-1 ring-slate-200">Armá el motor para hacer estas pruebas.</p> : <EngineBench bike={bike} results={engineResults} onSet={onSet} onTest={onTest} />}
+        </div>
+      ) : view === "desarme" ? (
+        <div className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="min-w-0 overflow-x-auto">
+              <EngineView {...engineProps} />
+            </div>
+            <div className="min-w-0 space-y-3">
+              <StepList open={bike.open} blocked={bike.running || bike.start} onOpen={openPart} onClose={closePart} />
+              <Button variant="outline" disabled={bike.open.includes("levas")} aria-pressed={bike.tdc} onClick={() => onSet({ tdc: !bike.tdc })} className={`h-auto min-h-10 w-full whitespace-normal py-2 ${bike.tdc ? "border-slate-900 bg-slate-900 text-white" : "bg-white"}`}>
+                Pistón arriba, en compresión: {bike.tdc ? "sí" : "no"}
+              </Button>
+              {notice && (
+                <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm font-semibold text-rose-900 ring-1 ring-rose-200">
+                  {notice}
+                </p>
+              )}
+            </div>
+          </div>
+          <PieceBench bike={bike} results={pieceResults} onCheck={onCheck} onJob={doJobPart} feedback={feedback} />
         </div>
       ) : (
         <section aria-label="Tablero" className="overflow-x-auto rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200">
@@ -1061,7 +1142,7 @@ export function Simulator() {
       {system === "arranque" ? (
         <StatusStrip status={status} notice={notice} />
       ) : system === "encendido" || system === "mecanica" ? (
-        <EncendidoStatus bike={bike} notice={notice} facts={soundFacts(bike)} />
+        <EncendidoStatus bike={bike} notice={view === "desarme" ? null : notice} facts={soundFacts(bike)} />
       ) : system === "carga" ? (
         <CargaStatus stable={stable} bike={bike} notice={notice} facts={soundFacts(bike)} />
       ) : (
@@ -1075,8 +1156,9 @@ export function Simulator() {
           {renderPistas()}
           <DeliveryPanel
             state={delivery}
+            openMotor={bike.open.length > 0}
             explanation={faultInfo(current.fault).explanation}
-            measured={placements.length}
+            measured={items.filter((i) => ["medir", "prueba", "pieza-medida"].includes(i.kind)).length}
             changed={changes.length}
             unnecessary={changes.filter((needed) => !needed).length}
             total={bill.total}

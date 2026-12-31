@@ -2,7 +2,7 @@
 
 Simulador de diagnóstico: llega una moto con una orden de trabajo, el alumno investiga con instrumentos, saca, desconecta y cambia piezas, repara y entrega. Referencia: [Electude Simulator](https://simulator.electude.com/sim/help/EN.html). Se toma la forma de trabajo; el diseño, los dibujos y los casos son propios.
 
-Estado: aprobado. Etapa 1 terminada. Etapa 2 terminada. Etapa 3 terminada. Etapa 4 terminada. Entrega 6.1 en revisión. Orden acordado: 4, 6, 7 y al final 5.
+Estado: aprobado. Etapa 1 terminada. Etapa 2 terminada. Etapa 3 terminada. Etapa 4 terminada. Entrega 6.1 terminada. Entrega 6.2 en revisión. Etapa 7 en pausa: después de la 6 sigue la 5, cuando esté el manual en `manual-inyeccion/`.
 
 ## Decisiones
 
@@ -74,6 +74,8 @@ Modelo 3D candidato: [Mid Poly Motorcycle](https://sketchfab.com/3d-models/mid-p
 | Circuito de encendido, con colores | Diagrama tipo ES | 19-2 |
 | Compresión: 1.402 kPa a 1.000 rpm, con aceite para separar segmentos de válvulas | | 7-4 |
 | Holgura en frío: admisión 0,08 mm, escape 0,12 mm | | 3-8 |
+| Desgaste: medidas de fábrica y límites de levas, válvulas, guías, resortes, culata, cilindro, pistón y segmentos | | 7-1, 8-1 |
+| Orden de desarme y armado de la culata y el cilindro | | 7-4 a 7-25, 8-3 a 8-9 |
 | Causas de baja compresión y orden cuando no arranca | | 7-3, 8-2, 20-1 |
 | Orden de diagnóstico y pruebas del relé y del diodo | | 17-2, 17-12, 17-13 |
 
@@ -96,6 +98,14 @@ Son de práctica: la forma y la duración de las señales, los 2,5 V del captado
 `mech.ts` guarda el estado del motor según la falla. Un manómetro solo dice si la compresión es alta, normal o baja; para nombrar la pieza hacen falta el aceite, las fugas, la holgura o las marcas. Con el acelerador cerrado, o con el pistón fuera de lugar, la prueba no descarta nada.
 
 Son de práctica: la compresión de cada falla, los límites para arrancar y para tener fuerza, los porcentajes de fuga, las holguras fuera de medida y los tiempos. La prueba de fugas no figura en las páginas leídas del manual: es una práctica habitual de taller. La falta de nafta no está modelada.
+
+## Desarme
+
+`teardown.ts` guarda los pasos, las medidas y los límites. Un paso se abre cuando ya salió el de arriba y se arma al revés. Al armar van siempre juntas y retenes nuevos, y se ponen a punto la distribución y las válvulas; eso puede arreglar la falla aunque nadie la haya encontrado, igual que en un taller.
+
+Una medida descarta solo por dentro o fuera de límite, y solo con el instrumento correcto. El cilindro se gasta arriba: medirlo abajo no alcanza.
+
+Son de práctica: cuánto desgaste tiene cada falla, los tiempos y los precios.
 
 ## Práctica libre
 

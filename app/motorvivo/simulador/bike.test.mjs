@@ -8,6 +8,7 @@ import { cases } from "./cases.ts";
 import { bestStep, hint, lessonFor, narrow, placesLeft, shortPath, suspectsFor } from "./diagnosis.ts";
 import { allFaults, complaintFor, randomCase } from "./random.ts";
 import { invoice } from "./costs.ts";
+import { canClose, canOpen, closeStep, doJob, openStep, pathTo, verdict, gaugeOf, CHECK_IDS, checkOf } from "./teardown.ts";
 
 const on = (fault, extra = {}) => applyFuses({ ...newBike(fault), key: true, ...extra });
 const press = (fault, extra = {}) => on(fault, { start: true, ...extra });
@@ -329,7 +330,7 @@ test("fallas mecánicas: arrancan o no según la compresión", () => {
   /* A simple vista, sin compresión se confunde con sin chispa. */
   const group = suspectsFor("valvula-esc");
   assert.ok(group.includes("icm") && group.includes("bujia"));
-  assert.equal(MECHANICAL.length, 15);
+  assert.equal(MECHANICAL.length, 20);
   /* La compresión sola no alcanza para nombrar la pieza. */
   const measured = narrow(suspectsFor("apretada-esc"), "apretada-esc", { tool: "C", red: "", black: "", bike: { ...newBike("apretada-esc"), throttleOpen: true }, repaired: [], started: false });
   assert.ok(placesLeft(measured) > 1);
@@ -337,4 +338,62 @@ test("fallas mecánicas: arrancan o no según la compresión", () => {
   const leak = (tdc) => narrow(measured, "apretada-esc", { tool: "F", red: "", black: "", bike: { ...newBike("apretada-esc"), tdc }, repaired: [], started: false });
   assert.equal(leak(false).length, measured.length);
   assert.deepEqual(leak(true).sort(), ["apretada-esc", "valvula-esc-leve"]);
+});
+
+test("desarme: orden de abrir y cerrar", () => {
+  assert.equal(canOpen([], "levas"), false);
+  assert.equal(canOpen(["tapa"], "levas"), true);
+  assert.equal(canClose(["tapa", "levas"], "tapa"), false);
+  assert.equal(canClose(["tapa", "levas"], "levas"), true);
+});
+
+test("desarme: sano todo dentro de límite y cada falla se separa de sana", () => {
+  for (const id of CHECK_IDS) if (checkOf(id).kind === "medida") assert.equal(verdict(null, id, gaugeOf(id)), "dentro", id);
+  /* Las holguras se separan con las pruebas del banco, no con el desarme. */
+  const opened = ["leva-gastada", "culata-alabeada", "valvula-adm", "valvula-esc", "valvula-adm-leve", "valvula-esc-leve", "guias", "cilindro-gastado", "piston-gastado", "segmentos", "segmentos-rotos", "junta-culata", "retenes"];
+  for (const f of opened) assert.ok(CHECK_IDS.some((id) => verdict(f, id, gaugeOf(id)) !== verdict(null, id, gaugeOf(id))), f);
+});
+
+test("desarme: cilindro gastado se nota arriba y no abajo", () => {
+  assert.equal(verdict("cilindro-gastado", "cil-abajo", "interior"), "dentro");
+  assert.equal(verdict("cilindro-gastado", "cil-arriba", "interior"), "fuera");
+});
+
+test("desarme: con otro instrumento no se descarta nada", () => {
+  assert.equal(verdict("cilindro-gastado", "cil-arriba", "calibre"), "sin valor");
+});
+
+test("desarme: la junta nueva no cura la culata alabeada; cerrar la culata sí cura la junta", () => {
+  const s = openStep(openStep(openStep(newBike("culata-alabeada"), "tapa"), "levas"), "culata");
+  assert.equal(doJob(newBike("culata-alabeada"), "juntaCulata").state.fault, "culata-alabeada");
+  const junta = openStep(openStep(openStep(newBike("junta-culata"), "tapa"), "levas"), "culata");
+  assert.equal(closeStep(junta, "culata").cured, "juntaCulata");
+  assert.ok(s.open.includes("culata"));
+});
+
+test("desarme: segmentos no curan el cilindro; el cilindro cura los segmentos", () => {
+  const seg = doJob(newBike("cilindro-gastado"), "segmentos");
+  assert.equal(seg.needed, false);
+  assert.equal(seg.state.fault, "cilindro-gastado");
+  const cil = doJob(newBike("segmentos"), "cilindro");
+  assert.equal(cil.cured, "segmentos");
+  assert.equal(cil.needed, false);
+});
+
+test("desarme: motor abierto no arranca ni se entrega", () => {
+  const s = openStep(newBike(null), "tapa");
+  assert.equal(engine({ ...s, key: true, start: true }).running, false);
+  assert.equal(delivers({ ...s, key: true }), false);
+});
+
+test("desarme: caso 41 completo se entrega tras armar", () => {
+  let s = newBike("cilindro-gastado");
+  const steps = pathTo("piston");
+  for (const step of steps) s = openStep(s, step);
+  const job = doJob(s, "cilindro");
+  s = job.state;
+  for (const step of [...steps].reverse()) s = closeStep(s, step).state;
+  assert.equal(s.open.length, 0);
+  assert.equal(s.fault, null);
+  assert.equal(delivers(applyFuses({ ...s, key: true })), true);
 });
