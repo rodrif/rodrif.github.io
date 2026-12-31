@@ -28,3 +28,35 @@ export function ProbePicker({ active, onPick }: { active: Color; onPick: (color:
     </div>
   );
 }
+
+export type PinButton = { point: string; name: string; detail: string };
+/* Pines de una pieza como botones, con la punta que se mueve arriba. `sides`: uno, o dos si el conector está suelto. */
+export function PinPad({ title, sides, probes, active, action, onPick, onPin }: { title: string; sides: { label?: string; pins: PinButton[] }[]; probes: Record<Color, string | null>; active: Color; action?: React.ReactNode; onPick: (color: Color) => void; onPin: (point: string) => void }) {
+  const tone = (point: string) => (probes.red === point ? "border-red-600 bg-red-600 text-white" : probes.black === point ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-900 hover:bg-slate-50");
+  const button = (p: PinButton, side?: string) => (
+    <button key={p.point} type="button" aria-pressed={probes.red === p.point || probes.black === p.point} aria-label={`Medir en ${p.name}, ${p.detail}${side ? `, ${side.toLowerCase()}` : ""}`} onClick={() => onPin(p.point)} className={`min-h-11 rounded-md border px-3 py-1 text-left text-sm leading-tight ${tone(p.point)}`}>
+      <span className="font-semibold">{p.name}</span>
+      <span className="block text-xs">{p.detail}</span>
+    </button>
+  );
+  return (
+    <section aria-labelledby="pines-pieza" className="space-y-3 rounded-lg bg-slate-100 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="pines-pieza" className="text-base font-semibold">
+          Pines: {title}
+        </h2>
+        {action}
+      </div>
+      <ProbePicker active={active} onPick={onPick} />
+      {sides.map((side, i) => (
+        <div key={side.label ?? i} className="space-y-2">
+          {side.label && <h3 className="text-sm font-semibold">{side.label}</h3>}
+          <div className="flex flex-wrap gap-2">
+            {side.pins.map((p) => button(p, side.label))}
+            {i === 0 && button({ point: "masa", name: "Masa", detail: "Chapa del auto" })}
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}

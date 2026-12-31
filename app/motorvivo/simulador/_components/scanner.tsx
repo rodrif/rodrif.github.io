@@ -211,7 +211,10 @@ export function Scanner({
                         const done = tests.find((x) => x.id === t.id);
                         return (
                           <li key={t.id} className="flex flex-wrap items-center gap-3 rounded-md bg-slate-900 p-3 text-sm">
-                            <button type="button" className={action} onClick={() => setTests((list) => [...list.filter((x) => x.id !== t.id), { ...t, result: onTest(t.id) }])}>
+                            <button type="button" className={action} onClick={() => {
+                                const result = onTest(t.id);
+                                setTests((list) => [...list.filter((x) => x.id !== t.id), { ...t, result }]);
+                              }}>
                               {t.label}
                             </button>
                             {done && <span role="status">{done.result}</span>}

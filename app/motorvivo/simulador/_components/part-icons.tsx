@@ -49,6 +49,8 @@ export function PartIcon({ part, state }: { part: PartId; state: IconState }) {
     case "fusible15":
     case "fusible10":
     case "fusible5":
+    case "auCaja":
+    case "auFusible70":
     case "fiFusible15":
     case "fiFusible10":
       return (
@@ -287,6 +289,10 @@ export function PartIcon({ part, state }: { part: PartId; state: IconState }) {
         </g>
       );
     }
+    case "auBob1":
+    case "auBob2":
+    case "auBob3":
+    case "auBob4":
     case "fiBobina":
     case "bobinaEnc":
       return (
@@ -318,6 +324,9 @@ export function PartIcon({ part, state }: { part: PartId; state: IconState }) {
         </g>
       );
     case "fiCentral":
+    case "auCentral":
+    case "auAbs":
+    case "auEps":
       return (
         <g aria-hidden>
           <rect x={4} y={6} width={32} height={18} rx={2} fill="#cbd5e1" stroke={LINE} strokeWidth={1.5} />
@@ -328,6 +337,7 @@ export function PartIcon({ part, state }: { part: PartId; state: IconState }) {
         </g>
       );
     case "fiUnidad":
+    case "auMap":
       return (
         <g aria-hidden>
           <rect x={6} y={8} width={28} height={20} rx={3} fill="#9ca3af" stroke={LINE} strokeWidth={1.5} />
@@ -336,6 +346,8 @@ export function PartIcon({ part, state }: { part: PartId; state: IconState }) {
           ))}
         </g>
       );
+    case "auEct":
+    case "auAf":
     case "fiTemperatura":
     case "fiOxigeno":
       return (
@@ -367,6 +379,10 @@ export function PartIcon({ part, state }: { part: PartId; state: IconState }) {
           </g>
         </g>
       );
+    case "auSensorDI":
+    case "auSensorDD":
+    case "auSensorTI":
+    case "auSensorTD":
     case "fiCaptador":
       return (
         <g aria-hidden>
@@ -377,6 +393,10 @@ export function PartIcon({ part, state }: { part: PartId; state: IconState }) {
           <rect x={28} y={6} width={8} height={10} rx={1} fill="#475569" />
         </g>
       );
+    case "auIny1":
+    case "auIny2":
+    case "auIny3":
+    case "auIny4":
     case "fiInyector":
       return (
         <g aria-hidden>
@@ -419,6 +439,59 @@ export function PartIcon({ part, state }: { part: PartId; state: IconState }) {
         <g aria-hidden>
           <path d="M6 8V20Q6 29 16 29H34" fill="none" stroke={LINE} strokeWidth={7} strokeLinecap="round" />
           <path d="M6 8V20Q6 29 16 29H34" fill="none" stroke="#f59e0b" strokeWidth={3} strokeLinecap="round" />
+        </g>
+      );
+    case "auPedal":
+      return (
+        <g aria-hidden>
+          <path d="M8 4L20 22" stroke={LINE} strokeWidth={4} strokeLinecap="round" />
+          <rect x={14} y={14} width={12} height={20} rx={3} transform="rotate(-24 20 24)" fill="#475569" stroke={INK} strokeWidth={1.5} />
+          <path d="M4 34H36" stroke={LINE} strokeWidth={2.5} strokeLinecap="round" />
+        </g>
+      );
+    case "auCuerpo":
+      return (
+        <g aria-hidden>
+          <circle cx={18} cy={18} r={14} fill="#e2e8f0" stroke={LINE} strokeWidth={3} />
+          <path d="M8 26L28 10" stroke={INK} strokeWidth={3.5} strokeLinecap="round" />
+          <circle cx={18} cy={18} r={2.5} fill={INK} />
+          <rect x={31} y={10} width={8} height={16} rx={2} fill="#475569" />
+        </g>
+      );
+    case "auMaf":
+      return (
+        <g aria-hidden>
+          <path d="M3 10H37V28H3Z" fill="#dbeafe" stroke={LINE} strokeWidth={2} />
+          <rect x={15} y={3} width={10} height={16} rx={2} fill="#475569" />
+          <path d="M6 24H14M26 24H34" stroke="#2563eb" strokeWidth={2} strokeLinecap="round" />
+        </g>
+      );
+    case "auPar":
+      return (
+        <g aria-hidden>
+          <path d="M2 27H38" stroke={LINE} strokeWidth={6} strokeLinecap="round" />
+          <path d="M9 24V30M15 24V30M21 24V30M27 24V30" stroke="#e2e8f0" strokeWidth={1.5} />
+          <path d="M22 24V6" stroke={INK} strokeWidth={4} strokeLinecap="round" />
+          <circle cx={22} cy={16} r={5} fill="#f59e0b" stroke={INK} strokeWidth={1.5} />
+        </g>
+      );
+    case "auMotorEps":
+      return (
+        <g aria-hidden>
+          <rect x={5} y={8} width={24} height={20} rx={5} fill="#cbd5e1" stroke={LINE} strokeWidth={2} />
+          <path d="M11 13V23M17 13V23M23 13V23" stroke="#64748b" strokeWidth={2} />
+          <path d="M29 18H38" stroke={INK} strokeWidth={4} strokeLinecap="round" />
+        </g>
+      );
+    case "auMazaDI":
+    case "auMazaDD":
+    case "auMazaTI":
+    case "auMazaTD":
+      return (
+        <g aria-hidden>
+          <circle cx={20} cy={18} r={15} fill="#e2e8f0" stroke={LINE} strokeWidth={2} />
+          <circle cx={20} cy={18} r={12} fill="none" stroke="#2563eb" strokeWidth={3.5} strokeDasharray="4 4" />
+          <circle cx={20} cy={18} r={5} fill="#64748b" stroke={INK} strokeWidth={1.5} />
         </g>
       );
     case "fiConector":

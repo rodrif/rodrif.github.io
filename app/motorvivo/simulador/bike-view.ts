@@ -1,8 +1,10 @@
+import type { AuPartId } from "./au-circuit.ts";
 import type { PartId } from "./circuit.ts";
 
 /* Modelo 3D: y hacia arriba, +z hacia adelante, +x hacia la izquierda del piloto. Origen en el piso, al centro de la moto; 2,1 unidades de largo.
    Ubicaciones orientativas, tomadas de los esquemas de ubicación del manual. */
-export const spots: Record<PartId, { at: [number, number, number]; from: [number, number, number]; place: string }> = {
+type Spot = { at: [number, number, number]; from: [number, number, number]; place: string };
+const onBike: Record<Exclude<PartId, AuPartId>, Spot> = {
   fiBateria: { at: [0.04, 0.66, -0.22], from: [1.04, 1.01, -0.37], place: "Detrás de la tapa lateral izquierda" },
   fiFusible15: { at: [0.1, 0.54, -0.09], from: [0.9, 0.74, 0.01], place: "En el relé de arranque" },
   fiFusible10: { at: [0.05, 0.77, -0.32], from: [0.85, 1.22, -0.52], place: "En la caja de fusibles, bajo el asiento" },
@@ -71,6 +73,8 @@ export const spots: Record<PartId, { at: [number, number, number]; from: [number
   tensor: { at: [0.08, 0.53, 0.06], from: [0.9, 0.7, 0], place: "En el cilindro, lado izquierdo" },
   testigoAlta: { at: [-0.04, 1.13, 0.47], from: [0.16, 1.73, -0.13], place: "En el tablero" },
 };
+/* El auto no tiene modelo 3D: sus piezas no se buscan acá. */
+export const spots = onBike as Record<PartId, Spot>;
 
 export const modelCredit = {
   title: "Mid Poly Motorcycle",

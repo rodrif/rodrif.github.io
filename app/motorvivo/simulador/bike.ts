@@ -1,4 +1,5 @@
 import { connectors, faultInfo, GROUND, parts, REAR_SPLICE, splitFault, wires, type FaultId, type Fix, type PartId } from "./circuit.ts";
+import { auPointName } from "./au.ts";
 import { fiPointName } from "./fi.ts";
 import { mechanics, POWER_MIN, pressure, START_MIN } from "./mech.ts";
 import { solve, type Element } from "./solver.ts";
@@ -458,6 +459,7 @@ export function delivers(s: BikeState) {
 export const pointName = (point: string) => {
   if (point === GROUND) return "Masa (chasis)";
   if (point.startsWith("fi")) return fiPointName(point);
+  if (point.startsWith("au")) return auPointName(point);
   const [part, pin] = point.replace("~", "").split(".");
   return `${parts[part as PartId].name}: ${parts[part as PartId].pins[pin]}${point.endsWith("~") ? " (lado del cableado)" : ""}`;
 };

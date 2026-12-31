@@ -27,6 +27,48 @@ const Gauge = ({ x, label, turn }: { x: number; label: string; turn: number }) =
   </g>
 );
 
+type PanelLamp = { id: string; name: string; short: string; lit: boolean };
+/* Tablero con dos agujas, luces de aviso y lo que se nota al usar el auto. */
+export function DashPanel({ on, title, lamps, status, facts, rpmTurn, kmhTurn, children }: { /* El tablero tiene alimentación. */ on: boolean; title: string; lamps: PanelLamp[]; status: string; facts: [string, string][]; rpmTurn: number; kmhTurn: number; children?: React.ReactNode }) {
+  return (
+    <section aria-labelledby="tablero-auto" className="space-y-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+      <h2 id="tablero-auto" className="text-base font-semibold">
+        Lo que se nota
+      </h2>
+      <div className="grid gap-4 md:grid-cols-2">
+        <svg viewBox="0 0 420 170" role="img" aria-label={title} className="block h-auto w-full rounded-lg bg-slate-800" opacity={on ? 1 : 0.55}>
+          <Gauge x={90} label="rpm" turn={rpmTurn} />
+          <Gauge x={330} label="km/h" turn={kmhTurn} />
+          {lamps.map((l, i) => (
+            <g key={l.id} transform={`translate(${174 + (i % 2) * 38}, ${52 + Math.floor(i / 2) * 40})`}>
+              <rect width={34} height={28} rx={6} fill={l.lit ? "#f59e0b" : "#1e293b"} stroke={l.lit ? "#fde68a" : "#475569"} strokeWidth={2} />
+              <text x={17} y={18} textAnchor="middle" fontSize={l.short.length > 3 ? 9 : 12} fontWeight={700} fill={l.lit ? "#1c1917" : "#64748b"}>
+                {l.short}
+              </text>
+            </g>
+          ))}
+        </svg>
+        <div className="space-y-2">
+          <p role="status" className="text-sm font-semibold text-slate-900">
+            {status}
+          </p>
+          {facts.length > 0 && (
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+              {facts.map(([name, value]) => (
+                <div key={name} className="contents">
+                  <dt className="text-slate-700">{name}</dt>
+                  <dd className="font-semibold">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
+
 export function CarDash({ on, running, signs, reduced, selfTest, onSelfTest }: { on: boolean; running: boolean; signs: CarSigns; reduced: boolean; selfTest: string | null; onSelfTest: () => void }) {
   const flickering = on && signs.degraded;
   const [tick, setTick] = useState(0);
@@ -45,39 +87,15 @@ export function CarDash({ on, running, signs, reduced, selfTest, onSelfTest }: {
     ["Traba automática al andar", signs.autoLock ? "Funciona" : "No traba"],
   ];
   return (
-    <section aria-labelledby="tablero-auto" className="space-y-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-      <h2 id="tablero-auto" className="text-base font-semibold">
-        Lo que se nota
-      </h2>
-      <div className="grid gap-4 md:grid-cols-2">
-        <svg viewBox="0 0 420 170" role="img" aria-label={!on ? "Tablero apagado" : !signs.dash ? "Tablero sin encender" : names.length ? `Luces prendidas: ${names.join(", ")}` : "Tablero sin luces de aviso"} className="block h-auto w-full rounded-lg bg-slate-800" opacity={on && signs.dash ? 1 : 0.55}>
-          <Gauge x={90} label="rpm" turn={running && signs.engine ? -95 : -120} />
-          <Gauge x={330} label="km/h" turn={-120} />
-          {LAMPS.map((l, i) => (
-            <g key={l.id} transform={`translate(${174 + (i % 2) * 38}, ${52 + Math.floor(i / 2) * 40})`}>
-              <rect width={34} height={28} rx={6} fill={lit(l.id, i) ? "#f59e0b" : "#1e293b"} stroke={lit(l.id, i) ? "#fde68a" : "#475569"} strokeWidth={2} />
-              <text x={17} y={18} textAnchor="middle" fontSize={l.short.length > 3 ? 9 : 12} fontWeight={700} fill={lit(l.id, i) ? "#1c1917" : "#64748b"}>
-                {l.short}
-              </text>
-            </g>
-          ))}
-        </svg>
-        <div className="space-y-2">
-          <p role="status" className="text-sm font-semibold text-slate-900">
-            {!on ? "Poné la llave en ON." : !signs.dash ? "El tablero no prende." : flickering ? "Cada tanto se prende alguna luz y se apaga sola." : names.length ? `Luces prendidas: ${names.join(", ")}.` : "Sin luces de aviso."}
-          </p>
-          {on && (
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-              {facts.map(([name, value]) => (
-                <div key={name} className="contents">
-                  <dt className="text-slate-700">{name}</dt>
-                  <dd className="font-semibold">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </div>
-      </div>
+    <DashPanel
+      on={on && signs.dash}
+      title={!on ? "Tablero apagado" : !signs.dash ? "Tablero sin encender" : names.length ? `Luces prendidas: ${names.join(", ")}` : "Tablero sin luces de aviso"}
+      lamps={LAMPS.map((l, i) => ({ ...l, lit: lit(l.id, i) }))}
+      status={!on ? "Poné la llave en ON." : !signs.dash ? "El tablero no prende." : flickering ? "Cada tanto se prende alguna luz y se apaga sola." : names.length ? `Luces prendidas: ${names.join(", ")}.` : "Sin luces de aviso."}
+      facts={on ? facts : []}
+      rpmTurn={running && signs.engine ? -95 : -120}
+      kmhTurn={-120}
+    >
       <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-3">
         <Button variant="outline" disabled={!on} onClick={onSelfTest} className="h-10 bg-white">
           Autodiagnóstico del tablero
@@ -89,6 +107,6 @@ export function CarDash({ on, running, signs, reduced, selfTest, onSelfTest }: {
         )}
         <p className="basis-full text-sm leading-relaxed text-slate-700">Err 1: falla en la red del motor. Err 2: falla en la de carrocería. Err 12: en las dos.</p>
       </div>
-    </section>
+    </DashPanel>
   );
 }

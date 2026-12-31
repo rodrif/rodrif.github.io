@@ -1,3 +1,4 @@
+import { CYLS, WHEELS } from "./au-circuit.ts";
 import { carModules, type CarModule } from "./car-net.ts";
 import type { PartId } from "./circuit.ts";
 import { missing, REACH, STEPS, type OpenStep } from "./teardown.ts";
@@ -8,7 +9,32 @@ export const MEASURE_MIN = 1;
 export const UNPLUG_MIN = 1;
 export const WIRE = { price: 10, minutes: 20 };
 
-export const partCosts: Record<PartId, { price: number; minutes: number }> = {
+type Cost = { price: number; minutes: number };
+const each = <K extends string | number, P extends string>(keys: K[], id: (k: K) => P, cost: Cost) => Object.fromEntries(keys.map((k) => [id(k), cost])) as Record<P, Cost>;
+
+export const partCosts: Record<PartId, Cost> = {
+  auCentral: { price: 520, minutes: 40 },
+  auPedal: { price: 120, minutes: 20 },
+  auCuerpo: { price: 260, minutes: 40 },
+  auCaja: { price: 6, minutes: 5 },
+  auAbs: { price: 600, minutes: 90 },
+  auEps: { price: 480, minutes: 60 },
+  auPar: { price: 650, minutes: 150 },
+  auMotorEps: { price: 320, minutes: 60 },
+  auFusible70: { price: 8, minutes: 10 },
+  auEct: { price: 30, minutes: 25 },
+  auMaf: { price: 180, minutes: 10 },
+  auMap: { price: 70, minutes: 10 },
+  auAf: { price: 160, minutes: 30 },
+  auVacio: { price: 15, minutes: 15 },
+  auBomba: { price: 190, minutes: 50 },
+  auRegulador: { price: 60, minutes: 40 },
+  ...each(WHEELS, (w) => `auSensor${w}` as const, { price: 65, minutes: 25 }),
+  ...each(WHEELS, (w) => `auMaza${w}` as const, { price: 110, minutes: 80 }),
+  ...each(CYLS, (n) => `auIny${n}` as const, { price: 85, minutes: 30 }),
+  ...each(CYLS, (n) => `auBob${n}` as const, { price: 75, minutes: 5 }),
+  ...each(CYLS, (n) => `auBujia${n}` as const, { price: 14, minutes: 10 }),
+  ...each(CYLS, (n) => `auValvulas${n}` as const, { price: 180, minutes: 420 }),
   fiCentral: { price: 420, minutes: 20 },
   fiUnidad: { price: 160, minutes: 20 },
   fiTemperatura: { price: 45, minutes: 20 },
@@ -85,8 +111,9 @@ export const TEST_MINUTES: Record<EngineTest, number> = { C: 10, F: 15, G: 10, M
 /* Costo de cada nivel de pista, en créditos. */
 export const HINT_PRICES = [5, 10, 15];
 
-export type Item = { kind: "medir" | "desconectar" } | { kind: "desarme"; step: OpenStep } | { kind: "pieza-medida" } | { kind: "caja-pines" | "manometro" | "caudal" | "escaner" } | { kind: "prueba"; test: EngineTest } | { kind: "pista"; level: number } | { kind: "pieza"; part: PartId } | { kind: "modulo"; module: CarModule } | { kind: "cable" };
+export type Item = { kind: "medir" | "desconectar" } | { kind: "desarme"; step: OpenStep } | { kind: "pieza-medida" } | { kind: "caja-pines" | "manometro" | "caudal" | "escaner" } | { kind: "prueba"; test: EngineTest } | { kind: "pista"; level: number } | { kind: "pieza"; part: PartId } | { kind: "modulo"; module: CarModule } | { kind: "cruce"; what: "bobina" | "bujia" | "inyector" } | { kind: "humo" | "compresion" } | { kind: "cable" };
 
+const SWAP_MINUTES = { bobina: 5, bujia: 10, inyector: 30 };
 export function invoice(items: Item[]) {
   let minutes = 0;
   let materials = 0;
@@ -97,7 +124,7 @@ export function invoice(items: Item[]) {
       continue;
     }
     const cost =
-      item.kind === "pieza" ? partCosts[item.part] : item.kind === "modulo" ? carModules[item.module] : item.kind === "cable" ? WIRE : item.kind === "desarme" ? STEPS[item.step] : item.kind === "pieza-medida" ? { price: 0, minutes: 3 } : item.kind === "caja-pines" || item.kind === "caudal" || item.kind === "escaner" ? { price: 0, minutes: 10 } : item.kind === "manometro" ? { price: 0, minutes: 20 } : item.kind === "prueba" ? { price: 0, minutes: TEST_MINUTES[item.test] } : { price: 0, minutes: item.kind === "medir" ? MEASURE_MIN : UNPLUG_MIN };
+      item.kind === "pieza" ? partCosts[item.part] : item.kind === "modulo" ? carModules[item.module] : item.kind === "cruce" ? { price: 0, minutes: SWAP_MINUTES[item.what] } : item.kind === "humo" || item.kind === "compresion" ? { price: 0, minutes: 15 } : item.kind === "cable" ? WIRE : item.kind === "desarme" ? STEPS[item.step] : item.kind === "pieza-medida" ? { price: 0, minutes: 3 } : item.kind === "caja-pines" || item.kind === "caudal" || item.kind === "escaner" ? { price: 0, minutes: 10 } : item.kind === "manometro" ? { price: 0, minutes: 20 } : item.kind === "prueba" ? { price: 0, minutes: TEST_MINUTES[item.test] } : { price: 0, minutes: item.kind === "medir" ? MEASURE_MIN : UNPLUG_MIN };
     minutes += cost.minutes;
     materials += cost.price;
   }

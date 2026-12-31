@@ -1,4 +1,5 @@
 import type { PartId, System } from "./circuit.ts";
+import { auBoards } from "./au-layout.ts";
 import { fiPowerBoard, fiSensorBoard } from "./fi-layout.ts";
 
 type Box = { x: number; y: number; w: number; h: number; side: "bottom" | "top"; pins: Record<string, number> };
@@ -176,4 +177,5 @@ export const boards: Record<System, BoardLayout> = {
   mecanica: { width: 690, height: 580, chassisY: 0, groundX: 0, boxes: engineBoxes, paths: {} },
   "fi-sensores": fiSensorBoard,
   "fi-alimentacion": fiPowerBoard,
+  ...auBoards,
 };

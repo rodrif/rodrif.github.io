@@ -4,6 +4,7 @@ const BIKES = [
   { id: "carburador", href: "/motorvivo/simulador", label: "Moto a carburador" },
   { id: "inyeccion", href: "/motorvivo/simulador/inyeccion", label: "Moto a inyección" },
   { id: "auto", href: "/motorvivo/simulador/auto", label: "Auto: red CAN" },
+  { id: "sistemas", href: "/motorvivo/simulador/sistemas", label: "Auto: sistemas" },
 ] as const;
 
 export function BikeSwitch({ current }: { current: (typeof BIKES)[number]["id"] }) {

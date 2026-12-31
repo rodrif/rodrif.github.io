@@ -52,6 +52,7 @@ function pressedOf(part: PartId, bike: BoardBike) {
   return undefined;
 }
 const LINE = "#334155";
+const CENTRALS: PartId[] = ["fiCentral", "auCentral", "auAbs", "auEps"];
 const ICON_W = 40;
 const ICON_H = 36;
 
@@ -69,6 +70,9 @@ function boxArt(part: PartId, layout: BoardLayout) {
       labels: lines.map((text, i) => ({ text, x: box.x + 68, y: top + i * 17, anchor: "start" as const })),
     };
   }
+  /* En las centrales del auto hay pines a todo lo ancho: el dibujo va al costado del nombre. */
+  if (part === "auCentral" || part === "auAbs" || part === "auEps")
+    return { icon: { x: box.x + box.w / 2 - 130, y: box.y + 8, scale: 1.05 }, labels: [{ text: name, x: box.x + box.w / 2 - 78, y: box.y + 32, anchor: "start" as const }] };
   const lines = wrap(name, box.w >= 150 ? 22 : 13);
   const labelBlock = (lines.length - 1) * 17 + 14;
   const bottomSide = box.side === "bottom";
@@ -136,8 +140,8 @@ export function Board(p: BoardProps) {
             <g transform={`translate(${art.icon.x}, ${art.icon.y}) scale(${art.icon.scale})`}>
               <PartIcon part={part} state={{ relay: p.status.relay, lamp: p.status.lamp, motor: p.status.motor, key: p.bike.key, start: p.bike.start, clutch: p.bike.clutch, blown: p.bike.blown.includes(part), glow: iconGlow(part, p.status, p.bike.headlight), headlight: p.bike.headlight, spark: p.status.spark, flash: p.bike.flash, turn: p.bike.turn, pressed: pressedOf(part, p.bike), horn: p.status.horn, fi: p.status.fi }} />
             </g>
-            {/* El manual nombra los pines de la central por su número. */}
-            {part === "fiCentral" &&
+            {/* El manual nombra los pines de las centrales por su número. */}
+            {CENTRALS.includes(part) &&
               Object.entries(box.pins).map(([pin, x]) => (
                 <text key={pin} x={x} y={box.y + box.h - 14} textAnchor="middle" fontSize={15} fontWeight={700} fill={INK}>
                   {pin}
@@ -287,7 +291,7 @@ export function Board(p: BoardProps) {
       <text x={METER_PORT.red.x - 40} y={METER_PORT.red.y + 5} textAnchor="end" fontSize={14} fontWeight={700} fill={INK}>
         Multímetro
       </text>
-      {!p.focus && !p.system?.startsWith("fi-") && (
+      {!p.focus && !/^(fi|au)-/.test(p.system ?? "") && (
         <text x={L.width / 2 - 60} y={METER_LABEL_Y(L)} textAnchor="middle" fontSize={13} fill={INK}>
           Los cables cortos siguen en otro circuito
         </text>

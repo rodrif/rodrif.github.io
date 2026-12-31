@@ -2,7 +2,7 @@
 import { spawn } from "node:child_process";
 
 const DRIVER = "http://127.0.0.1:4455";
-const PAGES = ["/auto", "/inyeccion", ""];
+const PAGES = ["/sistemas", "/auto", "/inyeccion", ""];
 const driver = spawn("geckodriver", ["--port", "4455"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const call = async (method, path, body) => {

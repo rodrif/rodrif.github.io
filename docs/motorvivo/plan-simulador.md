@@ -2,7 +2,7 @@
 
 Simulador de diagnóstico: llega una moto con una orden de trabajo, el alumno investiga con instrumentos, saca, desconecta y cambia piezas, repara y entrega. Referencia: [Electude Simulator](https://simulator.electude.com/sim/help/EN.html). Se toma la forma de trabajo; el diseño, los dibujos y los casos son propios.
 
-Estado: aprobado. Etapa 1 terminada. Etapa 2 terminada. Etapa 3 terminada. Etapa 4 terminada. Entrega 6.1 terminada. Entrega 6.2 terminada. Etapa 7 en pausa: después de la 6 sigue la 5, terminada, y la 9 (auto) con la 9.1 y la 9.2 en revisión. Las etapas 8 y 9 quedan para más adelante.
+Estado: aprobado. Etapa 1 terminada. Etapa 2 terminada. Etapa 3 terminada. Etapa 4 terminada. Entrega 6.1 terminada. Entrega 6.2 terminada. Etapa 7 en pausa: después de la 6 sigue la 5, terminada, y la 9 (auto) con la 9.1 y la 9.2 terminadas y la 9.3 y la 9.4 en revisión. Las etapas 8 y 9 quedan para más adelante.
 
 ## Decisiones
 
@@ -142,6 +142,26 @@ Del manual: pines, colores, resistencias, rangos de tensión, códigos y recorri
 - Precios y tiempos.
 
 No están modelados los cortos a batería, el reposo de la red de carrocería a los 40 segundos, ni la programación de un módulo nuevo.
+
+## Auto: sistemas
+
+Está en `simulador/sistemas` y junta las etapas 9.3 y 9.4: acelerador electrónico, ABS, dirección eléctrica y motor de cuatro cilindros. Archivos: `au-circuit.ts` (piezas, pines y cables), `au.ts` (cálculo), `au-layout.ts` (cinco tableros), `au-diagnosis.ts`, `au-cases.ts` y los componentes `sys-simulator`, `engine-tests` y `wheel-scope`. Reusa el tablero, el escáner y los paneles de las motos.
+
+Cada sistema es un circuito aparte, que se resuelve solo cuando hace falta. Los códigos salen de las tensiones en los pines, con los límites del manual. Lo que no es eléctrico (chispa débil, inyector tapado, compresión, presión, vacío) se suma aparte y se encuentra como pide el manual: cruzando bobina, bujía e inyector con el cilindro de al lado, y después midiendo compresión.
+
+Son 154 fallas y todas se aíslan en cinco pasos o menos. En práctica libre primero se sortea el sistema; si no, casi todo sería de cilindros.
+
+Páginas de los PDF de `manual-fit/`: pines y tensiones de la central, 21 a 28 del capítulo 4; diagramas, 36 a 41; pedal y mariposa, 219 a 250; fallo de encendido, 110 a 119; mezcla, 106; sonda, 150 a 153, 165 y 171 a 173. ABS, capítulo 7, 45 a 66. Dirección, capítulo 8, 25 a 60. Compresión mínima, del manual en español.
+
+Del manual: pines, colores, tensiones, límites de los códigos, resistencia del inyector, presión de nafta, compresión mínima y método. De práctica:
+
+- La corriente y los niveles del sensor de rueda, y cuántos pulsos faltan con la corona dañada.
+- Cuánto corrige la mezcla cada falla, y a qué vueltas queda en emergencia (1.500).
+- Los valores internos de los sensores y las resistencias propias de cada central.
+- El código exacto cuando se corta la alimentación o la referencia del sensor de par.
+- La prueba de humo, que no está en el manual, y los precios y tiempos.
+
+No están modelados el control de estabilidad, la distribución variable, el EGR ni los gases del tanque. Tampoco el aprendizaje de ralentí ni la programación al cambiar una central.
 
 ## Práctica libre
 
