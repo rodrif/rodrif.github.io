@@ -26,7 +26,7 @@ import {
   RING_R,
   RING_Y,
   camCentre,
-  camLift,
+  camRadius,
   crankAngle,
   pose,
   seatPoint,
@@ -302,16 +302,19 @@ export function buildEngine(kit: PlateKit, ink: Ink): Engine {
     mesh(revolve(FOLLOWER_PROFILE, 24), mats.steel, g);
     key = "arbol";
     const cam = camCentre(side);
-    const camShape = new THREE.Shape(Array.from({ length: 180 }, (_, i) => {
-      const a = (i / 180) * 2 * Math.PI;
-      const r = D.camBase + camLift(a);
-      return new THREE.Vector2(r * Math.cos(a), r * Math.sin(a));
+    const camShape = new THREE.Shape(Array.from({ length: 240 }, (_, i) => {
+      const a = (i / 240) * 2 * Math.PI;
+      return new THREE.Vector2(camRadius(a) * Math.cos(a), camRadius(a) * Math.sin(a));
     }));
-    camShape.holes.push(new THREE.Path(circlePts(0, 0, 0.05, 24)));
-    const camMesh = mesh(new THREE.ExtrudeGeometry(camShape, { depth: 0.16, bevelEnabled: false, curveSegments: 4 }).translate(0, 0, -0.08), mats.steel);
+    const bevel = 0.012;
+    const camMesh = mesh(new THREE.ExtrudeGeometry(camShape, { depth: 0.18 - 2 * bevel, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 2 }).translate(0, 0, bevel - 0.09), mats.steel);
     camMesh.position.set(cam.x, cam.y, 0);
-    const shaft = mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.62, 16).rotateX(Math.PI / 2), mats.crank);
-    shaft.position.set(cam.x, cam.y, 0);
+    /* Árbol: apoyo hacia el fondo, collar adelante y el chavetero, que muestra el giro. */
+    const shaft = (radius: number, from: number, to: number, mat: THREE.Material) => mesh(new THREE.CylinderGeometry(radius, radius, to - from, 32).rotateX(Math.PI / 2).translate(0, 0, (from + to) / 2), mat, camMesh);
+    shaft(0.14, -0.5, -0.09, mats.crank);
+    shaft(0.125, 0.09, 0.14, mats.crank);
+    shaft(0.065, 0.14, 0.17, mats.steel);
+    flat(rrect(0.062, -0.02, 0.108, 0.02, 0.008, 2), 0.143, mats.void, camMesh);
     key = "resorte";
     const spring = mesh(springGeometry(), mats.spring);
     /* Cilindro invisible: permite tocar el resorte también entre espiras. */
@@ -411,7 +414,7 @@ export function buildEngine(kit: PlateKit, ink: Ink): Engine {
     const aIn = valveAxis(-1);
     const aEx = valveAxis(1);
     const camIn = camCentre(-1);
-    anchors.arbol.set(camIn.x, camIn.y, 0.31);
+    anchors.arbol.set(camIn.x, camIn.y, 0.17);
     const springLen = D.stem - D.retainer - p.intakeLift - D.springSeat;
     anchors.resorte.set(sIn.x + (D.springSeat + 0.375 * springLen) * aIn.x, sIn.y + (D.springSeat + 0.375 * springLen) * aIn.y, 0.06);
     anchors.vadm.set(sIn.x - p.intakeLift * aIn.x, sIn.y - p.intakeLift * aIn.y, 0.12);

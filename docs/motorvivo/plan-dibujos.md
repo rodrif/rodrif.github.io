@@ -6,7 +6,7 @@ Objetivo: que los dibujos de las lecciones y la teoría muestren piezas reconoci
 
 - **Estilo:** lámina técnica. Colores planos en pocos tonos, contorno de tinta, piezas en corte con rayado y rótulos con línea.
 - **Colores:** los del sitio. Admisión azul, combustión roja, escape gris, aceite ámbar, refrigerante verde. Fondo gris claro con cuadrícula.
-- **Disposición:** el dibujo queda siempre a la vista, al lado del texto en pantalla ancha y arriba en el celular. Se prueba en el piloto antes de llevarla al resto.
+- **Disposición:** el dibujo queda siempre a la vista, al lado del texto en pantalla ancha y arriba en el celular. Aprobada en el piloto: se usa en todas las lecciones con 3D.
 - **Técnica:** Three.js, que ya está en el proyecto. Las piezas se modelan por código, sin archivos de modelos.
 - **Corte:** las piezas fijas se construyen ya cortadas por la mitad. Las que se mueven van enteras.
 
@@ -14,9 +14,9 @@ Objetivo: que los dibujos de las lecciones y la teoría muestren piezas reconoci
 
 | Etapa | Entregable | Estado |
 |-------|------------|--------|
-| D1. Piloto | "El ciclo de 4 tiempos": visor, estilo, disposición nueva y un esquema 2D en la teoría | En revisión |
-| Decisión | Seguir, corregir el estilo o parar | Es lo que sigue |
-| D2. Motor | Piezas, levas, reglaje, cilindros, 2 tiempos y lumbreras | Pendiente |
+| D1. Piloto | "El ciclo de 4 tiempos": visor, estilo, disposición nueva y un esquema 2D en la teoría | Terminado |
+| Decisión | Seguir, corregir el estilo o parar | Se sigue, con este estilo |
+| D2. Motor | Piezas, levas, reglaje, cilindros, 2 tiempos y lumbreras. Se empieza por levas y piezas | Es lo que sigue |
 | D3. Transmisión y chasis | Embrague, cadena, arranque, frenos, horquilla y suspensión trasera | Pendiente |
 | D4. Alimentación, fluidos y auto | Inyección, encendido, carga, refrigeración, engrase, acelerador electrónico, ABS, dirección y cuatro cilindros | Pendiente |
 | D5. Los más difíciles | Carburador, caja y Wankel | Pendiente |

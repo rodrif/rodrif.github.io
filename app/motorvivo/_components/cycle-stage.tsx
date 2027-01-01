@@ -27,7 +27,7 @@ const TEXTS: Record<CycleLabelKey, string> = {
   aceite: "Queda en el fondo del cárter y lubrica las piezas que se mueven.",
 };
 
-const BOUNDS: { min: [number, number, number]; max: [number, number, number] } = { min: [-1.75, -1.14, -0.55], max: [1.65, 4.4, 0.3] };
+const BOUNDS: { min: [number, number, number]; max: [number, number, number] } = { min: [-1.75, -1.14, -0.55], max: [1.65, 4.35, 0.3] };
 const phaseOf = (s: { theta: number }) => Math.floor(s.theta / 180) % 4;
 const describe = (phase: number) => `Motor de 4 tiempos en el tiempo de ${strokes[phase].name.toLowerCase()}. Arrastrá para girar.`;
 

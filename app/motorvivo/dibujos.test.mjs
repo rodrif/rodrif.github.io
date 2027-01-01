@@ -13,8 +13,7 @@ import {
   PLUG_CERAMIC_PROFILE,
   PLUG_METAL_PROFILE,
   PLUG_TIP,
-  camCentre,
-  contactPoint,
+  camOutline,
   crankAngle,
   headPoint,
   pinPoint,
@@ -119,14 +118,13 @@ test("la leva da una vuelta en 720° y el seguidor toca el perfil en todo el cic
   assert.ok(Math.abs(pose(720).intakeCam - pose(0).intakeCam + 2 * Math.PI) < 1e-9);
   assert.ok(Math.abs(pose(720).exhaustCam - pose(0).exhaustCam + 2 * Math.PI) < 1e-9);
   for (const side of [sideOf.intake, sideOf.exhaust]) {
-    const c = camCentre(side);
     for (const t of angles) {
       const p = pose(t);
       const lift = side < 0 ? p.intakeLift : p.exhaustLift;
-      const follower = headPoint(side, lift, 0, D.stem + D.follower, 0);
-      const contact = contactPoint(side, t);
-      assert.ok(Math.abs(Math.hypot(c.x - follower.x, c.y - follower.y) - (D.camBase + lift)) < 1e-9, `θ=${t} distancia`);
-      assert.ok(Math.hypot(contact.x - follower.x, contact.y - follower.y) < 1e-9, `θ=${t} contacto`);
+      const tip = headPoint(side, lift, 0, D.stem, 0);
+      const outline = camOutline(side, t, 2880);
+      const gap = Math.min(...outline.map((q) => Math.hypot(q.x - tip.x, q.y - tip.y))) - D.follower;
+      assert.ok(Math.abs(gap) < 1e-5, `θ=${t}: entre la leva y el seguidor hay ${gap}`);
     }
   }
 });
@@ -151,4 +149,16 @@ test("cada sólido cerrado tiene las normales hacia afuera (volumen con signo po
     const v = signedVolume(body) + cut.reduce((s, g) => s + signedVolume(g), 0);
     assert.ok(v > 0, `${name}: mitad con normales hacia adentro`);
   }
+});
+
+test("la leva es convexa, abre hasta la alzada y cierra a los 90°", () => {
+  const q = camOutline(1, 0);
+  q.forEach((b, i) => {
+    const a = q.at(i - 1);
+    const c = q[(i + 1) % q.length];
+    assert.ok((b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x) > -1e-9, `punto ${i}`);
+  });
+  assert.ok(Math.abs(pose(90).intakeLift - D.lift) < 1e-9);
+  assert.ok(Math.abs(pose(630).exhaustLift - D.lift) < 1e-9);
+  assert.ok(pose(20).intakeLift > 0 && pose(160).intakeLift > 0);
 });

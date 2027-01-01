@@ -13,9 +13,10 @@ export const D = {
   roofEdge: 0.52,
   seat: 0.25,
   headR: 0.19,
-  lift: 0.22,
-  camBase: 0.2,
+  lift: 0.08,
+  camBase: 0.24,
   stem: 0.7,
+  /* Seguidor de punta esférica: alto y radio. */
   follower: 0.1,
   springSeat: 0.3,
   retainer: 0.05,
@@ -46,8 +47,10 @@ export const HEAD_PROFILE: [number, number][] = [
 export const FOLLOWER_PROFILE: [number, number][] = [
   [0, D.stem],
   [0.1, D.stem],
-  [0.1, D.stem + 0.07],
-  [0.05, D.stem + D.follower],
+  ...Array.from({ length: 9 }, (_, i): [number, number] => {
+    const a = (i / 8) * (Math.PI / 2);
+    return [D.follower * Math.cos(a), D.stem + D.follower * Math.sin(a)];
+  }).slice(1, -1),
   [0, D.stem + D.follower],
   [0, D.stem],
 ];
@@ -162,8 +165,8 @@ const coverOutline = (r: number, base: number): Vec2[] => {
   });
   return [{ x: -c.x - r, y: base }, { x: c.x + r, y: base }, ...right, ...mirrorX(right)];
 };
-export const COVER_OUTER = coverOutline(D.camBase + D.lift + 0.12, 3.2);
-export const COVER_INNER = coverOutline(D.camBase + D.lift + 0.05, 3.27);
+export const COVER_OUTER = coverOutline(D.camBase + D.lift + 0.11, 3.2);
+export const COVER_INNER = coverOutline(D.camBase + D.lift + 0.04, 3.27);
 
 /* Conductos: la mitad del camino y el radio al principio y al final. */
 export const INTAKE_PATH: Vec2[] = [
@@ -274,11 +277,25 @@ export function camDirection(side: Side) {
 const mod2pi = (a: number) => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
 const toRad = (deg: number) => (deg * Math.PI) / 180;
 
-/* Elevación de la válvula (unidades del mundo) según el ángulo de la leva, en radianes. Lóbulo de 0 a 90°. */
-export function camLift(phi: number) {
+/* Leva de flancos rectos: círculo base, dos tangentes y punta redondeada. El lóbulo va de 0 a 90° del árbol, así la
+   válvula abre media vuelta del cigüeñal; de ese ángulo y de la alzada sale el radio de la punta. */
+const CAM_HALF = Math.PI / 4;
+export const CAM_NOSE = D.camBase - (D.lift * Math.cos(CAM_HALF)) / (1 - Math.cos(CAM_HALF));
+const CAM_REACH = D.camBase + D.lift - CAM_NOSE;
+
+/* Distancia del centro al perfil, agrandado en grow. Con grow = radio del seguidor da la posición de su centro. */
+export function camRadius(phi: number, grow = 0) {
   const p = mod2pi(phi);
-  return p <= Math.PI / 2 ? D.lift * Math.sin(2 * p) : 0;
+  const base = D.camBase + grow;
+  if (p >= 2 * CAM_HALF - 1e-9) return base;
+  const nose = CAM_NOSE + grow;
+  const psi = Math.abs(p - CAM_HALF);
+  const join = Math.atan2(nose * Math.sin(CAM_HALF), CAM_REACH + nose * Math.cos(CAM_HALF));
+  return psi < join ? CAM_REACH * Math.cos(psi) + Math.sqrt(nose ** 2 - (CAM_REACH * Math.sin(psi)) ** 2) : base / Math.cos(CAM_HALF - psi);
 }
+
+/* Alzada de la válvula según el ángulo de la leva. */
+export const camLift = (phi: number) => camRadius(phi, D.follower) - (D.camBase + D.follower);
 
 /* Giro de la leva (rad): el punto del perfil que toca el seguidor está siempre en la dirección camDirection. */
 export function camRot(side: Side, theta: number) {
@@ -286,13 +303,14 @@ export function camRot(side: Side, theta: number) {
   return camDirection(side) - toRad((theta - start) / 2);
 }
 
-export function contactPoint(side: Side, theta: number): Vec2 {
-  const start = side < 0 ? 0 : 540;
-  const phi = toRad((theta - start) / 2);
-  const rot = camRot(side, theta);
-  const r = D.camBase + camLift(phi);
+/* Contorno de la leva ya girada, en el plano del dibujo. */
+export function camOutline(side: Side, theta: number, n = 720): Vec2[] {
   const c = camCentre(side);
-  return { x: c.x + r * Math.cos(rot + phi), y: c.y + r * Math.sin(rot + phi) };
+  const rot = camRot(side, theta);
+  return Array.from({ length: n }, (_, i) => {
+    const phi = (i / n) * 2 * Math.PI;
+    return { x: c.x + camRadius(phi) * Math.cos(rot + phi), y: c.y + camRadius(phi) * Math.sin(rot + phi) };
+  });
 }
 
 /* Punto de la cabeza de válvula: r y altura sobre el asiento (y < 0 hacia la cámara), beta alrededor del eje. */
@@ -326,8 +344,8 @@ export function pose(theta: number) {
   const cycle = cycleState(theta);
   const pin = pinPoint(theta);
   const piston = pistonPin(theta);
-  const intakeLift = cycle.intakeLift * D.lift;
-  const exhaustLift = cycle.exhaustLift * D.lift;
+  const intakeLift = camLift(toRad(theta / 2));
+  const exhaustLift = camLift(toRad((theta - 540) / 2));
   return {
     pin,
     pinY: piston.y,

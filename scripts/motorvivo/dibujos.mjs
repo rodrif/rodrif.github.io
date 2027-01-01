@@ -55,11 +55,10 @@ async function anchorCheck(b, w, stroke) {
   const list = await b.run(anchorsVisible);
   for (const a of list) {
     await b.clickAt(a.x, a.y);
-    await new Promise((r) => setTimeout(r, 120));
-    let text = await b.run(card);
-    if (!text.includes(a.name)) {
-      await b.clickAt(a.x, a.y);
-      await new Promise((r) => setTimeout(r, 120));
+    /* Sin segundo clic: volver a tocar la pieza la suelta. */
+    let text = "";
+    for (let i = 0; i < 15 && !text.includes(a.name); i++) {
+      await new Promise((r) => setTimeout(r, 100));
       text = await b.run(card);
     }
     check(text.includes(a.name), `${w} px, ${stroke}: el punto de “${a.name}” no elige esa pieza (tarjeta: ${text.split("\n")[0]})`);
@@ -107,7 +106,20 @@ async function runAt(b, [w, h]) {
 
   await b.click("Girar a la izquierda", 200);
   await b.click("Girar a la izquierda", 500);
-  await b.shot(`dibujo-ciclo-girado-${w}`, STAGE);
+  if (w >= 640) {
+    /* Elegir una pieza no tiene que deshacer el giro; "Volver a la vista inicial", sí. */
+    const where = "return Number([...document.querySelectorAll('[data-stage] button')].find((x)=>x.dataset.ax&&x.textContent.trim()==='Conducto de escape').dataset.ax)";
+    await new Promise((r) => setTimeout(r, 800));
+    const turned = await b.run(where);
+    await b.click("Cilindro", 400);
+    const after = await b.run(where);
+    check(Math.abs(after - turned) <= 3, `${w} px: elegir una pieza mueve la vista (${turned} a ${after})`);
+    await b.click("Cilindro", 200);
+    await b.shot(`dibujo-ciclo-girado-${w}`, STAGE);
+    await new Promise((r) => setTimeout(r, 500));
+    await b.click("Volver a la vista inicial", 500);
+    check(Math.abs((await b.run(where)) - turned) > 10, `${w} px: no vuelve a la vista inicial (${turned} a ${await b.run(where)})`);
+  }
 
   if (w >= 640) {
     await b.click("Nombres", 300);

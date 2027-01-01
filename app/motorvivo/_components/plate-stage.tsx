@@ -84,6 +84,7 @@ function Scene<K extends string, S extends PlateState>({ props, dom, layout, lay
   const engineRef = useRef<StageEngine<K> | null>(null);
   const inkRef = useRef<ReturnType<typeof createInk> | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
+  const fittedRef = useRef(0);
 
   useEffect(() => {
     const canvas = gl.domElement;
@@ -97,8 +98,6 @@ function Scene<K extends string, S extends PlateState>({ props, dom, layout, lay
     scene.add(hemi, sun);
     const controls = new OrbitControls(camera, canvas);
     controls.enablePan = false;
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.08;
     controls.minAzimuthAngle = -1.22;
     controls.maxAzimuthAngle = 1.22;
     controls.minPolarAngle = 0.87;
@@ -151,13 +150,19 @@ function Scene<K extends string, S extends PlateState>({ props, dom, layout, lay
   useEffect(() => {
     const reserve = size.width < NARROW ? 0 : LABEL_COLUMN;
     const d = fitDistance(box, size.width, size.height, reserve);
-    camera.position.copy(viewPosition(target, d));
+    const home = viewPosition(target, d);
+    /* Si cambia el tamaño del visor, se conservan el giro y el acercamiento que eligió la persona. */
+    const offset = camera.position.clone().sub(target);
+    const fitted = fittedRef.current;
+    camera.position.copy(fitted ? offset.multiplyScalar(d / fitted).add(target) : home);
     camera.lookAt(target);
+    fittedRef.current = d;
     const controls = controlsRef.current;
     if (controls) {
       controls.minDistance = d * 0.5;
       controls.maxDistance = d * 1.8;
-      controls.saveState();
+      controls.target0.copy(target);
+      controls.position0.copy(home);
       controls.update();
     }
     inkRef.current?.setSize(size.width, size.height, gl.getPixelRatio());
@@ -426,7 +431,7 @@ export function PlateStage<K extends string, S extends PlateState>(props: PlateS
         </div>
       )}
 
-      <div aria-live="polite" className="min-h-16 rounded-lg bg-white p-3 text-sm leading-relaxed ring-1 ring-slate-200">
+      <div aria-live="polite" className="min-h-24 rounded-lg bg-white p-3 text-sm leading-relaxed ring-1 ring-slate-200">
         {current ? (
           <>
             <p className="font-semibold">{current.text}</p>

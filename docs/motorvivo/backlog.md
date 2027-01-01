@@ -243,7 +243,7 @@ Plan completo en [plan-teoria.md](plan-teoria.md). Objetivo: que alguien que no 
 
 ## Dibujos
 
-Plan completo en [plan-dibujos.md](plan-dibujos.md). La etapa D1, el piloto en "El ciclo de 4 tiempos", está en revisión.
+Plan completo en [plan-dibujos.md](plan-dibujos.md). La etapa D1, el piloto en "El ciclo de 4 tiempos", está terminada. Sigue la D2, el motor.
 
 ## Simulador
 
