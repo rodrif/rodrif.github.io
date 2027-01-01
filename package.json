@@ -9,6 +9,8 @@
     "lint": "eslint",
     "test:teoria": "node app/motorvivo/theory.test.mjs",
     "test:teoria:pantalla": "node scripts/motorvivo/teoria.mjs",
+    "test:dibujos": "node app/motorvivo/dibujos.test.mjs",
+    "test:dibujos:pantalla": "node scripts/motorvivo/dibujos.mjs",
     "test:sim": "node app/motorvivo/simulador/bike.test.mjs && node app/motorvivo/simulador/fi.test.mjs && node app/motorvivo/simulador/car.test.mjs && node app/motorvivo/simulador/au.test.mjs",
     "test:sim:firefox": "node scripts/motorvivo/firefox.mjs",
     "test:sim:pantalla": "node scripts/motorvivo/casos.mjs && node scripts/motorvivo/desarme.mjs && node scripts/motorvivo/inyeccion.mjs && node scripts/motorvivo/auto.mjs && node scripts/motorvivo/sistemas.mjs"

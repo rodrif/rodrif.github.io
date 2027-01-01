@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { benchFaults, benchLight, benchMeasure, sensorView } from "./bench.ts";
 import { chapters } from "./book.ts";
-import { sections } from "./content.ts";
+import { sections, theory as cycleTheory } from "./content.ts";
 import { glossary } from "./glossary.ts";
 import { lessonsFor, practice, simLinks } from "./lesson-links.ts";
 import { richLessons } from "./rich-lessons.ts";
@@ -132,7 +132,7 @@ test("el libro está completo", () => {
     assert.ok(c.sections.filter((s) => s.figure).length >= 2, `${c.slug}: dibujos`);
     assert.ok(c.sections.some((s) => /resuelto/.test(s.title)), `${c.slug}: sin ejemplo resuelto`);
   }
-  const used = new Set([...Object.values(richLessons).flatMap((l) => l.theory), ...chapters.flatMap((c) => c.sections)].map((b) => b.figure));
+  const used = new Set([...Object.values(richLessons).flatMap((l) => l.theory), ...chapters.flatMap((c) => c.sections), ...cycleTheory].map((b) => b.figure));
   for (const id of [...figureIds, ...moreFigureIds]) assert.ok(used.has(id), `dibujo sin usar: ${id}`);
 });
 

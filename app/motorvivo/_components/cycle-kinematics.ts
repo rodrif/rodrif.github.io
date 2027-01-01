@@ -1,4 +1,4 @@
-import { strokes } from "../content";
+import { strokes } from "../content.ts";
 
 export const CRANK_CX = 210;
 export const CRANK_CY = 360;

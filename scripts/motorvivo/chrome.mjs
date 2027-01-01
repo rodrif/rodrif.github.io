@@ -9,9 +9,9 @@ export const SHOTS = join(import.meta.dirname, "capturas");
 export const SIM = join(import.meta.dirname, "../../app/motorvivo/simulador");
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function launch(port = 9333) {
+export async function launch(port = 9333, extraFlags = []) {
   const profile = mkdtempSync(join(tmpdir(), "motorvivo-"));
-  const chrome = spawn(process.env.CHROME ?? "google-chrome", ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--no-first-run", "about:blank"], { stdio: "ignore" });
+  const chrome = spawn(process.env.CHROME ?? "google-chrome", ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--no-first-run", ...extraFlags, "about:blank"], { stdio: "ignore" });
   let page;
   for (let i = 0; i < 60 && !page; i++) {
     await sleep(250);
@@ -56,7 +56,12 @@ export async function launch(port = 9333) {
     run,
     errors,
     text: () => run("return document.body.innerText"),
-    size: (width, height) => send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }),
+    wheel: (x, y, deltaY, ctrl = false) => send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY, modifiers: ctrl ? 2 : 0 }),
+    size: (width, height, dpr = 1) => send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: dpr, mobile: false }),
+    clickAt: async (x, y) => {
+      await send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
+      await send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
+    },
     overflow: () => run("return document.documentElement.scrollWidth>innerWidth"),
     async open(path = "") {
       await send("Page.navigate", { url: URL_SIM + path });
@@ -86,6 +91,12 @@ export async function launch(port = 9333) {
         await sleep(200);
       }
       return false;
+    },
+    /* Ventana visible completa, sin recorte. */
+    async screen(name) {
+      const { result } = await send("Page.captureScreenshot", { format: "png" });
+      mkdirSync(SHOTS, { recursive: true });
+      writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(result.data, "base64"));
     },
     async shot(name, selector) {
       const clip = await run(`document.querySelectorAll('.sticky,[class*="md:sticky"]').forEach((e)=>e.style.position='static');const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+scrollX,y:r.y+scrollY,width:r.width,height:r.height,scale:1}`);

@@ -1,3 +1,4 @@
+import type { FigureId } from "./figure-ids.ts";
 export type Lesson = { slug: string; title: string; summary: string; available?: boolean; caseOnly?: boolean };
 
 export type Track = "comun" | "auto" | "moto";
@@ -249,7 +250,7 @@ export const strokes = [
   },
 ];
 
-export const theory: { title: string; paragraphs: string[] }[] = [
+export const theory: { title: string; paragraphs: string[]; figure?: FigureId }[] = [
   {
     title: "Qué hace un motor",
     paragraphs: [
@@ -262,7 +263,8 @@ export const theory: { title: string; paragraphs: string[] }[] = [
     paragraphs: [
       "El cilindro es el tubo por donde se desliza el pistón. Los segmentos son aros que sellan el espacio entre los dos.",
       "La culata cierra el cilindro por arriba. En ella están la bujía, que produce la chispa, la válvula de admisión, que deja entrar la mezcla, y la válvula de escape, que deja salir los gases quemados.",
-      "El bulón une el pistón con la biela. El cigüeñal gira dentro del cárter.",
+      "El bulón une el pistón con la biela. El cigüeñal gira dentro del cárter, y el aceite que queda en el fondo lubrica las piezas que se mueven.",
+      "El árbol de levas gira y empuja cada válvula para abrirla. El resorte la vuelve a cerrar. El aire y la nafta llegan por el conducto de admisión, y los gases quemados salen por el conducto de escape. La cámara de combustión es el espacio arriba del pistón donde se comprime y se quema la mezcla.",
     ],
   },
   {
@@ -278,6 +280,7 @@ export const theory: { title: string; paragraphs: string[] }[] = [
       "El ciclo se completa en cuatro carreras: admisión, compresión, combustión y escape. Son dos vueltas del cigüeñal, 720°, y después todo vuelve a empezar.",
       "Solo la combustión produce trabajo. Muchos la llaman \"explosión\", pero la mezcla se quema de forma progresiva. En los otros tres tiempos el motor sigue girando gracias a la energía acumulada en el volante de inercia y, si tiene varios cilindros, al empuje de los demás.",
     ],
+    figure: "cuatro-tiempos",
   },
 ];
 

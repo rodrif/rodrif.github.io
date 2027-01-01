@@ -1,8 +1,10 @@
 import type { FigureId } from "../figure-ids";
 import { Arrow, BITS, BLUE, Box, Dot, GREEN, INK, LIME, LINE, Meter, P, RED, Resistor, steps, T, type Drawing } from "./figure-kit";
+import { cycleFigure } from "./figure-cycle";
 import { moreFigures } from "./figures-more";
 
 const FIGURES: Record<FigureId, Drawing> = {
+  "cuatro-tiempos": cycleFigure,
   ...moreFigures,
   agua: {
     title: "El agua en altura empuja, la manguera angosta frena y el chorro es lo que pasa",

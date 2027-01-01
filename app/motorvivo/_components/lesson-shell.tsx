@@ -18,6 +18,7 @@ export function LessonShell({
   workshop,
   visualLabel,
   visual,
+  stage,
 }: {
   lessonSlug: string;
   theory: TheoryBlock[];
@@ -25,10 +26,11 @@ export function LessonShell({
   workshop: { story: string; steps: Question[] };
   visualLabel: string;
   visual: (active: boolean) => ReactNode;
+  stage?: ReactNode;
 }) {
   const [tab, setTab] = useState("teoria");
 
-  return (
+  const tabs = (
     <Tabs value={tab} onValueChange={setTab} className="w-full min-w-0">
       <TabsList className="grid h-auto! w-full grid-cols-2 sm:grid-cols-4">
         <TabsTrigger value="teoria" className={tabTriggerClass}>
@@ -65,5 +67,14 @@ export function LessonShell({
         <Workshop lessonSlug={lessonSlug} workshop={workshop} />
       </TabsContent>
     </Tabs>
+  );
+
+  if (!stage) return tabs;
+
+  return (
+    <div data-wide className="lg:grid lg:grid-cols-[minmax(0,57fr)_minmax(0,43fr)] lg:items-start lg:gap-8">
+      <div className="min-w-0 min-h-[420px] lg:sticky lg:top-4 lg:h-[min(72vh,680px)]">{stage}</div>
+      <div className="min-w-0">{tabs}</div>
+    </div>
   );
 }

@@ -9,6 +9,7 @@ import type { PartId, System } from "../circuit.ts";
 import { boards } from "../board-layout.ts";
 import type { BikeState } from "../bike.ts";
 import { spots } from "../bike-view.ts";
+import { webglAvailable } from "../../_components/webgl.ts";
 
 export type SceneStatus = {
   spark?: boolean;
@@ -39,15 +40,6 @@ const DEFAULT_CAMERA: [number, number, number] = [3.1, 1.25, 0.9];
 const DEFAULT_TARGET: [number, number, number] = [0, 0.62, 0];
 const SPIN = { gira: 0.5, lento: 0.12 } as const;
 const HIT_RADIUS = 0.05;
-
-export function webglAvailable() {
-  try {
-    const canvas = document.createElement("canvas");
-    return Boolean(canvas.getContext("webgl2") ?? canvas.getContext("webgl"));
-  } catch {
-    return false;
-  }
-}
 
 function box(w: number, h: number, d: number, color: string) {
   return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, roughness: 0.6 }));

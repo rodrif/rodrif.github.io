@@ -1,0 +1,156 @@
+/* Recorre el dibujo 3D del ciclo en Chrome: tiempos, anclas sobre las piezas, guías, selección, giro, nombres, rueda y sin WebGL. */
+import { launch } from "./chrome.mjs";
+
+const WIDTHS = [
+  [1280, 900],
+  [820, 1180],
+  [375, 800],
+];
+const STROKES = [
+  ["admision", "Ir a la mitad de admisión"],
+  ["compresion", "Ir a la mitad de compresión"],
+  ["combustion", "Ir a la mitad de combustión"],
+  ["escape", "Ir a la mitad de escape"],
+];
+const DPR = 2;
+const LESSON = "/motor-4-tiempos/ciclo";
+const STAGE = "[data-stage]";
+const failed = [];
+const check = (ok, msg) => {
+  if (!ok) failed.push(msg);
+};
+
+/* Etiquetas visibles: no se superponen, quedan dentro del visor y dicen su pieza. */
+const labelGeometry = `
+  const stage = document.querySelector('[data-stage]').getBoundingClientRect();
+  const labels = [...document.querySelectorAll('[data-stage] button')].filter((b) => b.style.display !== 'none' && b.getClientRects().length && b.className.includes('whitespace-nowrap'));
+  const rects = labels.map((b) => ({ name: b.textContent.trim(), r: b.getBoundingClientRect() }));
+  const overlaps = [];
+  for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
+    const a = rects[i].r, c = rects[j].r;
+    if (a.left < c.right && c.left < a.right && a.top < c.bottom && c.top < a.bottom) overlaps.push(rects[i].name + ' / ' + rects[j].name);
+  }
+  const outside = rects.filter(({ r }) => r.left < stage.left - 1 || r.right > stage.right + 1 || r.top < stage.top - 1 || r.bottom > stage.bottom + 1).map((x) => x.name);
+  const chips = document.querySelectorAll('[role=group][aria-label=Piezas]').length;
+  return { count: rects.length, overlaps, outside, chips };`;
+
+/* Guías visibles: segmentos de la línea oscura, para ver si se cruzan. */
+const leaders = `
+  return [...document.querySelectorAll('[data-stage] svg line')].filter((l) => l.getAttribute('stroke') === '#0f172a' && l.style.opacity === '1').map((l) => ({ x1: +l.getAttribute('x1'), y1: +l.getAttribute('y1'), x2: +l.getAttribute('x2'), y2: +l.getAttribute('y2') }));`;
+
+const cross = (a, b) => {
+  const o = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+  const p1 = { x: a.x1, y: a.y1 }, p2 = { x: a.x2, y: a.y2 }, p3 = { x: b.x1, y: b.y1 }, p4 = { x: b.x2, y: b.y2 };
+  return o(p1, p2, p3) * o(p1, p2, p4) < 0 && o(p3, p4, p1) * o(p3, p4, p2) < 0;
+};
+
+/* Anclas: clic en el punto proyectado de cada etiqueta visible; la tarjeta debe nombrar esa pieza. */
+const anchorsVisible = `
+  const c = document.querySelector('[data-stage] canvas').getBoundingClientRect();
+  return [...document.querySelectorAll('[data-stage] button')].filter((b) => b.style.display !== 'none' && b.dataset.ax && b.className.includes('whitespace-nowrap')).map((b) => ({ name: b.textContent.trim(), x: c.left + +b.dataset.ax, y: c.top + +b.dataset.ay }));`;
+
+const card = `return document.querySelector('[data-stage] [aria-live=polite]').innerText`;
+
+async function anchorCheck(b, w, stroke) {
+  const list = await b.run(anchorsVisible);
+  for (const a of list) {
+    await b.clickAt(a.x, a.y);
+    await new Promise((r) => setTimeout(r, 120));
+    let text = await b.run(card);
+    if (!text.includes(a.name)) {
+      await b.clickAt(a.x, a.y);
+      await new Promise((r) => setTimeout(r, 120));
+      text = await b.run(card);
+    }
+    check(text.includes(a.name), `${w} px, ${stroke}: el punto de “${a.name}” no elige esa pieza (tarjeta: ${text.split("\n")[0]})`);
+  }
+}
+
+async function runAt(b, [w, h]) {
+  await b.size(w, h, DPR);
+  await b.goto(LESSON, "Los cuatro tiempos");
+  await b.waitFor("Ver la animación", 8000);
+  await b.screen(`pagina-ciclo-teoria-${w}`);
+  await b.shot(`figura-cuatro-tiempos-${w}`, "[role=tabpanel] figure");
+  /* La flecha tiene que apuntar hacia donde va el pistón: la punta es el vértice suelto del triángulo. */
+  const arrows = await b.run("return [...document.querySelectorAll('figure [data-piston]')].map((g)=>{const t=g.querySelector('[data-arrow]').points;return g.dataset.piston===(t[0].y<t[1].y?'sube':'baja')&&g.dataset.piston})");
+  check(arrows.join() === "baja,sube,baja,sube", `${w} px: flechas del pistón ${arrows}`);
+  await b.click("Ver la animación");
+  await b.run(`return new Promise((r)=>{const t=Date.now();const i=setInterval(()=>{if(document.querySelector('canvas')||Date.now()-t>15000){clearInterval(i);r(1)}},200)})`);
+  await new Promise((r) => setTimeout(r, 2000));
+  check(!(await b.overflow()), `${w} px: hay desplazamiento horizontal`);
+  await b.screen(`pagina-ciclo-mirar-${w}`);
+  check((await b.run("return document.querySelector('[role=tab][aria-selected=true]').textContent")) === "Mirá y probá", `${w} px: la pestaña activa no es Mirá y probá`);
+
+  for (const [name, button] of STROKES) {
+    await b.click(button, 900);
+    const g = await b.run(labelGeometry);
+    check(g.overlaps.length === 0, `${w} px, ${name}: etiquetas encimadas: ${g.overlaps.join("; ")}`);
+    check(g.outside.length === 0, `${w} px, ${name}: etiquetas fuera del visor: ${g.outside.join(", ")}`);
+    if (w >= 640) check(g.chips === 0, `${w} px, ${name}: aparecen la lista de piezas y las etiquetas juntas`);
+    if (w >= 640) {
+      const crossings = [];
+      const ls = await b.run(leaders);
+      for (let i = 0; i < ls.length; i++) for (let j = i + 1; j < ls.length; j++) if (cross(ls[i], ls[j])) crossings.push(`${i}/${j}`);
+      check(crossings.length === 0, `${w} px, ${name}: guías que se cruzan (${crossings.join(" ")})`);
+    }
+    if (w === 1280) await anchorCheck(b, w, name);
+    await b.shot(`dibujo-ciclo-${name}-${w}`, STAGE);
+  }
+
+  await b.click("Ir a la mitad de admisión", 400);
+  await b.click("Cilindro", 500);
+  const picked = await b.run(card);
+  check(picked.includes("Cilindro"), `${w} px: la tarjeta no muestra la pieza elegida`);
+  await b.shot(`dibujo-ciclo-seleccionado-${w}`, STAGE);
+  await b.click("Cilindro", 200);
+
+  await b.click("Girar a la izquierda", 200);
+  await b.click("Girar a la izquierda", 500);
+  await b.shot(`dibujo-ciclo-girado-${w}`, STAGE);
+
+  if (w >= 640) {
+    await b.click("Nombres", 300);
+    const hidden = await b.run(labelGeometry);
+    check(hidden.count === 0, `${w} px: con Nombres apagado quedan ${hidden.count} etiquetas`);
+    await b.click("Nombres", 300);
+    check((await b.run(labelGeometry)).count === 16, `${w} px: no vuelven las 16 etiquetas`);
+  }
+
+  const y0 = await b.run("return scrollY");
+  await b.wheel(Math.round(w / 2), 300, 300);
+  await new Promise((r) => setTimeout(r, 500));
+  const y1 = await b.run("return scrollY");
+  check(y1 > y0, `${w} px: la rueda sobre el dibujo no desplaza la página`);
+}
+
+async function runNoWebgl(b) {
+  await b.size(1280, 900, 1);
+  await b.goto(LESSON, "Los cuatro tiempos");
+  await b.waitFor("Ver la animación", 8000);
+  await b.click("Ver la animación");
+  await new Promise((r) => setTimeout(r, 2500));
+  const n = await b.run("return document.querySelectorAll('[data-stage] canvas').length");
+  check(n === 0, `sin WebGL hay ${n} canvas`);
+  const svg = await b.run("return !!document.querySelector('[data-stage] svg[role=img]')");
+  check(svg, "sin WebGL no se ve el dibujo 2D");
+  await b.shot("dibujo-ciclo-sin-webgl-1280", STAGE);
+}
+
+const b = await launch(9344);
+try {
+  for (const size of WIDTHS) await runAt(b, size);
+} finally {
+  await b.close();
+}
+const off = await launch(9345, ["--disable-webgl", "--disable-webgl2", "--disable-3d-apis"]);
+try {
+  await runNoWebgl(off);
+} finally {
+  await off.close();
+}
+
+const errors = [...b.errors, ...off.errors];
+console.log(`Dibujo del ciclo: ${WIDTHS.length} anchos a escala ${DPR}, ${STROKES.length} tiempos, anclas, guías, rueda, nombres y sin WebGL.`);
+for (const f of [...failed, ...errors]) console.error(f);
+process.exit(failed.length || errors.length ? 1 : 0);

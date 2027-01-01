@@ -42,7 +42,7 @@ Quedan fuera por ahora conducción (XII) y el catálogo de modelos (XV).
 - Dibujos propios en SVG 2D, en corte y esquemáticos, animados con React y CSS.
 - Mismo código de colores en todo el sitio: admisión azul, combustión roja, escape gris, aceite ámbar, refrigerante verde.
 - Controles comunes: reproducir, pausar, velocidad y paso a paso.
-- Sin 3D en la primera etapa.
+- 3D en las lecciones donde hay un mecanismo que entender. Ver [el plan de dibujos](motorvivo/plan-dibujos.md).
 - Uso en celular, con teclado y con movimiento reducido.
 
 ## Pantallas y rutas

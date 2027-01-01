@@ -241,6 +241,10 @@ Plan completo en [plan-teoria.md](plan-teoria.md). Objetivo: que alguien que no 
 | T7. Moto: eléctrica y mecánica | 5 lecciones nuevas, para los 46 casos | En revisión |
 | T8. Libro | Los 10 capítulos | En revisión |
 
+## Dibujos
+
+Plan completo en [plan-dibujos.md](plan-dibujos.md). La etapa D1, el piloto en "El ciclo de 4 tiempos", está en revisión.
+
 ## Simulador
 
 Plan completo en [plan-simulador.md](plan-simulador.md).
