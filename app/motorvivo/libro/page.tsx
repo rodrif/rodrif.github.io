@@ -9,7 +9,7 @@ export default function LibroPage() {
     <div className="space-y-8">
       <header className="space-y-3">
         <h1 className="text-3xl font-bold tracking-tight">El libro</h1>
-        <p className="max-w-2xl text-base leading-relaxed text-slate-700">Para quien quiera entender a fondo. Las lecciones alcanzan para resolver los casos; acá están los porqués, las cuentas y los ejemplos completos. Los capítulos van en orden, de lo más básico a lo más avanzado, y se van publicando de a uno.</p>
+        <p className="max-w-2xl text-base leading-relaxed text-slate-700">Para quien quiera entender a fondo. Las lecciones alcanzan para resolver los casos; acá están los porqués, las cuentas y los ejemplos completos. Los capítulos van en orden, de lo más básico a lo más avanzado, pero podés leer solo el que te interese.</p>
       </header>
       {parts.map((part, p) => (
         <section key={part.title} aria-labelledby={`parte-${p}`} className="space-y-4">

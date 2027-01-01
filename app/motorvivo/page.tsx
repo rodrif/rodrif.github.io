@@ -73,7 +73,7 @@ export default function MotorVivoHome() {
 
       <Link href="/motorvivo/libro" className="block rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-colors hover:border-slate-400 focus-visible:ring-3 focus-visible:ring-slate-400 focus-visible:outline-none">
         <span className="block text-xl font-bold tracking-tight">El libro</span>
-        <span className="mt-2 block max-w-2xl text-base leading-relaxed text-slate-700">Para profundizar: los porqués, las cuentas y diagnósticos completos. Ya podés leer el capítulo sobre redes CAN.</span>
+        <span className="mt-2 block max-w-2xl text-base leading-relaxed text-slate-700">Para profundizar: los porqués, las cuentas y diagnósticos completos. Diez capítulos, de la electricidad básica a las redes del auto.</span>
       </Link>
     </div>
   );

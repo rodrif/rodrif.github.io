@@ -1,10 +1,12 @@
 /* Recorre las lecciones nuevas, el libro y el glosario, y usa cada laboratorio. */
 import { launch } from "./chrome.mjs";
-import { baseLessons } from "../../app/motorvivo/content-base.ts";
-import { autoLessons } from "../../app/motorvivo/content-auto.ts";
+import { richLessons } from "../../app/motorvivo/rich-lessons.ts";
+import { sections } from "../../app/motorvivo/content.ts";
+import { chapters } from "../../app/motorvivo/book.ts";
+import { hiddenCases } from "../../app/motorvivo/bench-moto.ts";
 
 const ROOT = "/../..";
-const PATHS = { ...Object.fromEntries(Object.keys(baseLessons).map((s) => [s, "primeros-pasos"])), "centrales-y-sensores": "auto-electronica", escaner: "auto-electronica", can: "auto-redes", carroceria: "auto-redes" };
+const PATHS = Object.fromEntries(Object.keys(richLessons).map((slug) => [slug, sections.find((x) => x.lessons?.some((l) => l.slug === slug)).slug]));
 const met = (b) => b.run("return (document.body.innerText.match(/Logrado:/g)||[]).length");
 /* Botones que completan los desafíos: [acciones previas, número de desafío]. */
 const DO = {
@@ -87,7 +89,78 @@ const DO = {
     await b.click("Comprobar desafío 3");
     await ok("Logrado");
   },
+  "acelerador-electronico": async (b, ok) => {
+    await b.click("Señal A corrida");
+    await ok("No: una miente");
+    await b.click("Comprobar desafío 3");
+    await ok("Logrado");
+  },
+  "abs-ruedas": async (b, ok) => {
+    await b.click("Corona dañada");
+    await ok("Con el auto quieto todo mide bien");
+    await b.click("Quieto: salir a andar");
+    await ok("22-11");
+    await ok("Faltan pulsos");
+    await b.click("Comprobar desafío 1");
+    await ok("Logrado");
+  },
+  "direccion-electrica": async (b, ok) => {
+    await b.click("Alimentación del sensor");
+    await ok("buscá lo que comparten");
+    await b.click("Sensor corrido");
+    await ok("es el sensor");
+    await b.click("Comprobar desafío 3");
+    await ok("Logrado");
+  },
+  "cuatro-cilindros": async (b, ok) => {
+    await b.click("Bobinas (5 min)");
+    await b.click("La bobina");
+    await ok("No coincide");
+    await b.click("Bujías (10 min)");
+    await b.click("La bujía");
+    await ok("Es eso");
+    await b.click("Otro motor");
+  },
+  "mezcla-sensores": async (b, ok) => {
+    await b.click("Poca presión");
+    await b.click("Acelerando");
+    await ok("230 kPa");
+    await b.click("Comprobar desafío 2");
+    await ok("Logrado");
+  },
+  "medir-carga": async (b, ok) => {
+    await b.click("Regulador sin masa");
+    await b.run("const r=document.querySelector('input[type=range]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(r,'5000');r.dispatchEvent(new Event('input',{bubbles:true}))");
+    await ok("se van a quemar");
+    await b.click("Comprobar desafío 3");
+    await ok("Logrado");
+  },
+  "luz-de-falla": async (b, ok) => {
+    await b.click("Mostrarlos anotados");
+    await ok("largo, corto, corto");
+    await b.click("Ver los parpadeos");
+    await b.click("21: Oxígeno");
+    await ok("No es ese");
+    await b.click("12: Inyector");
+    await ok("Sí: largo, corto, corto");
+  },
+  "sensores-moto": async (b, ok) => {
+    await b.click("Hacer que mienta");
+    await ok("Cree que estás acelerando");
+    await b.click("Comprobar desafío 2");
+    await ok("Logrado");
+  },
 };
+/* Las causas escondidas: hacer todas las pruebas y elegir la única que queda. */
+for (const [slug, c] of Object.entries(hiddenCases))
+  DO[slug] = async (b, ok) => {
+    for (const t of c.tests) await b.click(t.name, 60);
+    await ok("Quedan 1 de");
+    const left = await b.run(`return ${JSON.stringify(c.causes.map((x) => x.name))}.find((n)=>[...document.querySelectorAll('button')].some((x)=>x.textContent===n&&!x.disabled))`);
+    await b.click(left);
+    await ok("Es esa.");
+    await b.click("Otra falla");
+  };
 const b = await launch(9347);
 const failed = [];
 let runs = 0;
@@ -99,7 +172,7 @@ try {
     await b.size(w, h);
     for (const [slug, section] of Object.entries(PATHS)) {
       const where = `${w} px, ${slug}`;
-      const lesson = { ...baseLessons, ...autoLessons }[slug];
+      const lesson = richLessons[slug];
       try {
         await go(`/${section}/${slug}`, "Teoría");
         const ok = async (text) => {
@@ -126,13 +199,15 @@ try {
         failed.push(`${where}: ${e.message}`);
       }
     }
-    for (const [name, path, ready] of [["portada", "", "Base común"], ["libro", "/libro", "Capítulo 1"], ["capitulo", "/libro/red-can", "Fuentes consultadas"], ["glosario", "/glosario", "Puerta de enlace"], ["seccion", "/auto-redes", "La red CAN"]]) {
+    for (const [name, path, ready] of [["portada", "", "Base común"], ["libro", "/libro", "Capítulo 1"], ...chapters.map((c) => [`capitulo-${c.slug}`, `/libro/${c.slug}`, "Fuentes consultadas"]), ["glosario", "/glosario", "Puerta de enlace"], ["seccion", "/auto-redes", "La red CAN"]]) {
       await go(path, ready);
       if (await b.overflow()) failed.push(`${w} px, ${name}: se desborda`);
       if (w !== 820) await b.shot(`pagina-${name}-${w}`, "main");
     }
-    await go("/simulador/auto", "Orden de trabajo");
-    if (!(await b.run("return [...document.querySelectorAll('details a')].some((a)=>a.textContent==='La red CAN')"))) failed.push(`${w} px: el caso no enlaza a sus lecciones`);
+    for (const [sim, own] of [["/auto", "La red CAN"], ["/sistemas", "El acelerador electrónico"], ["", "Seguir el circuito de arranque"], ["/inyeccion", "La luz de falla"]]) {
+      await go(`/simulador${sim}`, "Orden de trabajo");
+      if (!(await b.run(`return [...document.querySelectorAll('details a')].some((a)=>a.textContent===${JSON.stringify(own)})`))) failed.push(`${w} px, simulador${sim}: el caso no enlaza a sus lecciones`);
+    }
   }
 } finally {
   await b.close();

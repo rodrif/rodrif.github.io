@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { saveLessonProgress, useProgress } from "../../_components/progress";
-import { BeforeYouStart } from "../../_components/lesson-links";
+import { BeforeYouStart, lessonLink } from "../../_components/lesson-links";
 import { useReducedMotion } from "../../_components/use-reduced-motion";
 import { modelCredit, spots } from "../bike-view.ts";
 import { boards } from "../board-layout.ts";
@@ -51,7 +51,8 @@ const ERASE_SECONDS = 5;
 const CRANK_MS = 800;
 const COLD_CRANK_MS = 2500;
 const KEY_NOTE = "Conviene cortar la llave antes de desconectar.";
-const LESSON = { href: "/motorvivo/alimentacion/inyeccion", title: "Inyección electrónica" };
+const lessonOf = (fault: FiFault) =>
+  lessonLink(/-corrido$|escaner|conector/.test(fault) ? "escaner-moto" : /bomba|manguera|presion|inyector|ralenti|marron|azul-blanco|azul-negro|rosa-blanco/.test(fault) ? "nafta-ralenti" : fault === "ckp" ? "sensores-moto" : "luz-de-falla");
 const PART_IDS = (Object.keys(spots) as PartId[]).filter((id) => id.startsWith("fi"));
 /* Lo que esta moto no tiene en sus tableros. */
 const DARK: Omit<BoardStatus, "motor" | "spark" | "fi"> = { relay: false, lamp: false, stop: "apagada", turns: { giroDI: "apagada", giroDD: "apagada", giroTI: "apagada", giroTD: "apagada" }, turnLamp: "apagada", horn: "callada", high: "apagada", lowBeam: "apagada", tail: "apagada", dash: "apagada", highLamp: "apagada" };
@@ -100,7 +101,7 @@ function buildReport(fault: FiFault, timeline: Entry[]): Report {
   const steps = shortPath(fault);
   const path = steps.length ? steps.map((s) => `${stepText(s)} → ${placesLeft(s.next) === 1 ? "queda 1" : `quedan ${placesLeft(s.next)}`}`) : ["La queja ya alcanzaba: solo una falla se comporta así."];
   const repair: Item = "part" in fix ? { kind: "pieza", part: fix.part } : { kind: "cable" };
-  return { total, lines, path, cost: invoice([...stepItems(steps), repair]).total, lesson: LESSON };
+  return { total, lines, path, cost: invoice([...stepItems(steps), repair]).total, lesson: lessonOf(fault) };
 }
 
 /* En qué estado estaba la moto al medir. */

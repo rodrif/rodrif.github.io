@@ -294,16 +294,11 @@ export const placesLeft = (suspects: FaultId[]) => places(suspects).length;
 /* Lección que conviene repasar según dónde estaba la falla. */
 export function lessonFor(fault: FaultId): { href: string; title: string } {
   const { fix } = faultInfo(fault);
-  const lesson = (path: string, title: string) => ({ href: `/motorvivo/${path}`, title });
-  if (/^(regulador|estator)/.test(fault) || ("wire" in fix && ["rojo-blanco", "blanco", "amarillo-regulador", "verde-regulador"].includes(fix.wire))) return lesson("electricidad/carga", "El sistema de carga");
-  if (("wire" in fix && ["rojo-negro-icm", "verde-icm", "azul-amarillo", "negro-amarillo"].includes(fix.wire)) || ("part" in fix && ["icm", "captador", "bobinaEnc", "bujia"].includes(fix.part))) return lesson("electricidad/encendido", "Encendido");
-  if ("part" in fix && ["reglajeAdm", "reglajeEsc"].includes(fix.part)) return lesson("distribucion/reglaje", "Reglaje de válvulas");
-  if ("part" in fix && ["distribucion", "tensor", "levas", "valvulaAdm", "valvulaEsc", "retenes", "guias"].includes(fix.part)) return lesson("distribucion/levas", "Levas y mando");
-  if ("part" in fix && ["segmentos", "piston", "cilindro", "juntaCulata", "culata", "camara"].includes(fix.part)) return lesson("motor-4-tiempos/cilindrada", "Cilindrada y compresión");
-  if ("wire" in fix) return lesson("electricidad/circuito", "El circuito eléctrico");
-  if (fix.part === "bateria") return lesson("electricidad/bateria", "La batería");
-  if (["rele", "motor", "boton", "embrague", "diodo", "neutro"].includes(fix.part)) return lesson("transmision/arranque", "El arranque");
-  if (fix.part.startsWith("fusible") || fix.part === "llave") return lesson("electricidad/circuito", "El circuito eléctrico");
-  return lesson("electricidad/luces", "Luces");
+  const lesson = (slug: string, title: string) => ({ href: `/motorvivo/medir-la-moto/${slug}`, title });
+  if (isMechanical(fault)) return lesson("medir-motor", "Medir el motor");
+  const system = (["encendido", "arranque", "luces", "carga"] as const).find((s) => ("wire" in fix ? boards[s].paths[fix.wire] : boards[s].boxes[fix.part]));
+  if (system === "encendido") return lesson("medir-encendido", "Medir el encendido");
+  if (system === "carga") return lesson("medir-carga", "Medir la carga");
+  return system === "luces" ? lesson("circuito-luces", "Seguir las luces y los giros") : lesson("circuito-arranque", "Seguir el circuito de arranque");
 }
 

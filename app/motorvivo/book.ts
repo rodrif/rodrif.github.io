@@ -1,3 +1,5 @@
+import { carga, encendido, mecanica, medicion } from "./book-1.ts";
+import { absDireccion, acelerador, escaner, inyeccion, sensores } from "./book-2.ts";
 import type { TheoryBlock } from "./theory.ts";
 
 export type ChapterSection = TheoryBlock & { id: string };
@@ -226,25 +228,25 @@ export const parts: { title: string; text: string; chapters: Chapter[] }[] = [
     title: "Fundamentos",
     text: "Lo que se usa en todos los demás capítulos.",
     chapters: [
-      { slug: "medicion", title: "Electricidad y medición", summary: "El tester a fondo, caídas de tensión y paralelos." },
-      { slug: "mecanica", title: "Mecánica del motor", summary: "Cómo funciona, cómo se mide y cuándo se desarma." },
+      medicion,
+      mecanica,
     ],
   },
   {
     title: "Circuitos del vehículo",
     text: "La electricidad en acción, todavía sin computadoras.",
     chapters: [
-      { slug: "carga-arranque-luces", title: "Carga, arranque y luces", summary: "Lo que mueve y mantiene la batería." },
-      { slug: "encendido", title: "Encendido, de la moto al auto", summary: "De una bobina a una por cilindro." },
+      carga,
+      encendido,
     ],
   },
   {
     title: "Electrónica del motor",
     text: "Las centrales: qué leen, qué deciden y cómo se les pregunta.",
     chapters: [
-      { slug: "sensores", title: "Sensores y actuadores", summary: "Cada tipo, su señal y cómo se prueba." },
-      { slug: "inyeccion", title: "Inyección, mezcla y corrección", summary: "Cómo calcula y cómo se corrige." },
-      { slug: "escaner", title: "Escáner y códigos de falla", summary: "Cómo decide una central que algo falla." },
+      sensores,
+      inyeccion,
+      escaner,
     ],
   },
   {
@@ -252,10 +254,10 @@ export const parts: { title: string; text: string; chapters: Chapter[] }[] = [
     text: "Varias centrales que trabajan juntas.",
     chapters: [
       redCan,
-      { slug: "acelerador", title: "Acelerador electrónico", summary: "Dos señales para una sola decisión." },
-      { slug: "abs-direccion", title: "ABS y dirección eléctrica", summary: "Contar pulsos y medir esfuerzo." },
+      acelerador,
+      absDireccion,
     ],
   },
 ];
 export const chapters = parts.flatMap((p) => p.chapters);
-export const chapterOf = (lesson: string) => chapters.find((c) => c.sections && c.lessons?.includes(lesson));
+export const chaptersOf = (lesson: string) => chapters.filter((c) => c.sections && c.lessons?.includes(lesson));

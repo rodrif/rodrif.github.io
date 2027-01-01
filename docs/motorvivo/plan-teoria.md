@@ -2,7 +2,7 @@
 
 Las etapas y su estado están en [el backlog](backlog.md).
 
-## El problema
+## El problema, al empezar
 
 Las lecciones se escribieron antes que el simulador y no se actualizaron. Medido en el código:
 
@@ -39,7 +39,7 @@ Una lección está terminada cuando, para cada uno de sus casos:
 
 Una prueba automática controla que cada caso tenga lecciones asignadas, que existan y que las palabras técnicas estén en el glosario. Que se entienda solo lo confirma una persona: para eso está la T4.
 
-**Cómo está hecho:** los textos están en `content-base.ts` y `content-auto.ts`; los dibujos, en `_components/figures.tsx`; los laboratorios, en `labs-base.tsx` y `labs-auto.tsx`; el glosario, en `glossary.ts`; el libro, en `book.ts`, y qué lección pide cada caso, en `lesson-links.ts`. En los textos, `[[palabra]]` abre el glosario y `**texto**` va en negrita. Pruebas: `pnpm test:teoria` y `pnpm test:teoria:pantalla`.
+**Cómo está hecho:** los textos están en `content-base.ts`, `content-auto.ts`, `content-sistemas.ts` y `content-moto.ts`; los dibujos, en `_components/figures.tsx` y `figures-more.tsx`; los laboratorios, en `labs-base.tsx`, `labs-auto.tsx` y `labs-more.tsx`; el glosario, en `glossary.ts`; el libro, en `book.ts`, `book-1.ts` y `book-2.ts`, y qué lección pide cada caso, en `lesson-links.ts`. En los textos, `[[palabra]]` abre el glosario y `**texto**` va en negrita. Pruebas: `pnpm test:teoria` y `pnpm test:teoria:pantalla`.
 
 ## Estructura
 
@@ -103,17 +103,24 @@ Un libro propio en la web, en `/motorvivo/libro`, con índice por partes y por c
 | 3. Electrónica del motor | 5. Sensores y actuadores. 6. Inyección, mezcla y corrección. 7. Escáner y códigos de falla |
 | 4. Redes y sistemas del auto | 8. Red CAN y diagnóstico de redes. 9. Acelerador electrónico. 10. ABS y dirección eléctrica |
 
-**El orden en que se escriben es otro:** primero la red CAN, porque es lo que más interesa. Los demás, según las lecciones que se vayan haciendo.
-
 **Derechos:** texto y dibujos propios. Los manuales y el Arias-Paz se usan para verificar datos: no se copian párrafos ni figuras, ni se sigue su redacción. `docs/libro/` son notas internas de trabajo, no este libro.
 
 **Honestidad técnica:** se distingue lo que sale de un manual, lo general de la tecnología y lo que es de práctica en el simulador.
 
 **Revisión:** cada capítulo lo tiene que leer alguien de taller antes de promocionarlo o venderlo.
 
-## Orden y por qué
+## Estado
 
-Primero la Base común y CAN, con un solo capítulo del libro, y se prueba con personas (T4). Si el formato no alcanza, se corrige con 10 lecciones hechas y no con todas.
+Están hechas las 24 lecciones y los 10 capítulos. Los 98 casos guiados tienen todas sus lecciones, y el informe de cada caso enlaza a la que lo explica.
+
+Las 46 lecciones de moto anteriores siguen como estaban: explican cómo funciona cada cosa. Las nuevas de "Medir la moto" y "Diagnosticar la inyección" enseñan a diagnosticarla.
+
+**Falta:**
+
+- La prueba con personas (T4). La prueba automática comprueba que cada palabra y valor esté explicado, no que se entienda.
+- Que alguien de taller lea los capítulos. Los diagnósticos resueltos son inventados para enseñar, y los datos generales que no salen de un manual figuran con su fuente o son conocimiento común del oficio.
+- El de red CAN es el capítulo más largo, con el doble de texto que los demás. Se pueden ampliar según lo que pidan los lectores.
+- Buscador de temas y versión para imprimir.
 
 ## Para decidir más adelante
 

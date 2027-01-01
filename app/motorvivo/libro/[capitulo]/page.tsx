@@ -40,7 +40,7 @@ export default async function CapituloPage({ params }: Props) {
             Si es tu primera vez, empezá por las lecciones:{" "}
             {chapter.lessons.map((slug, i) => (
               <span key={slug}>
-                {i > 0 && " y "}
+                {i > 0 && (i === chapter.lessons!.length - 1 ? " y " : ", ")}
                 <Link href={lessonLink(slug).href} className="font-semibold underline underline-offset-4">
                   {lessonLink(slug).title}
                 </Link>

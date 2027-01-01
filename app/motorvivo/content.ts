@@ -50,7 +50,19 @@ export const sections: Section[] = [
       { slug: "carroceria", title: "La red de carrocería", summary: "El tablero como intermediario y la línea K.", available: true },
     ],
   },
-  { slug: "auto-sistemas", title: "Sistemas del auto", summary: "Acelerador electrónico, ABS, dirección y cuatro cilindros.", track: "auto" },
+  {
+    slug: "auto-sistemas",
+    title: "Sistemas del auto",
+    summary: "Acelerador electrónico, ABS, dirección y cuatro cilindros.",
+    track: "auto",
+    lessons: [
+      { slug: "acelerador-electronico", title: "El acelerador electrónico", summary: "Dos señales que se vigilan.", available: true },
+      { slug: "abs-ruedas", title: "El ABS y sus ruedas", summary: "Contar pulsos para no patinar.", available: true },
+      { slug: "direccion-electrica", title: "La dirección eléctrica", summary: "Un motor que ayuda a girar.", available: true },
+      { slug: "cuatro-cilindros", title: "Cuando falla un cilindro", summary: "Cruzar piezas para encontrar la culpable.", available: true },
+      { slug: "mezcla-sensores", title: "La mezcla y sus sensores", summary: "Qué cuenta la corrección.", available: true },
+    ],
+  },
   {
     slug: "conoce-tu-moto",
     title: "Conocé tu moto",
@@ -179,6 +191,29 @@ export const sections: Section[] = [
       { slug: "recalienta", title: "Recalienta", summary: "Sube la temperatura en el tráfico.", available: true, caseOnly: true },
       { slug: "humea", title: "Echa humo", summary: "Una nube azul.", available: true, caseOnly: true },
       { slug: "no-carga", title: "No carga", summary: "La batería se vacía.", available: true, caseOnly: true },
+    ],
+  },
+  {
+    slug: "medir-la-moto",
+    title: "Medir la moto",
+    summary: "Arranque, luces, carga, encendido y motor, con instrumentos.",
+    lessons: [
+      { slug: "circuito-arranque", title: "Seguir el circuito de arranque", summary: "Con clic o sin clic.", available: true },
+      { slug: "circuito-luces", title: "Seguir las luces y los giros", summary: "Qué comparten y qué no.", available: true },
+      { slug: "medir-carga", title: "Medir la carga", summary: "¿Genera, sale y llega?", available: true },
+      { slug: "medir-encendido", title: "Medir el encendido", summary: "Del captador a la chispa.", available: true },
+      { slug: "medir-motor", title: "Medir el motor", summary: "Compresión, fugas, holgura y desgaste.", available: true },
+    ],
+  },
+  {
+    slug: "moto-a-inyeccion",
+    title: "Diagnosticar la inyección",
+    summary: "Luz de falla, sensores, nafta y escáner.",
+    lessons: [
+      { slug: "luz-de-falla", title: "La luz de falla", summary: "Contar parpadeos y medir pines.", available: true },
+      { slug: "sensores-moto", title: "Los sensores de la moto", summary: "Qué valor es sano y quién miente.", available: true },
+      { slug: "nafta-ralenti", title: "La nafta y el ralentí", summary: "Lo que la central no ve.", available: true },
+      { slug: "escaner-moto", title: "El escáner en la moto", summary: "Comparar con la realidad.", available: true },
     ],
   },
 ];

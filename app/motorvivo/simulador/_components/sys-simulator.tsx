@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { saveLessonProgress, useProgress } from "../../_components/progress";
-import { BeforeYouStart } from "../../_components/lesson-links";
+import { BeforeYouStart, lessonLink } from "../../_components/lesson-links";
 import { useReducedMotion } from "../../_components/use-reduced-motion";
 import { auCases } from "../au-cases.ts";
 import { auConnectors, auParts, auPinLabel, auPinUse, auWires, CYLS, WHEELS, WHEEL_NAME, type AuPartId, type AuSystem, type Cyl, type Wheel } from "../au-circuit.ts";
@@ -75,6 +75,7 @@ const CHANNELS: (Omit<ScanChannel, "value" | "id"> & { id: AuChannel })[] = [
   { id: "sub", label: "Volante, señal secundaria", unit: "V", digits: 2, min: 0, max: 5 },
 ];
 
+const LESSON: Record<AuSystem, string> = { "au-acelerador": "acelerador-electronico", "au-abs": "abs-ruedas", "au-direccion": "direccion-electrica", "au-encendido": "cuatro-cilindros", "au-sensores": "mezcla-sensores" };
 const isBoard = (s: Section): s is AuSystem => s.startsWith("au-");
 const codeList = (list: AuCode[]) => list.map((c) => c.code).join(", ") || "ninguno";
 
@@ -100,7 +101,7 @@ function buildReport(fault: AuFault, timeline: Entry[]): Report {
   const path = steps.length ? steps.map((s) => `${stepText(s)} → ${placesLeft(s.next) === 1 ? "queda 1" : `quedan ${placesLeft(s.next)}`}`) : ["La queja ya alcanzaba: solo una falla se comporta así."];
   const { fix } = auFaultInfo(fault);
   const repair: Item = "part" in fix ? { kind: "pieza", part: fix.part } : { kind: "cable" };
-  return { total, lines, path, cost: invoice([...stepItems(steps), repair]).total };
+  return { total, lines, path, cost: invoice([...stepItems(steps), repair]).total, lesson: lessonLink(LESSON[boardOf(fault)]) };
 }
 
 export function SysSimulator() {
