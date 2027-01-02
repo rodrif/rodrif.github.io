@@ -64,8 +64,9 @@ function sideCamCase() {
   return { whole: outer, cut: [{ x: -0.52, y: 0.86 }, ...outer, { x: 0.52, y: 0.86 }, ...inner] };
 }
 
-export function buildTrain(layout: LayoutId, kit: PlateKit, ink: Ink): TrainEngine {
-  const s = createScaffold<TrainKey>(kit, ink);
+/* Con open, sin tapa y con el brazo de la válvula sin dibujar: la lección de reglaje pone ahí el tornillo. */
+export function createTrain<K extends string = never>(layout: LayoutId, kit: PlateKit, ink: Ink, open = false) {
+  const s = createScaffold<TrainKey | K>(kit, ink);
   const { mats } = kit;
   const key = (k?: TrainKey) => (s.ctx.key = k);
   const half = (profile: [number, number][], mat: THREE.Material) => s.pack(halfRevolve(profile, 56), mat);
@@ -90,8 +91,8 @@ export function buildTrain(layout: LayoutId, kit: PlateKit, ink: Ink): TrainEngi
     const along = (k: number) => ({ x: p.x + k * n.x, y: p.y + k * n.y });
     s.mesh(voidGeometry(strokePolygon([along(0.12), along(0.36)], 0.13)), mats.bronze);
   }
-  s.pack(s.extrudeBox(coverOutline(layout, 0.07, 3.2), 0.55, [coverOutline(layout, 0, 3.27)]), mats.cast);
-  s.flat(coverOutline(layout, 0.06, 3.21), -0.56, mats.back);
+  if (!open) s.pack(s.extrudeBox(coverOutline(layout, 0.07, 3.2), 0.55, [coverOutline(layout, 0, 3.27)]), mats.cast);
+  if (!open) s.flat(coverOutline(layout, 0.06, 3.21), -0.56, mats.back);
   if (ohv) {
     for (const side of SIDES) {
       const x = SPECS.ohv[side].centre.x;
@@ -171,7 +172,7 @@ export function buildTrain(layout: LayoutId, kit: PlateKit, ink: Ink): TrainEngi
     const z = LOBE_Z(layout, side);
     key("balancin");
     s.slab(arm(from, spec.rod ? 0.065 : PAD_R[layout]), z, 0.13, mats.rod, g);
-    s.slab(arm(tip, TIP_R), 0, 0.1, mats.rod, g);
+    if (!open) s.slab(arm(tip, TIP_R), 0, 0.1, mats.rod, g);
     s.disc(0.1, Math.min(z, 0) - 0.08, Math.max(z, 0) + 0.08, mats.rod, g);
     key("ejeBalancin");
     s.disc(0.055, -0.54, 0.24, mats.bronze, s.group, pivot.x, pivot.y);
@@ -250,5 +251,10 @@ export function buildTrain(layout: LayoutId, kit: PlateKit, ink: Ink): TrainEngi
     anchors.piston.set(0.25, top.y + D.crownToPin - 0.04, 0.43);
   }
   update(0);
+  return { s, anchors, update, valves, rockers };
+}
+
+export function buildTrain(layout: LayoutId, kit: PlateKit, ink: Ink): TrainEngine {
+  const { s, anchors, update } = createTrain(layout, kit, ink);
   return { group: s.group, pickables: s.pickables, anchors, update, highlight: s.highlight, dispose: s.dispose };
 }

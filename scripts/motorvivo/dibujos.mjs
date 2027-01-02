@@ -52,7 +52,13 @@ const anchorsVisible = `
 const card = `return document.querySelector('[data-stage] [aria-live=polite]').innerText`;
 
 async function anchorCheck(b, w, stroke) {
-  const list = await b.run(anchorsVisible);
+  /* Espera a que el dibujo termine de moverse: dos lecturas iguales. */
+  let list = await b.run(anchorsVisible);
+  for (let i = 0, before = ""; i < 20 && before !== JSON.stringify(list); i++) {
+    before = JSON.stringify(list);
+    await new Promise((r) => setTimeout(r, 250));
+    list = await b.run(anchorsVisible);
+  }
   for (const a of list) {
     await b.clickAt(a.x, a.y);
     /* Sin segundo clic: volver a tocar la pieza la suelta. */
@@ -236,11 +242,39 @@ async function runPiezas(b, [w, h]) {
   await b.shot(`piezas-armado-${w}`, STAGE);
 }
 
+async function runReglaje(b, [w, h]) {
+  await b.size(w, h, DPR);
+  await b.goto("/distribucion/reglaje", "Por qué hay holgura");
+  await b.waitFor("Reglar", 8000);
+  await b.click("Reglar");
+  await b.run(`return new Promise((r)=>{const t=Date.now();const i=setInterval(()=>{if(document.querySelector('[data-stage] canvas')||Date.now()-t>15000){clearInterval(i);r(1)}},200)})`);
+  await wait(1500);
+  check(!(await b.overflow()), `${w} px, reglaje: hay desplazamiento horizontal`);
+  await b.screen(`pagina-reglaje-${w}`);
+  const says = async (text) => check((await b.text()).includes(text), `${w} px, reglaje: no dice “${text}”`);
+  await sceneCheck(b, w, "reglaje-sin-galga", async () => {});
+  await b.click("Pasar la galga", 1500);
+  await says("entra floja");
+  await sceneCheck(b, w, "reglaje-floja", async () => {});
+  await setRange(b, "Girar el tornillo", 10);
+  await says("pasa con un leve roce");
+  await sceneCheck(b, w, "reglaje-justa", async () => {});
+  await b.click("Comprobar desafío 1", 200);
+  await says("Logrado:");
+  await b.click("Escape", 1500);
+  await says("no entra");
+  await sceneCheck(b, w, "reglaje-no-entra", async () => {});
+  await b.click("Caliente", 2000);
+  await says("la válvula quedó abierta");
+  await sceneCheck(b, w, "reglaje-caliente", async () => {});
+}
+
 const b = await launch(9344);
 try {
   const only = process.argv[2];
   if (!only || only === "ciclo") for (const size of WIDTHS) await runAt(b, size);
   if (!only || only === "levas") for (const size of WIDTHS) await runLevas(b, size);
+  if (!only || only === "reglaje") for (const size of WIDTHS) await runReglaje(b, size);
   if (!only || only === "piezas") for (const size of WIDTHS) await runPiezas(b, size);
 } finally {
   await b.close();

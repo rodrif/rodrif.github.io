@@ -10,6 +10,8 @@ export const valves: { key: keyof Clearances; name: string; spec: number }[] = [
 
 export const TOLERANCE = 2;
 export const MAX_CLEARANCE = 40;
+/* Cuánto se alarga cada válvula en caliente, en este ejemplo. */
+export const growth: Clearances = { intake: 6, exhaust: 10 };
 export const initialClearances: Clearances = { intake: 25, exhaust: 2 };
 
 export function effect(value: number, spec: number) {
@@ -43,6 +45,7 @@ export const theory: { title: string; paragraphs: string[] }[] = [
     title: "Cómo se regla",
     paragraphs: [
       "Se mide con el motor frío, el pistón en el PMS de compresión y una sonda (galga) del espesor indicado.",
+      "Con tornillo: se afloja la contratuerca, se gira el tornillo hasta que la galga pasa con un leve roce y se aprieta la contratuerca sin que el tornillo se mueva. Después se vuelve a medir, porque al apretar puede cambiar.",
       "Según el motor, se ajusta con tornillo y contratuerca en el balancín, o cambiando pastillas calibradas. Algunos usan empujadores hidráulicos y no se reglan.",
     ],
   },

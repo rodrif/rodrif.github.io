@@ -27,6 +27,8 @@ import { halfRevolve, revolve, signedVolume } from "./_components/plate-kit.ts";
 import { lessonTiming } from "./content-levas.ts";
 import { PAD_R, SPECS, headRing, trainCamOutline, trainPose } from "./_components/valvetrain-model.ts";
 import { buildPiezas, pieceTarget, PIEZAS_BOUNDS } from "./_components/piezas-scene.ts";
+import { gaugeFit, lash } from "./_components/reglaje-model.ts";
+import { effect, growth, MAX_CLEARANCE, valves as lashSpecs } from "./content-reglaje.ts";
 import { assembly } from "./content-piezas.ts";
 import { gearOutline } from "./_components/engine-parts.ts";
 import { CENTRES, GEAR_CENTRES, LINKS, PITCH, R, TEETH, VALLEY, drivePose, loopPoint } from "./_components/drive-model.ts";
@@ -359,4 +361,21 @@ test("al armar, cada acierto junta su pieza y ninguna otra", () => {
     before = away;
   });
   assert.equal(before, 0);
+});
+
+test("reglaje: la galga y el motor caliente dicen lo mismo que la lección", () => {
+  for (const { key, spec } of lashSpecs) {
+    for (let v = 0; v <= MAX_CLEARANCE; v++) {
+      const cold = lash(key, v, false);
+      const hot = lash(key, v, true);
+      assert.deepEqual([cold.gap, cold.open], [v, 0]);
+      assert.equal(hot.gap - hot.open, v - growth[key]);
+      const name = effect(v, spec).name;
+      if (name === "Holgura correcta") assert.equal(hot.open, 0, `${key} ${v}: con la holgura correcta tiene que cerrar en caliente`);
+      if (name === "Holgura excesiva") assert.equal(gaugeFit(v, spec), "entra floja");
+      if (name === "Holgura insuficiente") assert.equal(gaugeFit(v, spec), "no entra");
+    }
+    assert.equal(gaugeFit(spec, spec), "pasa con un leve roce");
+    assert.ok(lash(key, 0, true).open > 0, "sin holgura, en caliente queda abierta");
+  }
 });

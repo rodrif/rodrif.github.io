@@ -9,7 +9,7 @@ import type { PlateKit, StageEngine } from "./plate-kit.ts";
 import { PlateStage, type PlateLabel } from "./plate-stage.tsx";
 import { levasStore, useLevas, type LevasState } from "./levas-store.ts";
 import type { Ink } from "./engine-parts.ts";
-import { buildTrain, TRAIN_SCENES, TRAIN_TEXTS, type TrainKey } from "./valvetrain-scene.tsx";
+import { buildTrain, TRAIN_SCENES, TRAIN_TEXTS, type TrainKey } from "./valvetrain-scene.ts";
 import type { LayoutId } from "./valvetrain-model.ts";
 import { ValveTrain } from "./valve-train.tsx";
 
