@@ -40,7 +40,8 @@ export type StageEngine<K extends string> = {
   group: THREE.Group;
   pickables: THREE.Mesh[];
   anchors: Record<K, THREE.Vector3>;
-  update: (theta: number) => void;
+  /* Devuelve true si necesita otro cuadro, aunque el ciclo esté en pausa. */
+  update: (theta: number) => void | boolean;
   highlight: (key: K | null) => void;
   dispose: () => void;
 };

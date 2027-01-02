@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CRANK_CX, CRANK_CY, CRANK_R, ROD_L, pistonPinY } from "./_components/cycle-kinematics.ts";
@@ -25,6 +26,8 @@ import {
 import { halfRevolve, revolve, signedVolume } from "./_components/plate-kit.ts";
 import { lessonTiming } from "./content-levas.ts";
 import { PAD_R, SPECS, headRing, trainCamOutline, trainPose } from "./_components/valvetrain-model.ts";
+import { buildPiezas, pieceTarget, PIEZAS_BOUNDS } from "./_components/piezas-scene.ts";
+import { assembly } from "./content-piezas.ts";
 import { gearOutline } from "./_components/engine-parts.ts";
 import { CENTRES, GEAR_CENTRES, LINKS, PITCH, R, TEETH, VALLEY, drivePose, loopPoint } from "./_components/drive-model.ts";
 
@@ -314,4 +317,46 @@ test("los engranajes del mando engranan sin pisarse", () => {
       assert.ok(!w.some((p) => inside(p, mid)) && !mid.some((p) => inside(p, w)), `θ=${t}: el intermedio pisa al ${name}`);
     }
   }
+});
+
+/* Caja de cada pieza con el dibujo quieto en un estado. Los materiales no importan: se usa uno de relleno. */
+const pieceBoxes = (state) => {
+  const filler = new THREE.MeshBasicMaterial();
+  const kit = { mats: new Proxy({}, { get: () => filler }) };
+  const engine = buildPiezas(kit, { tag() {} }, () => state, true);
+  const boxes = {};
+  for (const m of engine.pickables) (boxes[m.userData.key] ??= new THREE.Box3()).union(new THREE.Box3().setFromObject(m, true));
+  return boxes;
+};
+
+test("separadas, las piezas no se tapan y entran en el dibujo", () => {
+  const boxes = Object.entries(pieceBoxes({ mode: "libre", spread: 1, placed: [] }));
+  const { min, max } = PIEZAS_BOUNDS;
+  boxes.forEach(([a, p], i) => {
+    assert.ok(p.min.x >= min[0] && p.max.x <= max[0] && p.min.y >= min[1] - 0.01 && p.max.y <= max[1], `${a} se sale`);
+    for (const [b, q] of boxes.slice(i + 1)) assert.ok(p.max.x < q.min.x || q.max.x < p.min.x || p.max.y < q.min.y || q.max.y < p.min.y, `${a} y ${b} se tapan`);
+  });
+});
+
+test("juntas, las piezas encajan y siguen dentro del dibujo", () => {
+  const b = pieceBoxes({ mode: "libre", spread: 0, placed: [] });
+  const centre = (k) => b[k].getCenter(new THREE.Vector3());
+  assert.ok(b.junta.min.y >= b.cilindro.max.y - 1e-6 && b.culata.min.y >= b.junta.max.y - 0.01, "la junta va entre el cilindro y la culata");
+  assert.ok(b.piston.min.x > b.cilindro.min.x && b.piston.max.y < b.culata.max.y && b.piston.min.y > b.cilindro.min.y, "el pistón va en el cilindro");
+  assert.ok(Math.abs(centre("bulon").x - centre("piston").x) < 1e-6 && b.bulon.min.y > b.piston.min.y && b.bulon.max.y < b.piston.max.y, "el bulón va en el pistón");
+  assert.ok(b.segmentos.min.y > b.bulon.max.y && b.segmentos.max.y < b.piston.max.y, "los segmentos van en la parte alta del pistón");
+  assert.ok(b.ciguenal.min.x > b.carter.min.x && b.ciguenal.max.x < b.carter.max.x && b.ciguenal.min.y > b.carter.min.y, "el cigüeñal va en el cárter");
+  for (const [k, box] of Object.entries(b)) assert.ok(box.min.y >= PIEZAS_BOUNDS.min[1] && box.max.y <= PIEZAS_BOUNDS.max[1], `${k} se sale`);
+});
+
+test("al armar, cada acierto junta su pieza y ninguna otra", () => {
+  const ids = ["ciguenal", "biela", "segmentos", "piston", "bulon", "cilindro", "junta", "culata", "valvulas", "bujia"];
+  let before = ids.length;
+  assembly.forEach((_, i) => {
+    const placed = Array.from({ length: i + 1 }, (_, k) => k);
+    const away = ids.filter((id) => pieceTarget(id, { mode: "armar", spread: 1, placed }) === 1).length;
+    assert.ok(away < before, `paso ${i + 1}`);
+    before = away;
+  });
+  assert.equal(before, 0);
 });

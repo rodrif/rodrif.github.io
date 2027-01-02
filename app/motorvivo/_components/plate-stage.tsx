@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Home, Pause, Play, RotateCcw, RotateCw, Tag, ZoomIn, ZoomOut } from "lucide-react";
 import * as THREE from "three";
@@ -22,6 +22,8 @@ export type PlateStageProps<K extends string, S extends PlateState> = {
   /* Caja que ocupa el dibujo: de ahí salen el centro y la distancia de la cámara. */
   bounds: { min: [number, number, number]; max: [number, number, number] };
   Fallback: () => ReactNode;
+  /* Botón principal. Si falta, es el de reproducir y pausar. */
+  action?: { on: (s: S) => boolean; run: (s: S) => Partial<S>; labels: [off: string, on: string]; icons: [off: ComponentType<{ className?: string }>, on: ComponentType<{ className?: string }>] };
 };
 
 const VFOV = 28;
@@ -215,7 +217,7 @@ function Scene<K extends string, S extends PlateState>({ props, dom, layout, lay
       state.invalidate();
     }
     controls.update();
-    engine.update(store.get().theta);
+    if (engine.update(store.get().theta)) state.invalidate();
     ink.render(scene, camera);
     placeLabels(engine, camera, size.width, size.height, dom.current, layout.current, labels);
   }, 1);
@@ -291,14 +293,16 @@ function useStoreSelect<T, S extends PlateState>(store: PlateStore<S>, select: (
 }
 
 export function PlateStage<K extends string, S extends PlateState>(props: PlateStageProps<K, S>) {
-  const { store, labels, texts, phase, describe, Fallback } = props;
+  const { store, labels, texts, phase, describe, Fallback, action } = props;
   const rootRef = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);
   const [lost, setLost] = useState(false);
   const [supported] = useState(() => (typeof window === "undefined" ? true : webglAvailable()));
   const [selected, setSelected] = useState<K | null>(null);
   const [names, setNames] = useState(true);
-  const playing = useStoreSelect(store, (s) => s.playing);
+  const active = useStoreSelect(store, (s) => (action ? action.on(s) : s.playing));
+  const mainLabel = (action?.labels ?? ["Reproducir", "Pausar"])[Number(active)];
+  const MainIcon = (action?.icons ?? [Play, Pause])[Number(active)];
   const stroke = useStoreSelect(store, phase);
   const dom = useRef<Dom<K>>({ labels: new Map(), lines: new Map(), dots: new Map() });
   const api = useRef<Api | null>(null);
@@ -322,7 +326,7 @@ export function PlateStage<K extends string, S extends PlateState>(props: PlateS
     return () => ro.disconnect();
   }, [store]);
 
-  const togglePlay = () => store.set({ playing: !store.get().playing } as Partial<S>);
+  const runMain = () => store.set(action ? action.run(store.get()) : ({ playing: !store.get().playing } as Partial<S>));
   const label = describe(stroke);
   const current = selected ? labels.find((l) => l.key === selected) : null;
   const tool = "grid h-9 w-9 place-items-center rounded-md bg-white text-slate-700 shadow-sm ring-1 ring-slate-300 hover:bg-slate-100 focus-visible:ring-3 focus-visible:ring-slate-400 focus-visible:outline-none";
@@ -401,8 +405,9 @@ export function PlateStage<K extends string, S extends PlateState>(props: PlateS
 
       {live && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <button type="button" className={tool} aria-label={playing ? "Pausar" : "Reproducir"} title={playing ? "Pausar" : "Reproducir"} onClick={togglePlay}>
-            {playing ? <Pause className="size-4" /> : <Play className="size-4" />}
+          <button type="button" className={action ? `${tool} w-auto! grid-flow-col gap-1.5 px-3 text-sm font-medium` : tool} aria-label={mainLabel} title={mainLabel} onClick={runMain}>
+            <MainIcon className="size-4" />
+            {action && mainLabel}
           </button>
           <button type="button" className={tool} aria-label="Girar a la izquierda" title="Girar a la izquierda" onClick={() => api.current?.turn(-1)}>
             <RotateCcw className="size-4" />

@@ -93,7 +93,11 @@ export function createScaffold<K extends string>(kit: PlateKit, ink: Ink) {
     flat(rrect(0.062 * k, -0.02, 0.108 * k, 0.02, 0.008, 2), f + 0.053, mats.void, parent);
     return lobe;
   };
-  return { slab, disc, camLobe, ctx, group, pickables, own, mesh, pack, extrudeBox, flat, gasMat, highlight, dispose: disposeAll };
+  const track = <T extends { dispose: () => void }>(item: T) => {
+    dispose.push(() => item.dispose());
+    return item;
+  };
+  return { track, slab, disc, camLobe, ctx, group, pickables, own, mesh, pack, extrudeBox, flat, gasMat, highlight, dispose: disposeAll };
 }
 
 export const arcPts = (cx: number, cy: number, r: number, a0: number, a1: number, n = 12): Vec2[] =>
@@ -156,3 +160,46 @@ export const radialOutline = (inside: (x: number, y: number) => boolean, from: n
   });
 
 export const toVec2 = (pts: Vec2[]) => pts.map((p) => new THREE.Vector2(p.x, p.y));
+
+/* Contorno del cárter: la cavidad redonda se abre hacia arriba, donde entra la biela, y baja hasta el sumidero plano. */
+export function crankcaseOutline(): Vec2[] {
+  return [
+    { x: -0.52, y: 0.86 },
+    ...arcPts(-0.9, 0.76, 0.1, 90, 180),
+    ...arcPts(-0.88, -1.02, 0.12, 180, 270),
+    ...arcPts(0.88, -1.02, 0.12, 270, 360),
+    ...arcPts(0.9, 0.76, 0.1, 0, 90),
+    { x: 0.52, y: 0.86 },
+    { x: 0.52, y: 0.684 },
+    ...arcPts(0, 0, 0.86, 52.7, 0, 16),
+    { x: 0.86, y: -1.02 },
+    { x: -0.86, y: -1.02 },
+    { x: -0.86, y: 0 },
+    ...arcPts(0, 0, 0.86, 180, 127.3, 16),
+  ];
+}
+
+/* Biela en plano: eje de la pieza de 0 a L, con ojos en los dos extremos y una nervadura central. */
+export function rodShape(length: number) {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0.13);
+  s.lineTo(0.3, 0.075);
+  s.lineTo(length - 0.3, 0.075);
+  s.lineTo(length, 0.16);
+  arcPts(length, 0, 0.16, 90, -90, 16).forEach((p) => s.lineTo(p.x, p.y));
+  s.lineTo(length - 0.3, -0.075);
+  s.lineTo(0.3, -0.075);
+  s.lineTo(0, -0.13);
+  arcPts(0, 0, 0.13, -90, -270, 16).forEach((p) => s.lineTo(p.x, p.y));
+  s.holes.push(new THREE.Path(toVec2(circlePts(length, 0, 0.1))), new THREE.Path(toVec2(circlePts(0, 0, 0.085))));
+  return s;
+}
+
+export function springGeometry() {
+  const pts = Array.from({ length: 49 }, (_, i) => {
+    const t = i / 48;
+    const a = t * 2 * Math.PI * 6;
+    return new THREE.Vector3(0.06 * Math.cos(a), t, 0.06 * Math.sin(a));
+  });
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 200, 0.012, 8, false);
+}

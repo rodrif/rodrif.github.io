@@ -36,10 +36,10 @@ import {
   type Side,
   type Vec2,
 } from "./engine-model.ts";
-import { extrudeCut, halfRevolve, halfTube, polyShape, revolve, sampleCurve, strokePolygon, voidGeometry, type PlateKit, type StageEngine, type TubeSample } from "./plate-kit.ts";
+import { crankcaseOutline, createScaffold, rodShape, rrect, springGeometry, type Ink } from "./engine-parts.ts";
+import { halfRevolve, halfTube, polyShape, revolve, sampleCurve, strokePolygon, voidGeometry, type PlateKit, type StageEngine, type TubeSample } from "./plate-kit.ts";
 
 export type LabelKey = CycleLabelKey;
-export type Ink = { tag: (mesh: THREE.Mesh, id: number) => void };
 export type Engine = StageEngine<LabelKey>;
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -54,56 +54,6 @@ const GAS = {
   exhaust: new THREE.Color("#94a3b8"),
 };
 
-const arcPts = (cx: number, cy: number, r: number, a0: number, a1: number, n = 12): Vec2[] =>
-  Array.from({ length: n + 1 }, (_, i) => {
-    const a = ((a0 + ((a1 - a0) * i) / n) * Math.PI) / 180;
-    return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
-  });
-
-const rrect = (x0: number, y0: number, x1: number, y1: number, r: number, n = 5): Vec2[] => [
-  ...arcPts(x1 - r, y1 - r, r, 0, 90, n),
-  ...arcPts(x0 + r, y1 - r, r, 90, 180, n),
-  ...arcPts(x0 + r, y0 + r, r, 180, 270, n),
-  ...arcPts(x1 - r, y0 + r, r, 270, 360, n),
-];
-
-const circlePts = (cx: number, cy: number, r: number, n = 32) => Array.from({ length: n }, (_, i) => new THREE.Vector2(cx + r * Math.cos((i / n) * 2 * Math.PI), cy + r * Math.sin((i / n) * 2 * Math.PI)));
-const toV2 = (pts: Vec2[]) => pts.map((p) => new THREE.Vector2(p.x, p.y));
-
-/* Contorno del cárter: la cavidad redonda se abre hacia arriba, donde entra la biela, y baja hasta el sumidero plano. */
-export function crankcaseOutline(): Vec2[] {
-  return [
-    { x: -0.52, y: 0.86 },
-    ...arcPts(-0.9, 0.76, 0.1, 90, 180),
-    ...arcPts(-0.88, -1.02, 0.12, 180, 270),
-    ...arcPts(0.88, -1.02, 0.12, 270, 360),
-    ...arcPts(0.9, 0.76, 0.1, 0, 90),
-    { x: 0.52, y: 0.86 },
-    { x: 0.52, y: 0.684 },
-    ...arcPts(0, 0, 0.86, 52.7, 0, 16),
-    { x: 0.86, y: -1.02 },
-    { x: -0.86, y: -1.02 },
-    { x: -0.86, y: 0 },
-    ...arcPts(0, 0, 0.86, 180, 127.3, 16),
-  ];
-}
-
-/* Biela en plano: eje de la pieza de 0 a L, con ojos en los dos extremos y una nervadura central. */
-export function rodShape(length: number) {
-  const s = new THREE.Shape();
-  s.moveTo(0, 0.13);
-  s.lineTo(0.3, 0.075);
-  s.lineTo(length - 0.3, 0.075);
-  s.lineTo(length, 0.16);
-  arcPts(length, 0, 0.16, 90, -90, 16).forEach((p) => s.lineTo(p.x, p.y));
-  s.lineTo(length - 0.3, -0.075);
-  s.lineTo(0.3, -0.075);
-  s.lineTo(0, -0.13);
-  arcPts(0, 0, 0.13, -90, -270, 16).forEach((p) => s.lineTo(p.x, p.y));
-  s.holes.push(new THREE.Path(circlePts(length, 0, 0.1)), new THREE.Path(circlePts(0, 0, 0.085)));
-  return s;
-}
-
 function starShape() {
   const pts: Vec2[] = [];
   for (let i = 0; i < 16; i++) {
@@ -112,15 +62,6 @@ function starShape() {
     pts.push({ x: r * Math.cos(a), y: r * Math.sin(a) });
   }
   return polyShape(pts);
-}
-
-export function springGeometry() {
-  const pts = Array.from({ length: 49 }, (_, i) => {
-    const t = i / 48;
-    const a = t * 2 * Math.PI * 6;
-    return new THREE.Vector3(0.06 * Math.cos(a), t, 0.06 * Math.sin(a));
-  });
-  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 200, 0.012, 8, false);
 }
 
 function gasColor(strokeIndex: number, theta: number, out: THREE.Color) {
@@ -139,68 +80,31 @@ function gasColor(strokeIndex: number, theta: number, out: THREE.Color) {
 
 export function buildEngine(kit: PlateKit, ink: Ink): Engine {
   const { mats } = kit;
-  const group = new THREE.Group();
-  const dispose: (() => void)[] = [];
-  const pickables: THREE.Mesh[] = [];
-  const highlighted = new Map<THREE.Material, THREE.Material>();
-  let key: LabelKey | undefined;
-  let nextId = 0;
-
-  const own = <T extends THREE.Object3D>(obj: T, parent: THREE.Object3D, transparent = false): T => {
-    parent.add(obj);
-    if (obj instanceof THREE.Mesh) {
-      obj.userData.base = obj.material;
-      obj.userData.key = key;
-      if (key) pickables.push(obj);
-      if (!transparent) ink.tag(obj, ++nextId);
-    }
-    return obj;
-  };
-  const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material, parent: THREE.Object3D = group, transparent = false) => {
-    dispose.push(() => geo.dispose());
-    return own(new THREE.Mesh(geo, mat), parent, transparent);
-  };
-  const pack = (p: { body: THREE.BufferGeometry; cut?: THREE.BufferGeometry[] }, bodyMat: THREE.Material, parent: THREE.Object3D = group) => {
-    mesh(p.body, bodyMat, parent);
-    p.cut?.forEach((g) => mesh(g, mats.cut, parent));
-  };
-  const extrudeBox = (points: Vec2[], depth: number, holes: Vec2[][] = []) => {
-    const shape = polyShape(points);
-    holes.forEach((h) => shape.holes.push(new THREE.Path(toV2(h))));
-    return extrudeCut(shape, depth);
-  };
-  const flat = (points: Vec2[], z: number, mat: THREE.Material, parent: THREE.Object3D = group) => {
-    const g = new THREE.ShapeGeometry(polyShape(points));
-    g.translate(0, 0, z);
-    return mesh(g, mat, parent);
-  };
-  const gasMat = (color: string) => {
-    const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide });
-    dispose.push(() => m.dispose());
-    return m;
-  };
+  const s = createScaffold<LabelKey>(kit, ink);
+  const { group, own, mesh, pack, extrudeBox, flat, gasMat } = s;
+  const key = (k?: LabelKey) => (s.ctx.key = k);
 
   /* Cárter: cavidad con fondo, lengüetas de montaje y sumidero de aceite. */
-  key = "carter";
+  key("carter");
   const carterOutline = crankcaseOutline();
   pack(extrudeBox(carterOutline, 0.55), mats.cast);
   flat(rrect(-0.98, -1.12, 0.98, 0.86, 0.1), -0.56, mats.back);
   for (const sx of [-1, 1]) pack(extrudeBox(rrect(sx > 0 ? 0.98 : -1.17, -0.56, sx > 0 ? 1.17 : -0.98, -0.26, 0.05, 4), 0.55), mats.cast);
-  key = "aceite";
+  key("aceite");
   mesh(new THREE.ExtrudeGeometry(polyShape([{ x: -0.84, y: -1.02 }, { x: 0.84, y: -1.02 }, { x: 0.84, y: -0.87 }, { x: -0.84, y: -0.87 }]), { depth: 0.5, bevelEnabled: false }).translate(0, 0, -0.5), mats.oil);
   mesh(new THREE.ExtrudeGeometry(polyShape([{ x: -0.84, y: -0.87 }, { x: 0.84, y: -0.87 }, { x: 0.84, y: -0.84 }, { x: -0.84, y: -0.84 }]), { depth: 0.49, bevelEnabled: false }).translate(0, 0, -0.49), mats.oilTop);
-  key = undefined;
+  key();
   for (const sx of [-1, 1]) mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.05, 16).translate(sx * 0.78, 0.885, 0), mats.steel);
 
   /* Cilindro: camisa aparte y aletas de refrigeración por aire. */
-  key = "cilindro";
+  key("cilindro");
   const cyl = halfRevolve(CYLINDER_PROFILE, 56);
   mesh(cyl.body, mats.cast);
   cyl.cut.forEach((g) => mesh(g, mats.cut));
   const liner = halfRevolve(LINER_PROFILE, 56);
   mesh(liner.body, mats.liner);
   liner.cut.forEach((g) => mesh(g, mats.cut));
-  key = undefined;
+  key();
 
   /* Culata: tres piezas con los puertos abiertos, aletas laterales y placas de color detrás de los puertos. */
   pack(extrudeBox(HEAD_CENTRE, 0.55), mats.cast);
@@ -220,7 +124,7 @@ export function buildEngine(kit: PlateKit, ink: Ink): Engine {
   }
 
   /* Conductos: metal por fuera, color por dentro. La admisión sube un poco y termina en una boca acampanada. */
-  key = "conadm";
+  key("conadm");
   const inSamples = sampleCurve(INTAKE_PATH, PIPE_SEG);
   const inPipe = halfTube(inSamples as TubeSample[], (i) => 0.13 + 0.06 * (i / PIPE_SEG) ** 3, (i) => 0.16 + 0.07 * (i / PIPE_SEG) ** 3);
   mesh(inPipe.outer, mats.steel);
@@ -230,7 +134,7 @@ export function buildEngine(kit: PlateKit, ink: Ink): Engine {
   mesh(clamp.outer, mats.steel);
   mesh(clamp.inner, mats.admissionTint);
   clamp.cut.forEach((g) => mesh(g, mats.cut));
-  key = "conesc";
+  key("conesc");
   const exSamples = sampleCurve(EXHAUST_PATH, PIPE_SEG);
   const exPipe = halfTube(exSamples as TubeSample[], 0.12, 0.15);
   mesh(exPipe.outer, mats.exhaust);
@@ -240,11 +144,11 @@ export function buildEngine(kit: PlateKit, ink: Ink): Engine {
   mesh(flange.outer, mats.steel);
   mesh(flange.inner, mats.exhaustTint);
   flange.cut.forEach((g) => mesh(g, mats.cut));
-  key = undefined;
+  key();
 
   /* Flujo: puntos dentro de los conductos, sólo mientras la válvula está abierta. */
   const dotGeo = new THREE.SphereGeometry(0.035, 10, 8);
-  dispose.push(() => dotGeo.dispose());
+  s.track(dotGeo);
   const dots = { in: [] as THREE.Mesh[], ex: [] as THREE.Mesh[] };
   for (let k = 0; k < 5; k++) {
     dots.in.push(mesh(dotGeo, mats.dot));
@@ -252,10 +156,10 @@ export function buildEngine(kit: PlateKit, ink: Ink): Engine {
   }
 
   /* Cámara y gases: translúcidos, sin escribir profundidad, con la cara frontal a z ≈ 0. */
-  key = "camara";
+  key("camara");
   const chamberGeo = new THREE.ExtrudeGeometry(polyShape([{ x: -D.roofEdge, y: D.deck }, { x: 0, y: D.apex }, { x: D.roofEdge, y: D.deck }]), { depth: 0.5, bevelEnabled: false }).translate(0, 0, -0.5);
   const chamberGas = mesh(chamberGeo, gasMat("#93c5fd"), group, true);
-  key = undefined;
+  key();
   const chamberBase = chamberGas.userData.base as THREE.MeshBasicMaterial;
   const cylGeo = revolve(GAS_PROFILE, 40, Math.PI / 2, Math.PI);
   const gasCyl = new THREE.Group();
@@ -265,11 +169,11 @@ export function buildEngine(kit: PlateKit, ink: Ink): Engine {
   mesh(cylGeo, cylGasMat, gasCyl, true);
   const front = new THREE.ShapeGeometry(polyShape([{ x: -0.51, y: 0 }, { x: 0.51, y: 0 }, { x: 0.51, y: 1 }, { x: -0.51, y: 1 }]));
   front.translate(0, 0, -0.002);
-  dispose.push(() => front.dispose());
+  s.track(front);
   mesh(front, cylFrontMat, gasCyl, true);
 
   /* Bujía: casquillo y hexágono metálicos, aislante blanco y terminal oscuro. */
-  key = "bujia";
+  key("bujia");
   const plugMetal = halfRevolve(PLUG_METAL_PROFILE, 40);
   mesh(plugMetal.body, mats.plug);
   plugMetal.cut.forEach((g) => mesh(g, mats.cut));
@@ -279,11 +183,11 @@ export function buildEngine(kit: PlateKit, ink: Ink): Engine {
   const cap = halfRevolve(PLUG_CAP_PROFILE, 32);
   mesh(cap.body, mats.void);
   cap.cut.forEach((g) => mesh(g, mats.cut));
-  key = undefined;
+  key();
   const starGeo = new THREE.ShapeGeometry(starShape());
-  dispose.push(() => starGeo.dispose());
+  s.track(starGeo);
   const starMat = new THREE.MeshBasicMaterial({ color: "#fde047", transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
-  dispose.push(() => starMat.dispose());
+  s.track(starMat);
   const star = own(new THREE.Mesh(starGeo, starMat), group, true);
   star.position.set(PLUG_TIP.x, PLUG_TIP.y + 0.02, 0.03);
 
@@ -293,14 +197,14 @@ export function buildEngine(kit: PlateKit, ink: Ink): Engine {
 
   /* Válvulas, resortes y levas: se mueven con la leva. */
   const valves = [sideOf.intake, sideOf.exhaust].map((side) => {
-    key = side < 0 ? "vadm" : "vesc";
+    key(side < 0 ? "vadm" : "vesc");
     const g = new THREE.Group();
     group.add(g);
     mesh(revolve(HEAD_PROFILE, 32), mats.steel, g);
     mesh(new THREE.CylinderGeometry(0.045, 0.045, D.stem + 0.05, 16).translate(0, (D.stem - 0.05) / 2, 0), mats.steel, g);
     mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.04, 20).translate(0, D.stem - 0.05, 0), mats.steel, g);
     mesh(revolve(FOLLOWER_PROFILE, 24), mats.steel, g);
-    key = "arbol";
+    key("arbol");
     const cam = camCentre(side);
     const camShape = new THREE.Shape(Array.from({ length: 240 }, (_, i) => {
       const a = (i / 240) * 2 * Math.PI;
@@ -315,38 +219,38 @@ export function buildEngine(kit: PlateKit, ink: Ink): Engine {
     shaft(0.125, 0.09, 0.14, mats.crank);
     shaft(0.065, 0.14, 0.17, mats.steel);
     flat(rrect(0.062, -0.02, 0.108, 0.02, 0.008, 2), 0.143, mats.void, camMesh);
-    key = "resorte";
+    key("resorte");
     const spring = mesh(springGeometry(), mats.spring);
     /* Cilindro invisible: permite tocar el resorte también entre espiras. */
     mesh(new THREE.CylinderGeometry(0.072, 0.072, 1, 12).translate(0, 0.5, 0), mats.spring, spring).visible = false;
-    key = undefined;
+    key();
     return { side, group: g, cam: camMesh, spring };
   });
 
   /* Pistón con aros, bulón y flecha de sentido: se mueve en bloque con la biela. */
-  key = "piston";
+  key("piston");
   const pistonGroup = new THREE.Group();
   group.add(pistonGroup);
   mesh(revolve(PISTON_PROFILE, 56), mats.piston, pistonGroup);
-  key = "segm";
+  key("segm");
   for (const y of RING_Y) mesh(new THREE.CylinderGeometry(RING_R, RING_R, 0.03, 64, 1, true).translate(0, y, 0), mats.rod, pistonGroup);
-  key = "bulon";
+  key("bulon");
   const pin = mesh(new THREE.CylinderGeometry(D.pinR, D.pinR, 2 * D.pinHalf, 24).rotateX(Math.PI / 2), mats.steel);
   for (const sz of [-1, 1]) mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.012, 32).rotateX(Math.PI / 2).translate(0, 0, sz * (D.pinHalf - 0.016)), mats.back, pistonGroup);
-  key = undefined;
+  key();
   const arrow = new THREE.Group();
   pistonGroup.add(arrow);
   mesh(new THREE.ConeGeometry(0.065, 0.12, 12).translate(0, 0.06, 0), mats.ink, arrow);
   mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.14, 8).translate(0, -0.06, 0), mats.ink, arrow);
   arrow.position.set(-0.3, 0, 0.43);
 
-  key = "biela";
+  key("biela");
   const rod = mesh(new THREE.ExtrudeGeometry(rodShape(D.rod), { depth: 0.24, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2, curveSegments: 14 }).translate(0, 0, -0.12), mats.rod);
 
   flat([{ x: 0.3, y: -0.035 }, { x: D.rod - 0.3, y: -0.04 }, { x: D.rod - 0.3, y: 0.04 }, { x: 0.3, y: 0.035 }], 0.143, mats.liner, rod);
 
   /* Cigüeñal: cuña de contrapeso y muñequilla, en el plano de la cuña (muñequilla en +x). */
-  key = "ciguenal";
+  key("ciguenal");
   const crank = new THREE.Group();
   group.add(crank);
   const webGeo = new THREE.ExtrudeGeometry(polyShape(webOutline()), { depth: 0.18, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -0.3);
@@ -354,7 +258,7 @@ export function buildEngine(kit: PlateKit, ink: Ink): Engine {
   mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.31, 16).rotateX(Math.PI / 2).translate(D.crankR, 0, -0.155), mats.steel, crank);
   mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.26, 24).rotateX(Math.PI / 2).translate(0, 0, -0.43), mats.crank, crank);
   mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 24).rotateX(Math.PI / 2).translate(0, 0, -0.1), mats.steel, crank);
-  key = undefined;
+  key();
 
   const anchors = {} as Record<LabelKey, THREE.Vector3>;
   for (const l of CYCLE_LABELS) anchors[l.key] = new THREE.Vector3();
@@ -435,39 +339,6 @@ export function buildEngine(kit: PlateKit, ink: Ink): Engine {
     anchors.aceite.set(0.45, -0.93, 0);
   }
 
-  const highlightMat = (base: THREE.Material) => {
-    let m = highlighted.get(base);
-    if (!m) {
-      m = base.clone();
-      if (m instanceof THREE.MeshToonMaterial) {
-        m.emissive.set("#facc15");
-        m.emissiveIntensity = 0.35;
-      } else if (m instanceof THREE.MeshBasicMaterial) {
-        m.color.lerp(new THREE.Color("#facc15"), 0.35);
-      }
-      highlighted.set(base, m);
-      dispose.push(() => m?.dispose());
-    }
-    return m;
-  };
-
-  function highlight(selected: LabelKey | null) {
-    pickables.forEach((m) => {
-      const base = m.userData.base as THREE.Material;
-      m.material = selected && m.userData.key === selected ? highlightMat(base) : base;
-    });
-  }
-
   update(0);
-  return {
-    group,
-    pickables,
-    anchors,
-    update: (theta) => update(theta),
-    highlight,
-    dispose: () => {
-      dispose.forEach((d) => d());
-      dispose.length = 0;
-    },
-  };
+  return { group, pickables: s.pickables, anchors, update, highlight: s.highlight, dispose: s.dispose };
 }

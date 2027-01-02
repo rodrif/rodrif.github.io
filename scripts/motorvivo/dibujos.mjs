@@ -159,7 +159,7 @@ const pressIn = (b, scope, name) =>
   b.run(`const el=[...document.querySelectorAll(${JSON.stringify(scope)} + ' button')].find((x)=>x.textContent.trim()===${JSON.stringify(name)});if(!el)return 0;el.click();return 1`);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function levasScene(b, w, scene, layoutScope) {
+async function sceneCheck(b, w, scene, layoutScope) {
   await layoutScope();
   await wait(900);
   const g = await b.run(labelGeometry);
@@ -172,7 +172,7 @@ async function levasScene(b, w, scene, layoutScope) {
     check(crossings.length === 0, `${w} px, ${scene}: guías que se cruzan (${crossings.join(" ")})`);
   }
   if (w === 1280) await anchorCheck(b, w, scene);
-  await b.shot(`levas-${scene}-${w}`, STAGE);
+  await b.shot(`${scene}-${w}`, STAGE);
 }
 
 async function runLevas(b, [w, h]) {
@@ -186,7 +186,7 @@ async function runLevas(b, [w, h]) {
   await b.screen(`pagina-levas-${w}`);
   for (const name of LAYOUT_BUTTONS) {
     const scene = name.toLowerCase();
-    await levasScene(b, w, scene, async () => {
+    await sceneCheck(b, w, `levas-${scene}`, async () => {
       await pressIn(b, "fieldset", name);
       await setRange(b, "Ángulo del cigüeñal", 105);
     });
@@ -204,17 +204,44 @@ async function runLevas(b, [w, h]) {
   await b.run(`const el=[...document.querySelectorAll('button')].find((x)=>x.textContent.trim()==='Mando');if(el)el.click();return 1`);
   for (const name of DRIVE_BUTTONS) {
     const scene = { Cadena: "cadena", "Correa dentada": "correa", Engranajes: "engranajes" }[name];
-    await levasScene(b, w, scene, async () => {
+    await sceneCheck(b, w, `levas-${scene}`, async () => {
       await pressIn(b, "section[aria-labelledby=mando]", name);
     });
   }
 }
 
+async function runPiezas(b, [w, h]) {
+  await b.size(w, h, DPR);
+  await b.goto("/motor-4-tiempos/piezas", "Tres grupos");
+  await b.waitFor("Ver las piezas", 8000);
+  await b.click("Ver las piezas");
+  await b.run(`return new Promise((r)=>{const t=Date.now();const i=setInterval(()=>{if(document.querySelector('[data-stage] canvas')||Date.now()-t>15000){clearInterval(i);r(1)}},200)})`);
+  await wait(1500);
+  check(!(await b.overflow()), `${w} px, piezas: hay desplazamiento horizontal`);
+  await b.screen(`pagina-piezas-${w}`);
+  await sceneCheck(b, w, "piezas-separadas", async () => {});
+  await b.click("Juntar", 4000);
+  await sceneCheck(b, w, "piezas-juntas", async () => {});
+  await b.click("Separar", 4000);
+  /* El ejercicio: cada acierto lleva la pieza a su lugar. */
+  const steps = ["Cigüeñal y biela", "Segmentos", "Pistón", "Bulón", "Cilindro", "Junta de culata", "Culata", "Bujía"];
+  for (const [i, name] of steps.entries()) {
+    const ok = await b.run(`const el=[...document.querySelectorAll('section[aria-labelledby=armado] button')].find((x)=>x.textContent.trim()===${JSON.stringify(name)});if(!el)return 0;el.click();return 1`);
+    check(ok === 1, `${w} px, armado: no está “${name}”`);
+    await wait(i === 3 || i === 7 ? 3500 : 300);
+    if (i === 3) await b.shot(`piezas-armando-${w}`, STAGE);
+  }
+  check((await b.text()).includes("Motor armado en orden"), `${w} px: el armado no termina`);
+  check(await b.run("return [...document.querySelectorAll('[data-stage] button')].some((x)=>x.textContent.trim()==='Separar')"), `${w} px: con el motor armado, el botón no ofrece separar`);
+  await b.shot(`piezas-armado-${w}`, STAGE);
+}
+
 const b = await launch(9344);
 try {
   const only = process.argv[2];
-  if (only !== "levas") for (const size of WIDTHS) await runAt(b, size);
-  if (only !== "ciclo") for (const size of WIDTHS) await runLevas(b, size);
+  if (!only || only === "ciclo") for (const size of WIDTHS) await runAt(b, size);
+  if (!only || only === "levas") for (const size of WIDTHS) await runLevas(b, size);
+  if (!only || only === "piezas") for (const size of WIDTHS) await runPiezas(b, size);
 } finally {
   await b.close();
 }
@@ -226,6 +253,6 @@ try {
 }
 
 const errors = [...b.errors, ...off.errors];
-console.log(`Dibujo del ciclo y de la distribución: ${WIDTHS.length} anchos a escala ${DPR}, anclas, guías, rueda, nombres y sin WebGL.`);
+console.log(`Dibujos 3D: ${WIDTHS.length} anchos a escala ${DPR}, anclas, guías, rueda, nombres y sin WebGL.`);
 for (const f of [...failed, ...errors]) console.error(f);
 process.exit(failed.length || errors.length ? 1 : 0);

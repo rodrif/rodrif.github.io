@@ -1,39 +1,30 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { assembly, assemblyNote, parts, quiz, theory, workshopCase, type PartId } from "../content-piezas";
+import { assembly, assemblyNote, quiz, theory, workshopCase } from "../content-piezas";
 import { ExplodedEngine } from "./exploded-engine";
 import { LessonShell } from "./lesson-shell";
+import { piezasStore, usePiezas } from "./piezas-store.ts";
+
+const PiezasStage = dynamic(() => import("./piezas-stage.tsx").then((m) => m.PiezasStage), {
+  ssr: false,
+  loading: () => <ExplodedEngine selected={null} focused={null} onSelect={() => {}} onFocusChange={() => {}} />,
+});
 
 const SHUFFLED_STEPS = [4, 1, 6, 0, 7, 3, 5, 2];
 
-function SelectedPanel({ selected }: { selected: PartId | null }) {
-  const part = parts.find((p) => p.id === selected);
-  if (!part) {
-    return <p className="rounded-xl bg-white p-5 text-sm text-slate-600 shadow-sm ring-1 ring-slate-200">Elegí una pieza del dibujo o de la lista.</p>;
-  }
-  return (
-    <div className="space-y-2 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-      <h3 className="text-xl font-semibold">{part.name}</h3>
-      <p className="text-base leading-relaxed text-slate-700">{part.role}</p>
-      <p className="text-sm leading-relaxed">
-        <strong className="font-semibold">Cuando falla:</strong> {part.symptom}
-      </p>
-    </div>
-  );
-}
-
 function AssemblyGame() {
-  const [placed, setPlaced] = useState<number[]>([]);
+  const placed = usePiezas((s) => s.placed);
   const [hint, setHint] = useState<string | null>(null);
   const finished = placed.length === assembly.length;
   const remaining = SHUFFLED_STEPS.filter((index) => !placed.includes(index));
 
   const pick = (index: number) => {
     if (index === placed.length) {
-      setPlaced([...placed, index]);
+      piezasStore.set({ mode: "armar", placed: [...placed, index] });
       setHint(null);
       return;
     }
@@ -41,7 +32,7 @@ function AssemblyGame() {
   };
 
   const restart = () => {
-    setPlaced([]);
+    piezasStore.set({ mode: "libre", spread: 1, placed: [] });
     setHint(null);
   };
 
@@ -93,36 +84,24 @@ function AssemblyGame() {
   );
 }
 
-function PartsView() {
-  const [selected, setSelected] = useState<PartId | null>(null);
-  const [focused, setFocused] = useState<PartId | null>(null);
-
+function PartsLab() {
+  const spread = usePiezas((s) => Math.round((s.mode === "libre" ? s.spread : 1 - s.placed.length / assembly.length) * 100));
   return (
-    <div className="grid gap-6 md:grid-cols-2 md:items-start">
-      <div className="min-w-0 space-y-4">
-        <ExplodedEngine selected={selected} focused={focused} onSelect={setSelected} onFocusChange={setFocused} />
-        <div className="md:hidden">
-          <SelectedPanel selected={selected} />
-        </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {parts.map((part) => (
-            <Button
-              key={part.id}
-              variant={selected === part.id ? "default" : "outline"}
-              aria-pressed={selected === part.id}
-              onClick={() => setSelected(part.id)}
-              className="h-auto min-h-9 whitespace-normal py-2"
-            >
-              {part.name}
-            </Button>
-          ))}
-        </div>
+    <div className="space-y-6">
+      <div className="space-y-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+        <label className="grid gap-2 text-sm">
+          <span className="flex items-baseline justify-between gap-3">
+            <span className="font-medium">Separación de las piezas</span>
+            <span className="tabular-nums">{spread} %</span>
+          </span>
+          <input type="range" min={0} max={100} step={1} value={spread} onChange={(e) => piezasStore.set({ mode: "libre", placed: [], spread: Number(e.target.value) / 100 })} className="w-full accent-slate-800" />
+        </label>
+        <p className="text-sm leading-relaxed text-slate-600">A la izquierda queda lo que está fijo, con las válvulas. A la derecha, lo que gira o sube y baja. Tocá una pieza para ver qué hace y qué pasa cuando falla.</p>
       </div>
-      <div className="min-w-0 space-y-6">
-        <div className="hidden md:block">
-          <SelectedPanel selected={selected} />
-        </div>
-        <AssemblyGame />
+      <AssemblyGame />
+      <div className="rounded-xl bg-amber-50 p-4 text-sm leading-relaxed text-amber-950 ring-1 ring-amber-200">
+        <p className="font-semibold">Simplificación</p>
+        <p className="mt-1">El cárter, el cilindro, la junta y la culata están cortados por la mitad, y al cigüeñal le falta la parte de adelante. No se dibujan las levas, los tornillos ni los seguros del bulón.</p>
       </div>
     </div>
   );
@@ -136,7 +115,8 @@ export function PiezasLesson() {
       quiz={quiz}
       workshop={workshopCase}
       visualLabel="Ver las piezas"
-      visual={() => <PartsView />}
+      visual={() => <PartsLab />}
+      stage={<PiezasStage />}
     />
   );
 }

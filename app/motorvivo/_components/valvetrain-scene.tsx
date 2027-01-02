@@ -1,9 +1,8 @@
 import * as THREE from "three";
 import type { PlateLabel } from "./plate-stage.tsx";
-import { crankcaseOutline, rodShape, springGeometry } from "./engine-scene.tsx";
 import { D, CYLINDER_PROFILE, FOLLOWER_PROFILE, HEAD_CENTRE, HEAD_PROFILE, HEAD_WEDGE_LEFT, HEAD_WEDGE_RIGHT, LINER_PROFILE, PISTON_PROFILE, PORT_LEFT, PORT_RIGHT, RING_R, RING_Y, crankAngle, pinPoint, pistonPin, seatPoint, valveAxis, webOutline, type Side, type Vec2 } from "./engine-model.ts";
 import { PAD_R, SPECS, STEM, TIP_R, trainPose, type LayoutId } from "./valvetrain-model.ts";
-import { arcPts, circlePts, convexHull, createScaffold, radialOutline, rrect, type Ink } from "./engine-parts.ts";
+import { arcPts, circlePts, convexHull, crankcaseOutline, createScaffold, radialOutline, rodShape, rrect, springGeometry, type Ink } from "./engine-parts.ts";
 import { halfRevolve, halfTube, polyShape, revolve, sampleCurve, strokePolygon, voidGeometry, type PlateKit, type StageEngine, type TubeSample } from "./plate-kit.ts";
 
 export type TrainKey = "arbol" | "arbolEsc" | "leva" | "seguidor" | "taque" | "varilla" | "balancin" | "ejeBalancin" | "resorte" | "vadm" | "vesc" | "culata" | "piston";
