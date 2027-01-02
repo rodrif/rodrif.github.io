@@ -25,11 +25,11 @@ export const theory: { title: string; paragraphs: string[] }[] = [
   },
   {
     title: "La regla de 2 a 1",
-    paragraphs: ["El árbol de levas gira a la mitad de velocidad que el cigüeñal: cada válvula abre una sola vez en las dos vueltas del ciclo. Por eso el piñón del árbol tiene el doble de dientes."],
+    paragraphs: ["El árbol de levas gira a la mitad de velocidad que el cigüeñal: cada válvula abre una sola vez en las dos vueltas del ciclo. Por eso la rueda del árbol tiene el doble de dientes que el piñón del cigüeñal.", "Cadena, correa o engranajes unen las dos. La cadena lleva un patín, que la guía, y un tensor, que le quita la holgura. Al armar se hacen coincidir las marcas de puesta a punto: si no, las válvulas abren a destiempo."],
   },
   {
     title: "Dónde va el árbol",
-    paragraphs: ["En los OHV está en el cárter. En los OHC y DOHC está en la culata, que es lo habitual hoy."],
+    paragraphs: ["En los OHV está en el cárter. En los OHC y DOHC está en la culata, que es lo habitual hoy.", "Entre la leva y la válvula puede haber otras piezas. El balancín es una palanca: la leva levanta una punta y la otra baja la válvula. En un OHV, además, el taqué apoya sobre la leva y empuja una varilla que llega hasta el balancín. En muchos DOHC la leva empuja la válvula a través de un seguidor, sin balancín."],
   },
   {
     title: "Cuántas válvulas",

@@ -231,7 +231,7 @@ function placeLabels<K extends string>(engine: StageEngine<K>, camera: THREE.Per
   const v = new THREE.Vector3();
   for (const l of labels) {
     v.copy(engine.anchors[l.key]).project(camera);
-    projected.set(l.key, { x: ((v.x + 1) / 2) * W, y: ((1 - v.y) / 2) * H, visible: v.z < 1 });
+    projected.set(l.key, { x: ((v.x + 1) / 2) * W, y: ((1 - v.y) / 2) * H, visible: v.z < 1 && Math.abs(v.y) < 1 });
   }
   const shown = (k: K) => (layout.narrow ? layout.selected === k : layout.names) && Boolean(projected.get(k)?.visible);
   /* Cada columna sigue la altura actual de sus anclas: así las guías no se cruzan cuando se mueve una válvula. */

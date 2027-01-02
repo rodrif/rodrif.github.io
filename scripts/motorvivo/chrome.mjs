@@ -99,8 +99,8 @@ export async function launch(port = 9333, extraFlags = []) {
       writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(result.data, "base64"));
     },
     async shot(name, selector) {
-      const clip = await run(`document.querySelectorAll('.sticky,[class*="md:sticky"]').forEach((e)=>e.style.position='static');const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+scrollX,y:r.y+scrollY,width:r.width,height:r.height,scale:1}`);
-      const { result } = await send("Page.captureScreenshot", { format: "png", clip, captureBeyondViewport: true });
+      const clip = await run(`document.querySelectorAll('.sticky,[class*="md:sticky"]').forEach((e)=>e.style.position='static');const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+scrollX,y:r.y+scrollY,width:r.width,height:r.height,scale:1,bottom:scrollY+innerHeight}`);
+      const { result } = await send("Page.captureScreenshot", { format: "png", clip, captureBeyondViewport: clip.y + clip.height > clip.bottom });
       mkdirSync(SHOTS, { recursive: true });
       writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(result.data, "base64"));
     },

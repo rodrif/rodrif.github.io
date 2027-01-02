@@ -23,6 +23,10 @@ import {
   webOutline,
 } from "./_components/engine-model.ts";
 import { halfRevolve, revolve, signedVolume } from "./_components/plate-kit.ts";
+import { lessonTiming } from "./content-levas.ts";
+import { PAD_R, SPECS, headRing, trainCamOutline, trainPose } from "./_components/valvetrain-model.ts";
+import { gearOutline } from "./_components/engine-parts.ts";
+import { CENTRES, GEAR_CENTRES, LINKS, PITCH, R, TEETH, VALLEY, drivePose, loopPoint } from "./_components/drive-model.ts";
 
 const angles = Array.from({ length: 721 }, (_, i) => i);
 const BETAS = Array.from({ length: 24 }, (_, i) => (i / 24) * 2 * Math.PI);
@@ -161,4 +165,153 @@ test("la leva es convexa, abre hasta la alzada y cierra a los 90°", () => {
   assert.ok(Math.abs(pose(90).intakeLift - D.lift) < 1e-9);
   assert.ok(Math.abs(pose(630).exhaustLift - D.lift) < 1e-9);
   assert.ok(pose(20).intakeLift > 0 && pose(160).intakeLift > 0);
+});
+
+/* Distribución: tres disposiciones, todo el ciclo. */
+
+const LAYOUTS = ["ohv", "ohc", "dohc"];
+const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const dist2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+for (const layout of LAYOUTS) {
+  test(`${layout}: el seguidor toca la leva en todo el ciclo`, () => {
+    for (const side of [-1, 1]) {
+      for (let t = 0; t <= 720; t += 5) {
+        const outline = trainCamOutline(layout, side, t, 2880);
+        const pad = trainPose(layout, side, t).pad;
+        const d = Math.min(...outline.map((q) => dist2(q, pad))) - PAD_R[layout];
+        assert.ok(Math.abs(d) < 1e-4, `${layout} lado ${side} θ=${t}: ${d}`);
+      }
+    }
+  });
+
+  test(`${layout}: la leva da una vuelta en 720° (el cuello gira la mitad)`, () => {
+    for (const side of [-1, 1]) {
+      const a = trainPose(layout, side, 0).nose;
+      const b = trainPose(layout, side, 720).nose;
+      assert.ok(Math.abs(b - a + 2 * Math.PI) < 1e-9);
+    }
+  });
+
+  test(`${layout}: los ángulos de apertura son los de la lección (±1°)`, () => {
+    const open = (side) => Array.from({ length: 721 }, (_, t) => t).filter((t) => trainPose(layout, side, t).lift > 1e-9);
+    const intake = open(-1);
+    const exhaust = open(1);
+    const closeIn = Math.max(...intake.filter((t) => t <= 360));
+    const openIn = Math.min(...intake.filter((t) => t >= 600));
+    assert.ok(Math.abs(closeIn - (180 + lessonTiming.rca)) <= 1, `admisión cierra en ${closeIn}`);
+    assert.ok(Math.abs(openIn - (720 - lessonTiming.aaa)) <= 1, `admisión abre en ${openIn}`);
+    const openEx = Math.min(...exhaust.filter((t) => t >= 450 && t <= 600));
+    const closeEx = Math.max(...exhaust.filter((t) => t <= 60));
+    assert.ok(Math.abs(openEx - (540 - lessonTiming.aae)) <= 1, `escape abre en ${openEx}`);
+    assert.ok(Math.abs(closeEx - lessonTiming.rce) <= 1, `escape cierra en ${closeEx}`);
+  });
+
+  test(`${layout}: holgura pistón–válvula ≥ 0,03 y las dos cabezas separadas ≥ 0,05`, () => {
+    let minGap = Infinity;
+    let minHeads = Infinity;
+    for (let t = 0; t <= 720; t++) {
+      const crown = pistonCrown(t);
+      const a = headRing(-1, trainPose(layout, -1, t).lift);
+      const b = headRing(1, trainPose(layout, 1, t).lift);
+      for (const s of [...a, ...b]) if (Math.hypot(s.x, s.z) <= D.piston) minGap = Math.min(minGap, s.y - crown);
+      for (const u of a) for (const v of b) minHeads = Math.min(minHeads, Math.hypot(u.x - v.x, u.y - v.y, u.z - v.z));
+    }
+    assert.ok(minGap >= 0.03, `holgura ${minGap.toFixed(3)}`);
+    assert.ok(minHeads >= 0.05, `entre cabezas ${minHeads.toFixed(3)}`);
+  });
+
+  if (layout !== "dohc") {
+    test(`${layout}: el balancín es rígido (punto que lo empuja y punta a distancia fija del pivote)`, () => {
+      for (const side of [-1, 1]) {
+        const { pivot } = SPECS[layout][side].rocker;
+        const p0 = trainPose(layout, side, 0);
+        const push = (p) => (layout === "ohv" ? p.rodEnd : p.pad);
+        const dPad = dist2(push(p0), pivot);
+        const dTip = dist2(p0.tip, pivot);
+        for (let t = 0; t <= 720; t += 2) {
+          const p = trainPose(layout, side, t);
+          assert.ok(Math.abs(dist2(push(p), pivot) - dPad) < 1e-9, `empuje θ=${t}`);
+          assert.ok(Math.abs(dist2(p.tip, pivot) - dTip) < 1e-9, `punta θ=${t}`);
+        }
+      }
+    });
+  }
+
+  if (layout === "ohv") {
+    test("ohv: la varilla tiene largo constante", () => {
+      for (const side of [-1, 1]) {
+        const L0 = SPECS.ohv[side].rod.length;
+        for (let t = 0; t <= 720; t += 2) {
+          const p = trainPose("ohv", side, t);
+          assert.ok(Math.abs(dist2(p.rodEnd, p.pad) - L0) < 1e-9, `θ=${t}`);
+        }
+      }
+    });
+  }
+}
+
+function pistonCrown(t) {
+  return pistonPin(t).y + D.crownToPin;
+}
+
+/* Mando: cadena, correa y engranajes. */
+test("el lazo cierra con los eslabones y las ruedas están donde dice el modelo", () => {
+  const a = loopPoint(0);
+  const b = loopPoint(LINKS * PITCH);
+  assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < 1e-9);
+  assert.ok(Math.abs(Math.hypot(R.crank, 0) - R.crank) < 1e-12);
+  assert.equal(TEETH.crank * 2, TEETH.cam);
+  assert.ok(Math.abs(GEAR_CENTRES - (R.crank + 2 * R.idler + R.cam)) < 1e-12);
+});
+
+test("cada rodillo en el piñón o en la rueda cae en un hueco entre dientes", () => {
+  for (let t = 0; t <= 720; t += 3) {
+    const d = drivePose(t);
+    const travel = d.travel;
+    for (let k = 0; k < LINKS; k++) {
+      const p = loopPoint(k * PITCH + travel);
+      if (Math.abs(Math.hypot(p.x, p.y) - R.crank) < 1e-9) {
+        const a = Math.atan2(p.y, p.x);
+        const err = Math.min(...Array.from({ length: TEETH.crank }, (_, j) => Math.abs(wrapA(a - (VALLEY.crank + d.crank + (j * 2 * Math.PI) / TEETH.crank)))));
+        assert.ok(err < 1e-6, `piñón θ=${t} rodillo ${k}: ${err}`);
+      }
+      if (Math.abs(Math.hypot(p.x, p.y - CENTRES) - R.cam) < 1e-9) {
+        const a = Math.atan2(p.y - CENTRES, p.x);
+        const err = Math.min(...Array.from({ length: TEETH.cam }, (_, j) => Math.abs(wrapA(a - (VALLEY.cam + d.cam + (j * 2 * Math.PI) / TEETH.cam)))));
+        assert.ok(err < 1e-6, `rueda θ=${t} rodillo ${k}: ${err}`);
+      }
+    }
+  }
+});
+
+test("engranajes: relación 1/2 con el árbol y −16/50 con el intermedio", () => {
+  for (let t = 0; t <= 720; t += 7) {
+    const d = drivePose(t);
+    if (Math.abs(d.crank) > 1e-12) {
+      assert.ok(Math.abs(d.cam / d.crank - 0.5) < 1e-12, `θ=${t}`);
+      assert.ok(Math.abs(d.idler / d.crank + TEETH.crank / TEETH.idler) < 1e-12, `θ=${t}`);
+    }
+  }
+});
+
+test("los engranajes del mando engranan sin pisarse", () => {
+  const inside = (p, poly) => poly.reduce((hit, a, i) => {
+    const b = poly[(i + 1) % poly.length];
+    return a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x ? !hit : hit;
+  }, false);
+  const gear = (n, phase, y) => {
+    const local = gearOutline(n, (2 * R.crank) / TEETH.crank, phase);
+    return (a) => local.map((p) => ({ x: p.x * Math.cos(a) - p.y * Math.sin(a), y: y + p.x * Math.sin(a) + p.y * Math.cos(a) }));
+  };
+  const crank = gear(TEETH.crank, Math.PI / 2, 0);
+  const idler = gear(TEETH.idler, -Math.PI / 2 + Math.PI / TEETH.idler, R.crank + R.idler);
+  const cam = gear(TEETH.cam, -Math.PI / 2, GEAR_CENTRES);
+  for (let t = 0; t < 48; t += 1.5) {
+    const d = drivePose(t);
+    const mid = idler(d.idler);
+    for (const [name, w] of [["piñón", crank(d.crank)], ["árbol", cam(d.cam)]]) {
+      assert.ok(!w.some((p) => inside(p, mid)) && !mid.some((p) => inside(p, w)), `θ=${t}: el intermedio pisa al ${name}`);
+    }
+  }
 });

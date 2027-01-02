@@ -2,7 +2,7 @@
 import { launch } from "./chrome.mjs";
 
 const WIDTHS = [
-  [1280, 900],
+  [1280, 960],
   [820, 1180],
   [375, 800],
 ];
@@ -149,9 +149,72 @@ async function runNoWebgl(b) {
   await b.shot("dibujo-ciclo-sin-webgl-1280", STAGE);
 }
 
+/* Distribución: tres disposiciones y tres mandos, con los mismos chequeos del ciclo. */
+const LEVAS = "/distribucion/levas";
+const LAYOUT_BUTTONS = ["OHV", "OHC", "DOHC"];
+const DRIVE_BUTTONS = ["Cadena", "Correa dentada", "Engranajes"];
+const setRange = (b, label, value) =>
+  b.run(`const inp=[...document.querySelectorAll('input[type=range]')].find((i)=>i.closest('label')?.innerText.includes(${JSON.stringify(label)}));if(!inp)return 0;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(inp,${value});inp.dispatchEvent(new Event('input',{bubbles:true}));return 1`);
+const pressIn = (b, scope, name) =>
+  b.run(`const el=[...document.querySelectorAll(${JSON.stringify(scope)} + ' button')].find((x)=>x.textContent.trim()===${JSON.stringify(name)});if(!el)return 0;el.click();return 1`);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function levasScene(b, w, scene, layoutScope) {
+  await layoutScope();
+  await wait(900);
+  const g = await b.run(labelGeometry);
+  check(g.overlaps.length === 0, `${w} px, ${scene}: etiquetas encimadas: ${g.overlaps.join("; ")}`);
+  check(g.outside.length === 0, `${w} px, ${scene}: etiquetas fuera del visor: ${g.outside.join(", ")}`);
+  if (w >= 640) {
+    const ls = await b.run(leaders);
+    const crossings = [];
+    for (let i = 0; i < ls.length; i++) for (let j = i + 1; j < ls.length; j++) if (cross(ls[i], ls[j])) crossings.push(`${i}/${j}`);
+    check(crossings.length === 0, `${w} px, ${scene}: guías que se cruzan (${crossings.join(" ")})`);
+  }
+  if (w === 1280) await anchorCheck(b, w, scene);
+  await b.shot(`levas-${scene}-${w}`, STAGE);
+}
+
+async function runLevas(b, [w, h]) {
+  await b.size(w, h, DPR);
+  await b.goto(LEVAS, "Qué es la distribución");
+  await b.waitFor("Girar las levas", 8000);
+  await b.click("Girar las levas");
+  await b.run(`return new Promise((r)=>{const t=Date.now();const i=setInterval(()=>{if(document.querySelector('[data-stage] canvas')||Date.now()-t>15000){clearInterval(i);r(1)}},200)})`);
+  await wait(1500);
+  check(!(await b.overflow()), `${w} px, levas: hay desplazamiento horizontal`);
+  await b.screen(`pagina-levas-${w}`);
+  for (const name of LAYOUT_BUTTONS) {
+    const scene = name.toLowerCase();
+    await levasScene(b, w, scene, async () => {
+      await pressIn(b, "fieldset", name);
+      await setRange(b, "Ángulo del cigüeñal", 105);
+    });
+    await setRange(b, "Ángulo del cigüeñal", 615);
+    await wait(600);
+    if (w === 1280) await b.shot(`levas-${scene}-615-${w}`, STAGE);
+    const g = await b.run(labelGeometry);
+    check(g.overlaps.length === 0, `${w} px, ${scene} 615°: etiquetas encimadas`);
+    if (w === 1280) {
+      await b.click("Girar a la izquierda", 200);
+      await b.click("Girar a la izquierda", 500);
+      await b.shot(`levas-${scene}-girado-${w}`, STAGE);
+    }
+  }
+  await b.run(`const el=[...document.querySelectorAll('button')].find((x)=>x.textContent.trim()==='Mando');if(el)el.click();return 1`);
+  for (const name of DRIVE_BUTTONS) {
+    const scene = { Cadena: "cadena", "Correa dentada": "correa", Engranajes: "engranajes" }[name];
+    await levasScene(b, w, scene, async () => {
+      await pressIn(b, "section[aria-labelledby=mando]", name);
+    });
+  }
+}
+
 const b = await launch(9344);
 try {
-  for (const size of WIDTHS) await runAt(b, size);
+  const only = process.argv[2];
+  if (only !== "levas") for (const size of WIDTHS) await runAt(b, size);
+  if (only !== "ciclo") for (const size of WIDTHS) await runLevas(b, size);
 } finally {
   await b.close();
 }
@@ -163,6 +226,6 @@ try {
 }
 
 const errors = [...b.errors, ...off.errors];
-console.log(`Dibujo del ciclo: ${WIDTHS.length} anchos a escala ${DPR}, ${STROKES.length} tiempos, anclas, guías, rueda, nombres y sin WebGL.`);
+console.log(`Dibujo del ciclo y de la distribución: ${WIDTHS.length} anchos a escala ${DPR}, anclas, guías, rueda, nombres y sin WebGL.`);
 for (const f of [...failed, ...errors]) console.error(f);
 process.exit(failed.length || errors.length ? 1 : 0);

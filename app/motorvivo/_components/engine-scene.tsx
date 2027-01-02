@@ -71,7 +71,7 @@ const circlePts = (cx: number, cy: number, r: number, n = 32) => Array.from({ le
 const toV2 = (pts: Vec2[]) => pts.map((p) => new THREE.Vector2(p.x, p.y));
 
 /* Contorno del cárter: la cavidad redonda se abre hacia arriba, donde entra la biela, y baja hasta el sumidero plano. */
-function crankcaseOutline(): Vec2[] {
+export function crankcaseOutline(): Vec2[] {
   return [
     { x: -0.52, y: 0.86 },
     ...arcPts(-0.9, 0.76, 0.1, 90, 180),
@@ -89,7 +89,7 @@ function crankcaseOutline(): Vec2[] {
 }
 
 /* Biela en plano: eje de la pieza de 0 a L, con ojos en los dos extremos y una nervadura central. */
-function rodShape(length: number) {
+export function rodShape(length: number) {
   const s = new THREE.Shape();
   s.moveTo(0, 0.13);
   s.lineTo(0.3, 0.075);
@@ -114,7 +114,7 @@ function starShape() {
   return polyShape(pts);
 }
 
-function springGeometry() {
+export function springGeometry() {
   const pts = Array.from({ length: 49 }, (_, i) => {
     const t = i / 48;
     const a = t * 2 * Math.PI * 6;

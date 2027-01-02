@@ -1,56 +1,81 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Pause, Play } from "lucide-react";
+import { useMemo } from "react";
+import dynamic from "next/dynamic";
 import { Button } from "@/components/ui/button";
 import { drives, layouts, quiz, theory, workshopCase } from "../content-levas";
 import { LessonShell } from "./lesson-shell";
-import { exhaustWindow, intakeWindow, liftAt, ValveTrain, type LayoutId } from "./valve-train";
-import { useReducedMotion } from "./use-reduced-motion";
+import { levasStore, useLevas } from "./levas-store.ts";
+import type { DriveId } from "./drive-model.ts";
+import { ValveTrain } from "./valve-train.tsx";
+import { SPECS, trainPose, type LayoutId } from "./valvetrain-model.ts";
+import type { Side } from "./engine-model.ts";
 
-const DEGREES_PER_RPM_SECOND = 6;
+const LevasStage = dynamic(() => import("./levas-stage.tsx").then((m) => m.LevasStage), {
+  ssr: false,
+  loading: () => <LevasLoading />,
+});
 
-function LevasLab({ active }: { active: boolean }) {
-  const [layoutId, setLayoutId] = useState<LayoutId>("ohc");
-  const [driveId, setDriveId] = useState("cadena");
-  const [angle, setAngle] = useState(0);
-  const [userPlaying, setUserPlaying] = useState<boolean | null>(null);
-  const [rpm, setRpm] = useState(20);
-  const reducedMotion = useReducedMotion();
-  const playing = userPlaying ?? !reducedMotion;
+function LevasLoading() {
+  const theta = useLevas((s) => Math.round(s.theta) % 720);
+  const layout = useLevas((s) => s.layout);
+  return <ValveTrain layout={layout} theta={theta} label={`Corte de la culata con el cigüeñal a ${theta} grados`} />;
+}
 
-  useEffect(() => {
-    if (!playing || !active) return;
-    let frame = 0;
-    let last: number | undefined;
-    const tick = (now: number) => {
-      const elapsed = Math.max(0, Math.min(now - (last ?? now), 100)) / 1000;
-      last = now;
-      setAngle((a) => (a + elapsed * rpm * DEGREES_PER_RPM_SECOND) % 720);
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [playing, active, rpm]);
+/* Alzada máxima de cada válvula en una disposición, para dar el porcentaje abierto. */
+const maxLifts = new Map<string, number>();
+function maxLift(layout: LayoutId, side: Side) {
+  const key = `${layout}-${side}`;
+  if (!maxLifts.has(key)) {
+    let m = 0;
+    for (let t = 0; t <= 720; t++) m = Math.max(m, trainPose(layout, side, t).lift);
+    maxLifts.set(key, m || SPECS[layout][side].cam.lift);
+  }
+  return maxLifts.get(key)!;
+}
+const openPct = (layout: LayoutId, side: Side, theta: number) => Math.round((100 * Math.max(0, trainPose(layout, side, theta).lift)) / maxLift(layout, side));
 
-  const shown = Math.round(angle) % 720;
-  const camAngle = Math.round(shown / 2) % 360;
-  const intake = liftAt(shown, intakeWindow);
-  const exhaust = liftAt(shown, exhaustWindow);
+function LevasLab() {
+  const theta = useLevas((s) => Math.round(s.theta) % 720);
+  const rpm = useLevas((s) => s.rpm);
+  const view = useLevas((s) => s.view);
+  const layoutId = useLevas((s) => s.layout);
+  const driveId = useLevas((s) => s.drive);
   const layout = layouts.find((l) => l.id === layoutId) ?? layouts[0];
   const drive = drives.find((d) => d.id === driveId) ?? drives[0];
+  const camAngle = Math.round(theta / 2) % 360;
+  const intake = openPct(layoutId, -1, theta);
+  const exhaust = openPct(layoutId, 1, theta);
+  const pick = useMemo(() => ({ layout: (id: LayoutId) => levasStore.set({ layout: id, view: "valvulas" }), drive: (id: DriveId) => levasStore.set({ drive: id, view: "mando" }) }), []);
 
   return (
     <div className="space-y-6">
+      <div className="inline-flex rounded-lg bg-slate-200 p-1" role="group" aria-label="Qué mostrar">
+        {[
+          ["valvulas", "Válvulas"],
+          ["mando", "Mando"],
+        ].map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={view === id}
+            onClick={() => levasStore.set({ view: id as "valvulas" | "mando" })}
+            className={`rounded-md px-4 py-1.5 text-sm font-medium ${view === id ? "bg-white shadow-sm" : "text-slate-600"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">Disposición de la distribución</legend>
         <div className="grid grid-cols-3 gap-2">
           {layouts.map((item) => (
             <Button
               key={item.id}
-              variant={item.id === layout.id ? "default" : "outline"}
-              aria-pressed={item.id === layout.id}
-              onClick={() => setLayoutId(item.id)}
+              variant={item.id === layoutId && view === "valvulas" ? "default" : "outline"}
+              aria-pressed={item.id === layoutId}
+              onClick={() => pick.layout(item.id)}
               className="h-auto min-h-10 whitespace-normal py-2"
             >
               {item.name}
@@ -59,73 +84,51 @@ function LevasLab({ active }: { active: boolean }) {
         </div>
       </fieldset>
 
-      <div className="grid gap-6 md:grid-cols-2 md:items-start">
-        <div className="min-w-0 space-y-3">
-          <div className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200">
-            <ValveTrain
-              layout={layout.id}
-              theta={shown}
-              label={`Corte de la culata en disposición ${layout.name}, con el cigüeñal a ${shown} grados. Admisión ${intake > 0 ? "abierta" : "cerrada"}, escape ${exhaust > 0 ? "abierto" : "cerrado"}.`}
-            />
-          </div>
-          <div className="space-y-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-            <div className="flex flex-wrap items-center gap-3">
-              <Button onClick={() => setUserPlaying(!playing)} className="min-w-28">
-                {playing ? <Pause /> : <Play />}
-                {playing ? "Pausar" : "Reproducir"}
-              </Button>
-              <span className="text-sm tabular-nums text-slate-600">Cigüeñal: {shown}°</span>
-            </div>
-            <label className="grid gap-2 text-sm">
-              <span className="flex items-baseline justify-between gap-3">
-                <span className="font-medium">Velocidad (cámara lenta)</span>
-                <span className="tabular-nums">{rpm} rpm</span>
-              </span>
-              <input type="range" min={5} max={60} step={1} value={rpm} onChange={(e) => setRpm(Number(e.target.value))} className="w-full accent-slate-800" />
-            </label>
-            <label className="grid gap-2 text-sm">
-              <span className="flex items-baseline justify-between gap-3">
-                <span className="font-medium">Ángulo del cigüeñal</span>
-                <span className="tabular-nums">{shown}° de 720°</span>
-              </span>
-              <input
-                type="range"
-                min={0}
-                max={720}
-                step={1}
-                value={shown}
-                onChange={(e) => {
-                  setUserPlaying(false);
-                  setAngle(Number(e.target.value));
-                }}
-                className="w-full accent-slate-800"
-              />
-            </label>
-          </div>
-        </div>
+      <div className="space-y-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+        <label className="grid gap-2 text-sm">
+          <span className="flex items-baseline justify-between gap-3">
+            <span className="font-medium">Velocidad (cámara lenta)</span>
+            <span className="tabular-nums">{rpm} rpm</span>
+          </span>
+          <input type="range" min={5} max={60} step={1} value={rpm} onChange={(e) => levasStore.set({ rpm: Number(e.target.value) })} className="w-full accent-slate-800" />
+        </label>
+        <label className="grid gap-2 text-sm">
+          <span className="flex items-baseline justify-between gap-3">
+            <span className="font-medium">Ángulo del cigüeñal</span>
+            <span className="tabular-nums">{theta}° de 720°</span>
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={720}
+            step={1}
+            value={theta}
+            onChange={(e) => levasStore.set({ playing: false, theta: Number(e.target.value) })}
+            className="w-full accent-slate-800"
+          />
+        </label>
+      </div>
 
-        <div className="min-w-0 space-y-4">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-xl bg-white p-5 text-sm shadow-sm ring-1 ring-slate-200">
-            <dt className="text-slate-500">Cigüeñal</dt>
-            <dd className="font-semibold tabular-nums">{shown}°</dd>
-            <dt className="text-slate-500">Árbol de levas</dt>
-            <dd className="font-semibold tabular-nums">{camAngle}° (gira a la mitad)</dd>
-            <dt className="text-slate-500">Válvula de admisión</dt>
-            <dd className="font-semibold">{intake > 0 ? `Abierta (${Math.round(intake * 100)} %)` : "Cerrada"}</dd>
-            <dt className="text-slate-500">Válvula de escape</dt>
-            <dd className="font-semibold">{exhaust > 0 ? `Abierta (${Math.round(exhaust * 100)} %)` : "Cerrada"}</dd>
-          </dl>
-          <div className="space-y-3 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-            <h3 className="text-lg font-semibold">{layout.name}</h3>
-            <p className="text-base leading-relaxed text-slate-700">{layout.text}</p>
-            <p className="text-sm leading-relaxed">
-              <strong className="font-semibold">Ventaja:</strong> {layout.pros}
-            </p>
-            <p className="text-sm leading-relaxed">
-              <strong className="font-semibold">Desventaja:</strong> {layout.cons}
-            </p>
-          </div>
-        </div>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-xl bg-white p-5 text-sm shadow-sm ring-1 ring-slate-200">
+        <dt className="text-slate-500">Cigüeñal</dt>
+        <dd className="font-semibold tabular-nums">{theta}°</dd>
+        <dt className="text-slate-500">Árbol de levas</dt>
+        <dd className="font-semibold tabular-nums">{camAngle}° (gira a la mitad)</dd>
+        <dt className="text-slate-500">Válvula de admisión</dt>
+        <dd className="font-semibold">{intake > 0 ? `Abierta (${intake} %)` : "Cerrada"}</dd>
+        <dt className="text-slate-500">Válvula de escape</dt>
+        <dd className="font-semibold">{exhaust > 0 ? `Abierta (${exhaust} %)` : "Cerrada"}</dd>
+      </dl>
+
+      <div className="space-y-3 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+        <h3 className="text-lg font-semibold">{layout.name}</h3>
+        <p className="text-base leading-relaxed text-slate-700">{layout.text}</p>
+        <p className="text-sm leading-relaxed">
+          <strong className="font-semibold">Ventaja:</strong> {layout.pros}
+        </p>
+        <p className="text-sm leading-relaxed">
+          <strong className="font-semibold">Desventaja:</strong> {layout.cons}
+        </p>
       </div>
 
       <section aria-labelledby="mando" className="space-y-3">
@@ -136,9 +139,9 @@ function LevasLab({ active }: { active: boolean }) {
           {drives.map((item) => (
             <Button
               key={item.id}
-              variant={item.id === drive.id ? "default" : "outline"}
-              aria-pressed={item.id === drive.id}
-              onClick={() => setDriveId(item.id)}
+              variant={item.id === driveId && view === "mando" ? "default" : "outline"}
+              aria-pressed={item.id === driveId}
+              onClick={() => pick.drive(item.id as DriveId)}
               className="h-auto min-h-10 whitespace-normal py-2"
             >
               {item.name}
@@ -147,6 +150,12 @@ function LevasLab({ active }: { active: boolean }) {
         </div>
         <p className="rounded-xl bg-white p-4 text-sm leading-relaxed shadow-sm ring-1 ring-slate-200">{drive.text}</p>
       </section>
+
+      <div className="rounded-xl bg-amber-50 p-4 text-sm leading-relaxed text-amber-950 ring-1 ring-amber-200">
+        <p className="font-semibold">Simplificación</p>
+        {layoutId === "ohv" && <p className="mt-1">En la mayoría de las motos hay un solo árbol y las dos varillas van del mismo lado. Acá están separadas para que se vean.</p>}
+        <p className="mt-1">Las medidas son esquemáticas. No se dibujan la bujía ni los conductos.</p>
+      </div>
     </div>
   );
 }
@@ -159,7 +168,8 @@ export function LevasLesson() {
       quiz={quiz}
       workshop={workshopCase}
       visualLabel="Girar las levas"
-      visual={(active) => <LevasLab active={active} />}
+      visual={() => <LevasLab />}
+      stage={<LevasStage />}
     />
   );
 }
